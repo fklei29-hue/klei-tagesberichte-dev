@@ -10598,7 +10598,9 @@ function getARTaetigkeiten(){return[...document.querySelectorAll('#ar-taetigkeit
 function getVATaetigkeiten(){return[...document.querySelectorAll('#va-taetigkeiten-tags .tg.a')].map(t=>t.textContent);}
 function getWSTaetigkeiten(){return[...document.querySelectorAll('#ws-taetigkeiten-tags .tg.a')].map(t=>t.textContent);}
 function todayStr(){return new Date().toISOString().split('T')[0];}
-function fmtStd(v){var n=parseFloat(v);if(v===null||v===undefined||v===''||isNaN(n))return '--';return (Math.round(n*100)/100).toFixed(2).replace('.',',');}
+// Stunden anzeigen. Nimmt Zahlen und deutsche Texte ("9,50"): vorher machte parseFloat("9,50") eine 9 daraus,
+// dadurch stand im Mail-PDF von Werkstatt/Arbeiter rechts eine halbe Stunde zu wenig (08.12.2026).
+function fmtStd(v){var n=parseFloat(String(v==null?'':v).replace(',','.'));if(v===null||v===undefined||v===''||isNaN(n))return '--';return (Math.round(n*100)/100).toFixed(2).replace('.',',');}
 function fmtD(d){if(!d)return'--';const p=String(d).split('-');return p.length===3?p[2]+'.'+p[1]+'.'+p[0]:d;}
 // Datum mit Wochentag fuer den PDF-Kopf, z.B. "Montag, 05.10.2026". Faellt bei unbekanntem Format auf fmtD zurueck.
 function fmtDWd(d){if(!d)return'--';const p=String(d).substring(0,10).split('-');if(p.length!==3)return fmtD(d);const dt=new Date(parseInt(p[0],10),parseInt(p[1],10)-1,parseInt(p[2],10));if(isNaN(dt.getTime()))return fmtD(d);const WT=['Sonntag','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag'];return WT[dt.getDay()]+', '+p[2]+'.'+p[1]+'.'+p[0];}
