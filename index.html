@@ -1454,6 +1454,7 @@ async function doLogin(){
     unterschriftData=data.unterschrift_data||null;
     document.getElementById('login-screen').style.display='none';
     await loadProjekte();
+    await loadProjektNutzung();
     const mods=userModule(data);
     const mitMenue=menuKacheln(data).length>1;
     document.querySelectorAll('.menu-hbtn').forEach(b=>b.style.display=mitMenue?'':'none');
@@ -1494,6 +1495,70 @@ async function loadProjekte(){
 }
 // Projekt nachschlagen: zuerst aktive, dann archivierte
 function projektFind(fn){return PROJEKTE.find(fn)||PROJEKTE_ALLE.find(fn);}
+// ══════ PROJEKTLISTEN NACH NUTZUNG (08.12.2026) ══════
+// Oben: Projekte, auf denen der Angemeldete in den letzten 60 Tagen selbst einen Bericht geschrieben hat,
+// dann die, auf denen der Betrieb in den letzten 60 Tagen war, dann alle anderen nach Nummer.
+// Gelesen werden nur projekt_id, datum, mitarbeiter_id aus berichte (90 Tage, auch fuer den Archiv-Vorschlag).
+var PROJ_NUTZUNG={geladen:false,eigen:{},betrieb:{}};
+var PROJ_NUTZUNG_TAGE=60;
+function projDatumVorTagen(n,basis){
+  var d=basis?new Date(basis.getTime()):new Date();
+  d.setDate(d.getDate()-n);
+  var m=d.getMonth()+1,t=d.getDate();
+  return d.getFullYear()+'-'+(m<10?'0':'')+m+'-'+(t<10?'0':'')+t;
+}
+async function loadProjektNutzung(){
+  var neu={geladen:false,eigen:{},betrieb:{}};
+  try{
+    var ab=projDatumVorTagen(90),start=0;
+    while(true){
+      var r=await sb.from('berichte').select('id,projekt_id,datum,mitarbeiter_id').gte('datum',ab).order('id').range(start,start+999);
+      if(r.error)throw new Error(r.error.message);
+      var d=r.data||[];
+      for(var i=0;i<d.length;i++){
+        var b=d[i];if(!b.projekt_id||!b.datum)continue;
+        var k=String(b.projekt_id),dt=String(b.datum).slice(0,10);
+        if(!neu.betrieb[k]||neu.betrieb[k]<dt)neu.betrieb[k]=dt;
+        if(currentUser&&String(b.mitarbeiter_id)===String(currentUser.id)&&(!neu.eigen[k]||neu.eigen[k]<dt))neu.eigen[k]=dt;
+      }
+      if(d.length<1000)break;
+      start+=1000;
+    }
+    neu.geladen=true;
+    PROJ_NUTZUNG=neu;
+  }catch(e){
+    console.error('Projekt-Nutzung konnte nicht geladen werden - Projektlisten bleiben nach Nummer sortiert:',e);
+    toast('Projektlisten: Sortierung nach Nutzung nicht verfuegbar ('+e.message+')','err');
+  }
+}
+// Gruppen fuer eine Projektliste (reine Funktion, testbar): [{label, list}]
+function projGruppen(list,nutzung,heute){
+  nutzung=nutzung||PROJ_NUTZUNG;
+  if(!nutzung||!nutzung.geladen)return [{label:'',list:list.slice()}];
+  var grenze=projDatumVorTagen(PROJ_NUTZUNG_TAGE,heute);
+  var eigen=[],betrieb=[],rest=[];
+  list.forEach(function(p){
+    var e=nutzung.eigen[p.id],b=nutzung.betrieb[p.id];
+    if(e&&e>=grenze)eigen.push(p);else if(b&&b>=grenze)betrieb.push(p);else rest.push(p);
+  });
+  var nachDatum=function(map){return function(a,b){var x=map[a.id]||'',y=map[b.id]||'';return x===y?String(a.nr||'').localeCompare(String(b.nr||'')):(x<y?1:-1);};};
+  eigen.sort(nachDatum(nutzung.eigen));betrieb.sort(nachDatum(nutzung.betrieb));
+  var g=[];
+  if(eigen.length)g.push({label:'Zuletzt bei dir',list:eigen});
+  if(betrieb.length)g.push({label:'Zuletzt im Betrieb',list:betrieb});
+  if(rest.length)g.push({label:(eigen.length||betrieb.length)?'Weitere Projekte':'',list:rest});
+  return g;
+}
+// Optionen gruppiert bauen; erste Option traegt data-projwahl (oeffnet das Suchfenster)
+function projOptsGruppiert(list,sel,leerText,labelFn){
+  var gr=projGruppen(list);
+  var html='<option value="" data-projwahl="1">'+_dfEsc(leerText)+'</option>';
+  gr.forEach(function(g){
+    var opts=g.list.map(function(p){return '<option value="'+_dfEsc(p.id)+'"'+((sel&&(sel===p.id||sel===p.nr))?' selected':'')+'>'+_dfEsc(labelFn(p))+'</option>';}).join('');
+    html+=g.label?('<optgroup label="'+_dfEsc(g.label)+'">'+opts+'</optgroup>'):opts;
+  });
+  return html;
+}
 async function loadFahrzeuge(){const{data}=await sb.from('fahrzeuge').select('*').eq('aktiv',true).order('kennzeichen');if(data)FAHRZEUGE=data;}
 async function loadMitarbeiterListe(){
   var spalten='id,name,nachname,mitarbeiter_nr,kuerzel,qualifikation,rolle,aktiv';
@@ -2462,6 +2527,7 @@ async function renderAdminProj(){
     '<div id="new-proj-leist-wrap" style="display:none"><div class="fg w100"><label>Leistungen (eine pro Zeile)</label><textarea id="new-proj-leist" placeholder="Rasen mähen (6x)&#10;Hecken schneiden (2x)&#10;Bäume wässern (10x)" style="min-height:90px"></textarea></div>'+
     '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:9px;color:var(--m);margin-bottom:8px">Diese Leistungen erscheinen bei der Baustelle im Arbeitsschritt-Dropdown.</div></div>'+
     '<button class="btn btn-sky" ontouchstart="tsTap(event,this,function(){adminAddProj()})" onclick="tsKlick(function(){adminAddProj()})">+ Projekt anlegen</button></div>'+
+    '<div class="a-sec" id="proj-archiv-vorschlag" style="display:none"></div>'+
     '<div class="a-sec"><div class="a-sec-title">Alle Projekte</div>'+
     '<div class="row" style="margin-bottom:10px"><div class="fg w50"><input id="proj-filter" placeholder="Suchen (Name/Nr.)..." oninput="filterProjListe()"></div>'+
     '<div class="fg w25"><select id="proj-kat-filter" onchange="filterProjListe()"><option value="">Alle Kategorien</option><option value="bau">Nur Bau</option><option value="pflege">Nur Pflege</option></select></div>'+
@@ -2478,6 +2544,53 @@ async function renderAdminProj(){
   }
   window._allProj=data;
   filterProjListe();
+  await loadProjektNutzung();
+  projArchivVorschlagRender();
+}
+// ── Archiv-Vorschlag: aktive Projekte ohne Bericht seit 90 Tagen (08.12.2026) ──
+// Ausgenommen: Projekte juenger als 90 Tage und Projekte mit geplantem Start/Ende ab heute.
+function projArchivKandidaten(projekte,nutzung,heute){
+  var grenze=projDatumVorTagen(90,heute),heuteS=projDatumVorTagen(0,heute);
+  return projekte.filter(function(p){
+    if(p.aktiv===false)return false;
+    var erst=String(p.erstellt_am||'').slice(0,10);
+    if(!erst||erst>grenze)return false;
+    if((p.plan_ende&&String(p.plan_ende).slice(0,10)>=heuteS)||(p.plan_start&&String(p.plan_start).slice(0,10)>=heuteS))return false;
+    var last=nutzung.betrieb[p.id];
+    return !last||last<grenze;
+  });
+}
+var _projArchivOffen=false;
+function projArchivUmschalten(){_projArchivOffen=!_projArchivOffen;projArchivVorschlagRender();}
+function projArchivVorschlagRender(){
+  var el=document.getElementById('proj-archiv-vorschlag');if(!el)return;
+  if(!PROJ_NUTZUNG.geladen){el.style.display='none';el.innerHTML='';return;}
+  var k=projArchivKandidaten(window._allProj||[],PROJ_NUTZUNG,new Date());
+  if(!k.length){el.style.display='none';el.innerHTML='';return;}
+  el.style.display='';
+  var h='<div class="a-sec-title">Archiv-Vorschlag</div>'+
+    '<div style="font-size:11px;color:var(--m);line-height:1.5;margin-bottom:8px">'+k.length+' aktive Projekte ohne Bericht seit 90 Tagen (aelter als 90 Tage, kein geplanter Termin). Archivierte verschwinden aus allen Auswahllisten, Berichte bleiben, wiederherstellbar unter &quot;Archivierte&quot;.</div>'+
+    '<button class="btn" '+tsAttr('projArchivUmschalten()')+'>'+(_projArchivOffen?'Liste ausblenden':'Liste anzeigen')+'</button>';
+  if(_projArchivOffen){
+    h+='<div style="margin:10px 0">'+k.map(function(p){
+      return '<label style="display:flex;align-items:center;gap:8px;padding:6px 2px;font-size:12px;border-bottom:1px solid var(--b)"><input type="checkbox" class="pa-cb" value="'+_dfEsc(p.id)+'" checked style="width:auto">'+_dfEsc((p.nr?p.nr+' - ':'')+(p.name||''))+(p.kategorie==='pflege'?' <span style="color:var(--m)">(Pflege)</span>':'')+'</label>';
+    }).join('')+'</div>'+
+    '<button class="btn btn-sky" '+tsAttr('projArchivMarkierte()')+'>Markierte archivieren</button>';
+  }
+  el.innerHTML=h;
+}
+async function projArchivMarkierte(){
+  var ids=[].slice.call(document.querySelectorAll('#proj-archiv-vorschlag .pa-cb:checked')).map(function(c){return c.value;});
+  if(!ids.length){toast('Kein Projekt markiert','info');return;}
+  if(!confirm(ids.length+' Projekte archivieren? Sie verschwinden aus den Auswahllisten und lassen sich unter "Archivierte" wiederherstellen.'))return;
+  for(var i=0;i<ids.length;i+=100){
+    var r=await sb.from('projekte').update({aktiv:false}).in('id',ids.slice(i,i+100));
+    if(r.error){console.error('Archivieren fehlgeschlagen',r.error);toast('Archivieren fehlgeschlagen: '+r.error.message,'err');await loadProjekte();renderAdminProj();return;}
+  }
+  await loadProjekte();
+  toast(ids.length+' Projekte archiviert','ok');
+  _projArchivOffen=false;
+  renderAdminProj();
 }
 
 function toggleLeistFeld(){const kat=document.getElementById('new-proj-kat')?.value;const wrap=document.getElementById('new-proj-leist-wrap');if(wrap)wrap.style.display=kat==='pflege'?'block':'none';}
@@ -10336,14 +10449,13 @@ async function delReport(id){if(!confirm('Bericht loeschen?'))return;await sb.fr
 // ══════ HILFSFUNKTIONEN ══════
 function getProjektLabel(nrOrId){const p=projektFind(x=>x.id===nrOrId||x.nr===nrOrId);if(!p)return nrOrId||'--';return p.nr?p.nr+' - '+p.name:p.name;}
 function getProjektFahrzeit(nrOrId){const p=projektFind(x=>x.id===nrOrId||x.nr===nrOrId);return p?parseInt(p.fahrzeit_min||0):0;}
-function projektOpts(sel){return'<option value="">- Projekt waehlen -</option>'+PROJEKTE.map(p=>'<option value="'+p.id+'" '+(sel===p.id||sel===p.nr?'selected':'')+'>'+(p.kategorie==='pflege'?'[Pflege] ':'')+(p.nr?p.nr+' - ':'')+p.name+(p.fahrzeit_min?' ('+p.fahrzeit_min+'min)':'')+'</option>').join('');}
+function projektOpts(sel){return projOptsGruppiert(PROJEKTE,sel,'- Projekt waehlen -',function(p){return (p.kategorie==='pflege'?'[Pflege] ':'')+(p.nr?p.nr+' - ':'')+p.name+(p.fahrzeit_min?' ('+p.fahrzeit_min+'min)':'');});}
 function getProjektLeistungen(projektId){const p=projektFind(x=>x.id===projektId);return(p&&Array.isArray(p.leistungen))?p.leistungen:[];}
 function getProjektKat(projektId){const p=projektFind(x=>x.id===projektId);return p?(p.kategorie||'bau'):'bau';}
 // Optionen nur fuer eine Kategorie (kurz, ohne Praefix)
 function projektOptsByKat(kat,sel){
   const list=PROJEKTE.filter(p=>(p.kategorie||'bau')===kat);
-  return'<option value="">- '+(kat==='pflege'?'Baustelle':'Projekt')+' waehlen -</option>'+
-    list.map(p=>'<option value="'+p.id+'" '+(sel===p.id?'selected':'')+'>'+(p.nr?p.nr+' - ':'')+p.name+(p.fahrzeit_min?' ('+p.fahrzeit_min+'min)':'')+'</option>').join('');
+  return projOptsGruppiert(list,sel,'- '+(kat==='pflege'?'Baustelle':'Projekt')+' waehlen -',function(p){return (p.nr?p.nr+' - ':'')+p.name+(p.fahrzeit_min?' ('+p.fahrzeit_min+'min)':'');});
 }
 function katSelectHTML(id,onchange,selKat){
   return'<select id="'+id+'" onchange="'+onchange+'">'+
@@ -10360,7 +10472,7 @@ function rowProjLabel(p){
 // Optionen fuer Tabellenzellen (Zeiten/Maschinen/LV), gefiltert nach Kategorie
 function rowProjektOpts(kat,sel){
   const list=PROJEKTE.filter(p=>(p.kategorie||'bau')===kat);
-  return'<option value="">-</option>'+list.map(p=>'<option value="'+p.id+'" '+(sel===p.id?'selected':'')+'>'+rowProjLabel(p)+'</option>').join('');
+  return projOptsGruppiert(list,sel,'-',rowProjLabel);
 }
 // Hilfsfunktionen fuer Namens-/Projektsuche (Escaping + Normalisierung)
 function _dfEsc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
@@ -10408,7 +10520,7 @@ function filterRowProj(inp){
     const hay=((p.nr||'')+' '+(p.name||'')).toLowerCase();
     return hay.includes(q);
   });
-  let html='<option value="">-</option>'+list.map(p=>'<option value="'+p.id+'" '+(cur===p.id?'selected':'')+'>'+rowProjLabel(p)+'</option>').join('');
+  let html=q?('<option value="" data-projwahl="1">-</option>'+list.map(p=>'<option value="'+p.id+'" '+(cur===p.id?'selected':'')+'>'+_dfEsc(rowProjLabel(p))+'</option>').join('')):projOptsGruppiert(list,cur,'-',rowProjLabel);
   if(cur&&!list.some(p=>p.id===cur)){const cp=projektFind(p=>p.id===cur);if(cp)html+='<option value="'+cp.id+'" selected>'+rowProjLabel(cp)+'</option>';}
   sel.innerHTML=html;
 }
@@ -11810,6 +11922,112 @@ document.addEventListener('focusout',function(){
     }
   },150);
 });
+
+// ══════ SUCHFENSTER FUER PROJEKTLISTEN (08.12.2026) ══════
+// Jede Projekt-Auswahl, deren erste Option data-projwahl traegt, oeffnet beim Antippen statt der
+// normalen Liste ein Fenster mit Suchfeld. Gewaehlt wird ueber das <select> selbst (value + change-Ereignis),
+// alle bestehenden onchange-Handler laufen also unveraendert. Abschalten: PROJEKT_SUCHE_AKTIV=false.
+var PROJEKT_SUCHE_AKTIV=true;
+var _ps=null,_psLetzterTouch=0;
+function psIstProjektSelect(el){return !!(el&&el.tagName==='SELECT'&&!el.disabled&&el.options&&el.options.length&&el.options[0].hasAttribute('data-projwahl'));}
+// Eintraege aus dem <select> lesen (reine Funktion ueber das Element)
+function psEintraege(sel){
+  var out=[];
+  for(var i=0;i<sel.children.length;i++){
+    var c=sel.children[i];
+    if(c.tagName==='OPTGROUP'){for(var j=0;j<c.children.length;j++){var o=c.children[j];out.push({value:o.value,text:o.textContent,gruppe:c.label||''});}}
+    else if(c.tagName==='OPTION'&&c.value!=='')out.push({value:c.value,text:c.textContent,gruppe:''});
+  }
+  return out;
+}
+function psFiltern(eintraege,q){
+  var t=_dfNorm(q);if(!t)return eintraege.slice();
+  var teile=t.split(' ');
+  return eintraege.filter(function(e){var hay=_dfNorm(e.text);return teile.every(function(w){return hay.indexOf(w)>=0;});});
+}
+function psOeffnen(sel){
+  try{
+    _ps={sel:sel,eintraege:psEintraege(sel)};
+    var mo=document.getElementById('mo-projsuche');
+    if(!mo){
+      mo=document.createElement('div');mo.id='mo-projsuche';
+      mo.setAttribute('style','position:fixed;inset:0;z-index:99980;background:rgba(0,0,0,.5);display:flex;justify-content:center;align-items:stretch');
+      mo.innerHTML='<div style="background:var(--bg);color:var(--t);width:100%;max-width:640px;display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top) + 10px) 12px 10px">'+
+        '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><div style="flex:1;font-size:15px;font-weight:600">Projekt waehlen</div>'+
+        '<button class="btn" style="padding:8px 14px" '+tsAttr('psSchliessen()')+'>Schliessen</button></div>'+
+        '<input type="search" id="ps-suche" placeholder="Nummer oder Name suchen ..." autocomplete="off" oninput="psListe()" style="font-size:16px;padding:11px 12px;margin-bottom:8px">'+
+        '<div id="ps-liste" style="flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch"></div></div>';
+      document.body.appendChild(mo);
+    }
+    var inp=document.getElementById('ps-suche');if(inp)inp.value='';
+    mo.style.display='flex';
+    psListe();
+    try{sel.blur();}catch(e2){console.error('Projektsuche: Auswahlfeld liess sich nicht schliessen',e2);}
+  }catch(e){
+    console.error('Projektsuche konnte nicht geoeffnet werden',e);
+    toast('Projektsuche: '+e.message,'err');
+    _ps=null;
+  }
+}
+function psListe(){
+  var el=document.getElementById('ps-liste');if(!el||!_ps)return;
+  var q=document.getElementById('ps-suche')?.value||'';
+  var treffer=psFiltern(_ps.eintraege,q);
+  var akt=_ps.sel.value;
+  var h='';
+  if(akt)h+='<button class="btn" style="width:100%;justify-content:flex-start;margin-bottom:8px;color:var(--m)" '+tsAttr('psWaehle(-1)')+'>Auswahl leeren</button>';
+  if(!treffer.length)h+='<div style="color:var(--m);font-size:12px;padding:14px 4px">Kein Projekt gefunden</div>';
+  var letzte=null;
+  treffer.slice(0,300).forEach(function(e){
+    if(e.gruppe!==letzte){letzte=e.gruppe;if(e.gruppe)h+='<div style="font-family:\'IBM Plex Mono\',monospace;font-size:9px;letter-spacing:1.5px;text-transform:uppercase;color:var(--m);margin:10px 2px 5px">'+_dfEsc(e.gruppe)+'</div>';}
+    var i=_ps.eintraege.indexOf(e);
+    h+='<button class="btn" style="width:100%;justify-content:flex-start;text-align:left;padding:12px;margin-bottom:5px;font-size:13px;'+(e.value===akt?'border-color:var(--sky);color:var(--sky);':'')+'" '+tsAttr('psWaehle('+i+')')+'>'+_dfEsc(e.text)+'</button>';
+  });
+  if(treffer.length>300)h+='<div style="color:var(--m);font-size:11px;padding:8px 4px">'+(treffer.length-300)+' weitere - bitte genauer suchen</div>';
+  el.innerHTML=h;
+}
+function psWaehle(i){
+  if(!_ps)return;
+  var sel=_ps.sel,wert=(i<0)?'':(_ps.eintraege[i]?_ps.eintraege[i].value:null);
+  psSchliessen();
+  if(wert==null){toast('Projektsuche: Eintrag nicht gefunden','err');return;}
+  sel.value=wert;
+  if(sel.value!==wert){console.error('Projektsuche: Wert nicht im Auswahlfeld',wert);toast('Projekt konnte nicht gesetzt werden','err');return;}
+  sel.dispatchEvent(new Event('change',{bubbles:true}));
+}
+function psSchliessen(){var mo=document.getElementById('mo-projsuche');if(mo)mo.style.display='none';_ps=null;}
+(function(){
+  var start=null;
+  document.addEventListener('touchstart',function(e){
+    start=null;
+    if(!PROJEKT_SUCHE_AKTIV)return;
+    var s=(e.target&&e.target.closest)?e.target.closest('select'):null;
+    if(!psIstProjektSelect(s))return;
+    var p=e.touches&&e.touches[0];
+    start={sel:s,x:p?p.clientX:0,y:p?p.clientY:0,ok:true};
+  },{capture:true,passive:true});
+  document.addEventListener('touchmove',function(e){
+    if(!start)return;
+    var p=e.touches&&e.touches[0];
+    if(p&&(Math.abs(p.clientX-start.x)>10||Math.abs(p.clientY-start.y)>10))start.ok=false;
+  },{capture:true,passive:true});
+  document.addEventListener('touchend',function(e){
+    if(!start)return;
+    var s=start;start=null;
+    if(!s.ok)return;
+    if(e.cancelable)e.preventDefault();
+    _psLetzterTouch=Date.now();
+    psOeffnen(s.sel);
+  },{capture:true});
+  document.addEventListener('mousedown',function(e){
+    if(!PROJEKT_SUCHE_AKTIV||e.button!==0)return;
+    var s=(e.target&&e.target.closest)?e.target.closest('select'):null;
+    if(!psIstProjektSelect(s))return;
+    e.preventDefault();
+    if(Date.now()-_psLetzterTouch<800)return; // Maus-Ereignis nach einem Tipp: Fenster ist schon offen
+    psOeffnen(s);
+  },true);
+})();
 
 // ══════ Antippen ohne Fehlausloesung beim Scrollen ══════
 // Bisher loeste ontouchstart sofort aus - also auch, wenn man nur scrollen wollte.
