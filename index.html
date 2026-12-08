@@ -2053,19 +2053,24 @@ function renderAdminFreigabe(){
     '<div style="display:flex;gap:6px;margin-bottom:10px">'+
     '<button class="btn '+(freiAnsicht==='liste'?'btn-sky':'')+'" style="font-size:11px;flex:1;justify-content:center" ontouchstart="tsTap(event,this,function(){setFreiAnsicht(\'liste\')})" onclick="tsKlick(function(){setFreiAnsicht(\'liste\')})">Neueste Berichte</button>'+
     '<button class="btn '+(freiAnsicht==='projekt'?'btn-sky':'')+'" style="font-size:11px;flex:1;justify-content:center" ontouchstart="tsTap(event,this,function(){setFreiAnsicht(\'projekt\')})" onclick="tsKlick(function(){setFreiAnsicht(\'projekt\')})">Nach Projekt</button>'+
+    '<button class="btn '+(freiAnsicht==='korrektur'?'btn-sky':'')+'" style="font-size:11px;flex:1;justify-content:center" ontouchstart="tsTap(event,this,function(){setFreiAnsicht(\'korrektur\')})" onclick="tsKlick(function(){setFreiAnsicht(\'korrektur\')})">Zur Korrektur <span id="frei-korr-n" style="font-family:\'IBM Plex Mono\',monospace;font-size:10px;color:var(--o)"></span></button>'+
     '</div>'+
     // Filterzeile
     '<div class="row"><div class="fg w50"><label>Mitarbeiter suchen</label><input id="frei-ma" placeholder="Name..." oninput="ladeFreigabe()"></div>'+
-    '<div class="fg w50"><label>Status</label><select id="frei-status" onchange="ladeFreigabe()"><option value="offen">Noch offen</option><option value="frei">Freigegeben</option><option value="">Alle</option></select></div></div>'+
+    (freiAnsicht==='korrektur'?
+      '<div class="fg w50"><label>Status</label><select id="frei-korr-status" onchange="ladeFreigabe()"><option value="unerledigt">Noch nicht erledigt</option><option value="wartet">Wartet auf Mitarbeiter</option><option value="pruefen">Zurueck - bitte pruefen</option><option value="alle">Alle (60 Tage)</option></select></div></div>':
+      '<div class="fg w50"><label>Status</label><select id="frei-status" onchange="ladeFreigabe()"><option value="offen">Noch offen</option><option value="frei">Freigegeben</option><option value="">Alle</option></select></div></div>')+
     '<div class="row" id="frei-projrow" style="'+(freiAnsicht==='projekt'?'':'display:none')+'"><div class="fg w100"><label>Projekt</label><select id="frei-proj" onchange="ladeFreigabe()">'+projOpts+'</select></div></div>'+
     '</div>'+
     '<div id="frei-list"><div style="color:var(--m);font-size:10px;padding:8px">Lade...</div></div>';
   freiLimit=10;
   ladeFreigabe();
+  if(freiAnsicht!=='korrektur')korrZaehlerLaden();
 }
 function setFreiAnsicht(a){freiAnsicht=a;freiLimit=10;renderAdminFreigabe();}
 
 async function ladeFreigabe(){
+  if(freiAnsicht==='korrektur'){await ladeKorrektur();return;}
   const ma=(document.getElementById('frei-ma')?.value||'').trim();
   const status=document.getElementById('frei-status')?.value;
   const proj=document.getElementById('frei-proj')?.value||'';
@@ -2136,6 +2141,177 @@ function freiBerichtCard(b){
     )+
     '</div></div></div>';
 }
+
+// ══════ FREIGABE-UNTERORDNER "ZUR KORREKTUR" (06.12.2026) ══════
+// Alle Berichte, zu denen Admin, Buchhaltung oder Bauleiter eine Frage gestellt oder eine Korrektur
+// verlangt haben (Tabelle rueckfragen), je Bericht zusammengefasst. Status je Bericht:
+//   wartet  = mindestens eine Frage/Korrektur an den Mitarbeiter ist noch offen
+//   pruefen = Mitarbeiter hat geantwortet oder neu gesendet, Bericht noch nicht freigegeben
+//   fertig  = nichts mehr offen und von der Buchhaltung freigegeben
+// Keine Auswertung je Person: Liste je Bericht, Suche nur als Filter.
+let _korrGruppen=[];
+async function korrRueckfragenLaden(){
+  const alle=[];let start=0;
+  while(true){
+    const r=await sb.from('rueckfragen').select('*').eq('test',TESTMODUS).order('erstellt_am',{ascending:true}).range(start,start+999);
+    if(r.error)throw new Error('Rueckfragen: '+r.error.message);
+    const d=r.data||[];
+    for(let i=0;i<d.length;i++)alle.push(d[i]);
+    if(d.length<1000)break;
+    start+=1000;
+  }
+  return alle;
+}
+async function korrBerichteLaden(ids){
+  const map={};
+  for(let i=0;i<ids.length;i+=100){
+    const teil=ids.slice(i,i+100);
+    const r=await sb.from(tblBerichte()).select('id,datum,projekt_id,projekt_nr,mitarbeiter_id,mitarbeiter_name,rolle,netto_gesamt_h,netto_arbeit_h,abgenommen,abgenommen_von,bh_freigegeben,bh_freigegeben_von,rueckfrage_offen').in('id',teil);
+    if(r.error)throw new Error('Berichte: '+r.error.message);
+    (r.data||[]).forEach(function(b){map[String(b.id)]=b;});
+  }
+  return map;
+}
+// Rueckfragen je Bericht gruppieren und Status bestimmen (ohne Datenbank, testbar)
+function korrGruppieren(rf,berichte){
+  const g={};
+  rf.forEach(function(x){
+    const k=String(x.bericht_id||'');if(!k)return;
+    (g[k]=g[k]||{berichtId:k,eintraege:[]}).eintraege.push(x);
+  });
+  const liste=[];
+  Object.keys(g).forEach(function(k){
+    const gr=g[k];
+    const anfragen=gr.eintraege.filter(function(x){return x.typ==='frage'||x.typ==='korrektur';});
+    if(!anfragen.length)return; // nur Antworten ohne Anfrage: kein Fall fuer diesen Ordner
+    const offen=anfragen.filter(function(x){return !x.erledigt;});
+    const b=berichte[k]||null;
+    let status;
+    if(offen.length)status='wartet';
+    else if(b&&!b.bh_freigegeben)status='pruefen';
+    else status='fertig';
+    const erste=(offen.length?offen:anfragen)[0];
+    const letzte=gr.eintraege[gr.eintraege.length-1];
+    liste.push({berichtId:k,bericht:b,eintraege:gr.eintraege,anfragen:anfragen,offen:offen,status:status,
+      seit:erste.erstellt_am,letzteAm:letzte.erstellt_am,letzteTyp:letzte.typ,
+      korrektur:anfragen.some(function(x){return x.typ==='korrektur';})});
+  });
+  return liste;
+}
+function korrFiltern(liste,filter,suche){
+  const grenze=Date.now()-60*86400000;
+  const s=(suche||'').toLowerCase();
+  return liste.filter(function(e){
+    if(filter==='unerledigt'&&e.status==='fertig')return false;
+    if(filter==='wartet'&&e.status!=='wartet')return false;
+    if(filter==='pruefen'&&e.status!=='pruefen')return false;
+    if(filter==='alle'){const t=new Date(e.letzteAm).getTime();if(!isNaN(t)&&t<grenze)return false;}
+    if(s){
+      const namen=[e.bericht?e.bericht.mitarbeiter_name:''].concat(e.eintraege.map(function(x){return (x.an_name||'')+' '+(x.von_name||'');})).join(' ').toLowerCase();
+      if(namen.indexOf(s)<0)return false;
+    }
+    return true;
+  }).sort(function(a,b){
+    // Offene: am laengsten wartend zuerst. Sonst: zuletzt bewegt zuerst.
+    if(a.status==='wartet'&&b.status==='wartet')return String(a.seit).localeCompare(String(b.seit));
+    const rang={wartet:0,pruefen:1,fertig:2};
+    if(rang[a.status]!==rang[b.status])return rang[a.status]-rang[b.status];
+    return String(b.letzteAm).localeCompare(String(a.letzteAm));
+  });
+}
+function korrSeit(iso){
+  const t=new Date(iso).getTime();if(isNaN(t))return '';
+  const heute=new Date();heute.setHours(0,0,0,0);
+  const tag=new Date(t);tag.setHours(0,0,0,0);
+  const d=Math.round((heute.getTime()-tag.getTime())/86400000);
+  if(d<=0)return 'seit heute';
+  if(d===1)return 'seit gestern';
+  return 'seit '+d+' Tagen';
+}
+async function korrZaehlerLaden(){
+  const el=document.getElementById('frei-korr-n');if(!el)return;
+  try{
+    const rf=await korrRueckfragenLaden();
+    const ids=[];
+    rf.forEach(function(x){const k=String(x.bericht_id||'');if(k&&ids.indexOf(k)<0)ids.push(k);});
+    const ber=await korrBerichteLaden(ids);
+    const n=korrGruppieren(rf,ber).filter(function(e){return e.status!=='fertig';}).length;
+    const el2=document.getElementById('frei-korr-n');if(el2)el2.textContent=n?'('+n+')':'';
+  }catch(e){
+    console.error('Zaehler Zur Korrektur:',e);
+    toast('Zaehler "Zur Korrektur" konnte nicht geladen werden: '+e.message,'err');
+  }
+}
+async function ladeKorrektur(){
+  const el=document.getElementById('frei-list');if(!el)return;
+  const filter=document.getElementById('frei-korr-status')?.value||'unerledigt';
+  const suche=(document.getElementById('frei-ma')?.value||'').trim();
+  let rf,ber;
+  try{
+    rf=await korrRueckfragenLaden();
+    const ids=[];
+    rf.forEach(function(x){const k=String(x.bericht_id||'');if(k&&ids.indexOf(k)<0)ids.push(k);});
+    ber=await korrBerichteLaden(ids);
+  }catch(e){
+    console.error('Zur Korrektur: Laden fehlgeschlagen',e);
+    toast('"Zur Korrektur" konnte nicht geladen werden: '+e.message,'err');
+    el.innerHTML='<div style="color:var(--r);font-size:11px;padding:12px">Laden fehlgeschlagen: '+_dfEsc(e.message)+'</div>';
+    return;
+  }
+  const alle=korrGruppieren(rf,ber);
+  const zn=document.getElementById('frei-korr-n');
+  if(zn){const n=alle.filter(function(e){return e.status!=='fertig';}).length;zn.textContent=n?'('+n+')':'';}
+  _korrGruppen=korrFiltern(alle,filter,suche);
+  _freiIds=_korrGruppen.filter(function(e){return !!e.bericht;}).map(function(e){return e.berichtId;});
+  if(!_korrGruppen.length){el.innerHTML='<div style="color:var(--m);font-size:11px;padding:12px">Keine Berichte in diesem Ordner</div>';return;}
+  const nW=_korrGruppen.filter(function(e){return e.status==='wartet';}).length;
+  const nP=_korrGruppen.filter(function(e){return e.status==='pruefen';}).length;
+  el.innerHTML='<div class="a-sec"><div class="a-sec-title">'+_korrGruppen.length+' Bericht(e) &middot; '+nW+' wartet auf Mitarbeiter &middot; '+nP+' zurueck</div>'+
+    _korrGruppen.map(function(e,i){return korrKarte(e,i);}).join('')+'</div>';
+}
+function korrKarte(e,i){
+  const b=e.bericht;
+  const st={wartet:{t:'Wartet auf Mitarbeiter',bg:'rgba(212,120,42,.15)',c:'var(--o)',rand:'var(--o)'},
+            pruefen:{t:'Zurueck - bitte pruefen',bg:'var(--rg)',c:'var(--r)',rand:'var(--r)'},
+            fertig:{t:'Erledigt, freigegeben',bg:'var(--gg)',c:'var(--gl)',rand:'var(--b)'}}[e.status];
+  const a0=e.offen.length?e.offen[e.offen.length-1]:e.anfragen[e.anfragen.length-1];
+  const projekt=b?getProjektLabel(b.projekt_id||b.projekt_nr||''):(a0.bericht_projekt||'--');
+  const verfasser=b?(b.mitarbeiter_name||'--'):(a0.an_name||'--');
+  const datum=b?b.datum:a0.bericht_datum;
+  const art=b?(b.rolle==='va'?'VA':b.rolle==='ws'?'WS':'AR'):'';
+  const mono='font-family:\'IBM Plex Mono\',monospace;';
+  const pill=function(txt,bg,c){return '<span style="'+mono+'font-size:8px;padding:2px 7px;border-radius:8px;background:'+bg+';color:'+c+'">'+txt+'</span>';};
+  let h='<div style="background:var(--s3);border:1px solid '+st.rand+';border-radius:var(--rad);padding:10px;margin-bottom:6px">'+
+    '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap">'+
+    '<div style="flex:1;min-width:150px">'+
+    '<div style="font-size:12px;font-weight:600;color:var(--c)">'+_dfEsc(projekt)+'</div>'+
+    '<div style="'+mono+'font-size:9px;color:var(--g)">'+_dfEsc(fmtD(datum))+' &middot; '+_dfEsc(verfasser)+(b?' &middot; '+fmtStd(b.netto_gesamt_h||b.netto_arbeit_h)+' h':'')+(art?' &middot; '+art:'')+'</div>'+
+    '<div style="display:flex;gap:6px;margin-top:5px;flex-wrap:wrap">'+
+    pill(_dfEsc(st.t),st.bg,st.c)+
+    pill(e.korrektur?'Korrektur':'Frage','var(--s2)','var(--m)')+
+    (e.status==='wartet'?pill(_dfEsc(korrSeit(e.seit)),'var(--s2)','var(--m)'):'')+
+    (b&&b.abgenommen?pill('BL abgenommen &#x2713;','var(--earthg)','var(--earth)'):'')+
+    (b?'':pill('Bericht nicht mehr vorhanden','var(--rg)','var(--r)'))+
+    '</div>'+
+    '<div style="font-size:11px;color:var(--c);line-height:1.45;margin-top:7px"><b>'+_dfEsc(RF_TYP[a0.typ]||a0.typ)+'</b> von '+_dfEsc(a0.von_name||'--')+' ('+_dfEsc(RF_ROLLE[a0.von_rolle]||a0.von_rolle||'')+'), '+_dfEsc(rfZeit(a0.erstellt_am))+':<br>'+_dfEsc(a0.text||'')+'</div>'+
+    (e.status!=='wartet'&&e.letzteTyp&&e.letzteTyp!=='frage'&&e.letzteTyp!=='korrektur'?'<div style="font-size:10.5px;color:var(--m);margin-top:4px">Zuletzt: '+_dfEsc(RF_TYP[e.letzteTyp]||e.letzteTyp)+' am '+_dfEsc(rfZeit(e.letzteAm))+'</div>':'')+
+    '</div>'+
+    '<div style="display:flex;flex-direction:column;gap:5px;align-items:flex-end">'+
+    (b?'<button class="btn" style="font-size:10px;padding:5px 9px" ontouchstart="tsTap(event,this,function(){freigabeAnsehen(\''+e.berichtId+'\')})" onclick="tsKlick(function(){freigabeAnsehen(\''+e.berichtId+'\')})">Ansehen (PDF)</button>':'')+
+    '<button class="btn" style="font-size:10px;padding:5px 9px" ontouchstart="tsTap(event,this,function(){korrVerlauf('+i+')})" onclick="tsKlick(function(){korrVerlauf('+i+')})">Verlauf ('+e.eintraege.length+')</button>'+
+    (b?'<button class="btn" style="font-size:10px;padding:5px 9px" ontouchstart="tsTap(event,this,function(){rueckfrageOeffnen(\''+e.berichtId+'\')})" onclick="tsKlick(function(){rueckfrageOeffnen(\''+e.berichtId+'\')})">Rueckfrage</button>':'')+
+    (b&&e.status==='pruefen'?'<button class="btn btn-p" style="font-size:10px;padding:5px 9px" ontouchstart="tsTap(event,this,function(){freigabeErteilen(\''+e.berichtId+'\')})" onclick="tsKlick(function(){freigabeErteilen(\''+e.berichtId+'\')})">Freigeben &#x2713;</button>':'')+
+    '</div></div>'+
+    '<div id="korr-verlauf-'+i+'" style="display:none;margin-top:8px;border-top:1px solid var(--b);padding-top:6px">'+
+    e.eintraege.map(function(x){
+      return '<div style="font-size:10.5px;line-height:1.45;margin-bottom:5px"><span style="'+mono+'font-size:9px;color:var(--m)">'+_dfEsc(rfZeit(x.erstellt_am))+'</span> &middot; <b>'+_dfEsc(RF_TYP[x.typ]||x.typ)+'</b> &middot; '+_dfEsc(x.von_name||'--')+' &rarr; '+_dfEsc(x.an_name||'--')+
+        ((x.typ==='frage'||x.typ==='korrektur')?(x.erledigt?' <span style="color:var(--g)">(erledigt)</span>':' <span style="color:var(--o)">(offen)</span>'):'')+
+        (x.text?'<br><span style="color:var(--c)">'+_dfEsc(x.text)+'</span>':'')+'</div>';
+    }).join('')+
+    '</div></div>';
+  return h;
+}
+function korrVerlauf(i){const el=document.getElementById('korr-verlauf-'+i);if(el)el.style.display=el.style.display==='none'?'block':'none';}
 
 // Bericht als PDF ansehen (mit aktuellem Unterschriften-Stand)
 // Seit 12.11.2026 in der App angezeigt (pdfAnsehen), Herunterladen ueber den Knopf in der Ansicht.
@@ -7971,6 +8147,7 @@ async function getActiveEmpfaenger(){
 
 async function saveAndSendWS(){
   if(isSending){toast('Bitte warten — wird noch verarbeitet','info');return;}
+  if(!wsVorpruefung())return;
   if(!confirm('Bericht jetzt speichern und als PDF senden?'))return;
   isSending=true;
   try{
@@ -7980,13 +8157,15 @@ async function saveAndSendWS(){
   const fzSel=document.getElementById('ws-fahrzeug');
   const fzId=fzSel?.value||'';
   const fz=FAHRZEUGE.find(f=>f.id===fzId);
-  const nettoVal=parseFloat((document.getElementById('ws-netto')?.value||'0').replace(',','.'))||0;
+  calcWS();
+  const nettoVal=wsNettoBerechnen(document.getElementById('ws-von').value,document.getElementById('ws-bis').value,wsPauseWert(document.getElementById('ws-pause')?.value))||0;
+  const wsNettoTxt=nettoVal.toFixed(2).replace('.',',');
   const d={
     mitarbeiter_id:currentUser.id,mitarbeiter_name:currentUser.name,mitarbeiter_nr:currentUser.mitarbeiter_nr,
     datum:document.getElementById('ws-datum').value,projekt_id:projektId||null,projekt_nr:projekt?.nr||'',
     rolle:'ws',wetter:document.getElementById('ws-wetter').value,taetigkeiten:getWSTaetigkeiten(),
     von:document.getElementById('ws-von').value,bis:document.getElementById('ws-bis').value,
-    pause_min:parseInt(document.getElementById('ws-pause')?.value)||60,
+    pause_min:wsPauseWert(document.getElementById('ws-pause')?.value),
     fahrzeit_min:0,fahrt_status:'fahrer',netto_arbeit_h:nettoVal,netto_gesamt_h:nettoVal,
     taetigkeit_text:document.getElementById('ws-taetigkeit').value,
     besonder:document.getElementById('ws-maengel').value,
@@ -7997,7 +8176,7 @@ async function saveAndSendWS(){
   const wsMa=getWSMaRows();
   const wsMaFehler=wsMaPruefe(wsMa,currentUser.name);
   if(wsMaFehler){toast(wsMaFehler,'err');return;}
-  d.zeit_rows=wsBaueZeitRows(wsMa,{name:currentUser.name,qual:currentUser.qualifikation,von:d.von,bis:d.bis,pause:d.pause_min,netto:(document.getElementById('ws-netto')?.value||''),nr:currentUser.mitarbeiter_nr,projektNr:d.projekt_nr,projektId:projektId},_dfFindMA);
+  d.zeit_rows=wsBaueZeitRows(wsMa,{name:currentUser.name,qual:currentUser.qualifikation,von:d.von,bis:d.bis,pause:d.pause_min,netto:wsNettoTxt,nr:currentUser.mitarbeiter_nr,projektNr:d.projekt_nr,projektId:projektId},_dfFindMA);
   const st=document.getElementById('ws-send-status');
   if(st){st.className='send-status show sending';st.textContent='Speichern...';}
   let savedId=currentId;
@@ -8040,7 +8219,7 @@ async function saveAndSendAR(){
     datum:document.getElementById('a-datum').value,projekt_id:projektId||null,projekt_nr:projekt?.nr||'',
     rolle:'ar',wetter:document.getElementById('a-wetter').value,taetigkeiten:getARTaetigkeiten(),
     von:document.getElementById('a-von').value,bis:document.getElementById('a-bis').value,
-    pause_min:parseInt(document.getElementById('a-pause')?.value)||60,
+    pause_min:(function(){const n=parseInt(document.getElementById('a-pause')?.value,10);return isNaN(n)?60:n;})(),
     fahrzeit_min:fzMin,fahrt_status:curFahrtStatus,
     netto_arbeit_h:parseFloat((document.getElementById('a-netto-work')?.value||'0').replace(',','.'))||0,
     netto_gesamt_h:parseFloat((document.getElementById('a-netto')?.value||'0').replace(',','.'))||0,
@@ -9469,8 +9648,8 @@ async function generatePDF(report){
     const fs=report.fahrtStatus||report.fahrt_status||'fahrer';
     const fl={'fahrer':'Fahrer (100%)','beifahrer':'Beifahrer (50%)','privat':'Privat (0%)'}[fs];
     const fzMin=report.fahrzeitMin||report.fahrzeit_min||0;
-    const zVals=isWS?[report.von||'--',report.bis||'--',(report.pause||report.pause_min||30)+' min',(report.nettoWork||report.netto_arbeit_h||'--')+'h',fmtStd(report.netto||report.netto_gesamt_h)+' h']:
-      [report.von||'--',report.bis||'--',(report.pause||report.pause_min||30)+' min',(report.nettoWork||report.netto_arbeit_h||'--')+'h',fzMin+' min',fl,fmtStd(report.netto||report.netto_gesamt_h)+' h'];
+    const zVals=isWS?[report.von||'--',report.bis||'--',_pauseAnzeige((report.pause!=null&&report.pause!=='')?report.pause:report.pause_min)+' min',(report.nettoWork||report.netto_arbeit_h||'--')+'h',fmtStd(report.netto||report.netto_gesamt_h)+' h']:
+      [report.von||'--',report.bis||'--',_pauseAnzeige((report.pause!=null&&report.pause!=='')?report.pause:report.pause_min)+' min',(report.nettoWork||report.netto_arbeit_h||'--')+'h',fzMin+' min',fl,fmtStd(report.netto||report.netto_gesamt_h)+' h'];
     const zCols=isWS?[C.dunkel,C.dunkel,C.grau,C.dunkel,C.wsgrau]:[C.dunkel,C.dunkel,C.grau,C.dunkel,C.grau,C.blau,C.gruen];
     const zBold=isWS?[false,false,false,true,true]:[false,false,false,true,false,true,true];
     zVals.forEach((v,i)=>{doc.setFont('helvetica',zBold[i]?'bold':'normal');doc.setFontSize(zBold[i]?10:9);doc.setTextColor(...zCols[i]);doc.text(clean(String(v)),x2+1,y+5.5);x2+=zW[i];});
@@ -9795,8 +9974,8 @@ function loadReport(id){
     const wKat=r.projekt_id?getProjektKat(r.projekt_id):'bau';
     const wk=document.getElementById('ws-kat');if(wk)wk.value=wKat;
     const wp=document.getElementById('ws-projekt');if(wp){wp.innerHTML=projektOptsByKat(wKat,r.projekt_id||'');wp.value=r.projekt_id||'';}
-    const wp2=document.getElementById('ws-pause');if(wp2)wp2.value=r.pause_min||30;
-    clearWSMaRows();wsWeitereMA(r).forEach(function(t){addWSMaRow({name:t.name,von:t.von,bis:t.bis,pause:t.pause});});
+    const wp2=document.getElementById('ws-pause');if(wp2)wp2.value=(r.pause_min==null?'':String(r.pause_min));
+    clearWSMaRows();wsWeitereMA(r).forEach(function(t){addWSMaRow({name:t.name,von:t.von,bis:t.bis,pause:t.pause,folgt:(String(t.von||'').slice(0,5)===String(r.von||'').slice(0,5)&&String(t.bis||'').slice(0,5)===String(r.bis||'').slice(0,5)&&String(t.pause)===String(r.pause_min))});});
     document.querySelectorAll('#ws-taetigkeiten-tags .tg').forEach(t=>t.classList.toggle('a',(r.taetigkeiten||[]).includes(t.textContent)));
     calcWS();showTab('quick');
   }else if(r.rolle==='ar'){
@@ -9805,7 +9984,7 @@ function loadReport(id){
     const aKat=r.projekt_id?getProjektKat(r.projekt_id):'bau';
     const ak=document.getElementById('a-kat');if(ak)ak.value=aKat;
     const ap=document.getElementById('a-projekt');if(ap){ap.innerHTML=projektOptsByKat(aKat,r.projekt_id||'');ap.value=r.projekt_id||'';onARProjektChange();}
-    const ps=document.getElementById('a-pause');if(ps)ps.value=r.pause_min||30;
+    const ps=document.getElementById('a-pause');if(ps)ps.value=(r.pause_min==null?'30':String(r.pause_min));
     curFahrtStatus=r.fahrt_status||'fahrer';
     document.querySelectorAll('.fahrt-btn').forEach(b=>b.classList.toggle('fahrt-active',b.dataset.val===curFahrtStatus));
     document.querySelectorAll('#ar-taetigkeiten-tags .tg').forEach(t=>t.classList.toggle('a',(r.taetigkeiten||[]).includes(t.textContent)));
@@ -9858,7 +10037,7 @@ function renderARDetail(r){
     '<div class="sc"><div class="sv" style="color:'+fc+'">'+fa+'h</div><div class="sl">Fahrzeit</div></div>'+
     '<div class="sc"><div class="sv" style="color:var(--gl)">'+fmtStd(r.netto_gesamt_h||r.netto_arbeit_h)+' h</div><div class="sl">Gesamt</div></div>'+
     '</div>'+
-    '<div class="ib"><div class="ib-t">Zeiten</div><div class="ib-c">'+(r.von||'--')+' - '+(r.bis||'--')+' - Pause: '+(r.pause_min||30)+'min</div></div>'+
+    '<div class="ib"><div class="ib-t">Zeiten</div><div class="ib-c">'+(r.von||'--')+' - '+(r.bis||'--')+' - Pause: '+_pauseAnzeige(r.pause_min)+' min</div></div>'+
     (r.taetigkeit_text?'<div class="ib"><div class="ib-t">Details</div><div class="ib-c">'+r.taetigkeit_text+'</div></div>':'')+
     (r.besonder?'<div class="ib" style="border-color:rgba(196,72,40,.25)"><div class="ib-t" style="color:var(--r)">Besonderheiten</div><div class="ib-c">'+r.besonder+'</div></div>':'')+
     (r.pdf_url?'<div class="ib"><div class="ib-t">Drive</div><a href="'+r.pdf_url+'" target="_blank" style="color:var(--sky);font-size:12px">PDF in Drive oeffnen &#x279A;</a></div>':'')+
@@ -10408,11 +10587,13 @@ function buildUI(){
     tabs.innerHTML=
       '<div class="tab act ws-tab" id="tab-quick" ontouchstart="tsTap(event,this,function(){showTab(\'quick\')})" onclick="tsKlick(function(){showTab(\'quick\')})">Werkstatt</div>'+
       '<div class="tab ws-tab" id="tab-fzliste" ontouchstart="tsTap(event,this,function(){showTab(\'fzliste\')})" onclick="tsKlick(function(){showTab(\'fzliste\')})">Fahrzeuge</div>'+
+      '<div class="tab ws-tab" id="tab-geraete" ontouchstart="tsTap(event,this,function(){showTab(\'geraete\')})" onclick="tsKlick(function(){showTab(\'geraete\')})">Geraete</div>'+
       '<div class="tab ws-tab" id="tab-kalender" ontouchstart="tsTap(event,this,function(){showTab(\'kalender\')})" onclick="tsKlick(function(){showTab(\'kalender\')})">Kalender</div>'+
       '<div class="tab ws-tab" id="tab-details" ontouchstart="tsTap(event,this,function(){showTab(\'details\')})" onclick="tsKlick(function(){showTab(\'details\')})">Details</div>';
     content.innerHTML=
       '<div class="panel act" id="panel-quick">'+buildWS()+'</div>'+
       '<div class="panel" id="panel-fzliste"><div id="fzliste-content"></div></div>'+
+      '<div class="panel" id="panel-geraete"><div id="geraete-content"></div></div>'+
       '<div class="panel" id="panel-kalender"><div id="kalender-content"></div></div>'+
       '<div class="panel" id="panel-details"><div id="detailContent"><div class="empty"><div class="ei">&#128203;</div><div class="et">Bericht waehlen</div></div></div></div>';
     setTimeout(()=>initWSForm(),100);
@@ -10459,14 +10640,14 @@ function buildWS(){
     '</div></div>'+
     '<div class="qsec"><div class="qsec-t">Arbeitszeiten</div>'+
     '<div class="wsd-zeitgrid">'+
-    '<div class="fg"><label>Beginn</label><input type="time" id="ws-von" value="06:30" oninput="calcWS()"></div>'+
-    '<div class="fg"><label>Ende</label><input type="time" id="ws-bis" value="16:30" oninput="calcWS()"></div>'+
-    '<div class="fg"><label>Pause</label><select id="ws-pause" onchange="calcWS()">'+PAUSEN.map(p=>'<option value="'+p+'" '+(p===60?'selected':'')+'>'+p+' min</option>').join('')+'</select></div>'+
+    '<div class="fg"><label>Beginn</label><input type="time" id="ws-von" value="06:30" oninput="calcWS()" onchange="calcWS()"></div>'+
+    '<div class="fg"><label>Ende</label><input type="time" id="ws-bis" value="16:30" oninput="calcWS()" onchange="calcWS()"></div>'+
+    '<div class="fg"><label>Pause <span style="color:var(--o)">*</span></label><select id="ws-pause" onchange="calcWS()"><option value="" selected>bitte waehlen</option>'+PAUSEN.map(p=>'<option value="'+p+'">'+p+' min</option>').join('')+'</select></div>'+
     '<div class="fg wsd-nettocol"><label>Netto gesamt</label><div class="wsd-nettobox"><input type="text" id="ws-netto" readonly><span>h</span></div></div>'+
     '</div>'+
     '<div id="ws-ma-rows"></div>'+
     '<div class="wsd-gap"><button class="btn" ontouchstart="tsTap(event,this,function(){addWSMaRowBtn()})" onclick="tsKlick(function(){addWSMaRowBtn()})">+ Mitarbeiter hinzufuegen</button></div>'+
-    '<div class="wsd-mahint" id="ws-ma-hint" style="display:none">Die Zeiten oben gelten fuer dich selbst. Weitere Mitarbeiter in der Werkstatt hier mit ihren eigenen Zeiten eintragen.</div>'+
+    '<div class="wsd-mahint" id="ws-ma-hint" style="display:none">Die Zeiten oben gelten fuer dich selbst. Neue Zeilen uebernehmen Aenderungen oben, bis du in der Zeile selbst etwas aenderst.</div>'+
     '</div>'+
     '<div class="qsec"><div class="wsd-trow"><div class="qsec-t">Taetigkeiten</div><span class="wsd-hint">Mehrfachauswahl</span></div>'+
     '<div class="tags" id="ws-taetigkeiten-tags">'+taetigkeitenTags([],TAETIGKEITEN_WS)+'</div></div>'+
@@ -10491,6 +10672,7 @@ function addWSMaRowBtn(){
   addWSMaRow();
 }
 function wsMaNetto(von,bis,pause){
+  if(pause===''||pause==null)return'';
   if(!von||!bis||von.indexOf(':')<0||bis.indexOf(':')<0)return'';
   const v=von.split(':').map(Number),b=bis.split(':').map(Number);
   let wm=(b[0]*60+b[1])-(v[0]*60+v[1])-(parseFloat(pause)||0);
@@ -10507,13 +10689,16 @@ function addWSMaRow(data){
   const box=document.getElementById('ws-ma-rows');if(!box)return;
   const gv=function(id,fb){const el=document.getElementById(id);return (el&&el.value)?el.value:fb;};
   const von=data.von||gv('ws-von','06:30'),bis=data.bis||gv('ws-bis','16:30');
-  const pause=parseInt(data.pause!=null&&data.pause!==''?data.pause:gv('ws-pause','60'),10);
-  const div=document.createElement('div');div.className='wsd-marow';
+  const pause=wsPauseWert((data.pause!=null&&data.pause!=='')?data.pause:(document.getElementById('ws-pause')?.value||''));
+  // folgt=1: Zeile uebernimmt Aenderungen oben (neue Zeilen), bis in der Zeile selbst etwas geaendert wird
+  const folgt=(data.folgt!=null)?!!data.folgt:(!data.von&&!data.bis&&(data.pause==null||data.pause===''));
+  const pOpts=PAUSEN.slice();if(pause!=null&&pOpts.indexOf(pause)<0)pOpts.push(pause);
+  const div=document.createElement('div');div.className='wsd-marow';div.setAttribute('data-folgt',folgt?'1':'0');
   div.innerHTML=
     '<div class="fg"><label>Mitarbeiter</label><select class="wsm-name">'+maRowOpts(data.name||'')+'</select></div>'+
-    '<div class="fg"><label>Beginn</label><input type="time" class="wsm-von" value="'+_dfEsc(von)+'" oninput="calcWSMaRow(this)"></div>'+
-    '<div class="fg"><label>Ende</label><input type="time" class="wsm-bis" value="'+_dfEsc(bis)+'" oninput="calcWSMaRow(this)"></div>'+
-    '<div class="fg"><label>Pause</label><select class="wsm-pause" onchange="calcWSMaRow(this)">'+PAUSEN.map(function(p){return '<option value="'+p+'" '+(p===pause?'selected':'')+'>'+p+' min</option>';}).join('')+'</select></div>'+
+    '<div class="fg"><label>Beginn</label><input type="time" class="wsm-von" value="'+_dfEsc(von)+'" oninput="wsMaManuell(this)" onchange="wsMaManuell(this)"></div>'+
+    '<div class="fg"><label>Ende</label><input type="time" class="wsm-bis" value="'+_dfEsc(bis)+'" oninput="wsMaManuell(this)" onchange="wsMaManuell(this)"></div>'+
+    '<div class="fg"><label>Pause <span style="color:var(--o)">*</span></label><select class="wsm-pause" onchange="wsMaManuell(this)"><option value=""'+(pause==null?' selected':'')+'>bitte waehlen</option>'+pOpts.map(function(p){return '<option value="'+p+'" '+(p===pause?'selected':'')+'>'+p+' min</option>';}).join('')+'</select></div>'+
     '<div class="fg"><label>Netto (h)</label><input type="text" class="wsm-netto" readonly></div>'+
     '<button class="btn" ontouchstart="tsTap(event,this,function(){removeWSMaRow(this)}.bind(this))" onclick="tsKlick(function(){removeWSMaRow(this)}.bind(this))">Entfernen</button>';
   box.appendChild(div);
@@ -10532,7 +10717,7 @@ function clearWSMaRows(){
 function getWSMaRows(){
   return [].slice.call(document.querySelectorAll('#ws-ma-rows .wsd-marow')).map(function(row){
     return {name:row.querySelector('.wsm-name').value||'',von:row.querySelector('.wsm-von').value||'',bis:row.querySelector('.wsm-bis').value||'',
-      pause:row.querySelector('.wsm-pause').value||'0',netto:row.querySelector('.wsm-netto').value||''};
+      pause:row.querySelector('.wsm-pause').value,netto:row.querySelector('.wsm-netto').value||'',folgt:row.getAttribute('data-folgt')==='1'};
   });
 }
 // Prueft die Zusatz-Zeilen. Liefert Fehlertext oder '' (reine Funktion, testbar).
@@ -10545,6 +10730,7 @@ function wsMaPruefe(rows,eigenerName){
     if(gesehen[key])return 'Zeile '+(i+1)+': '+r.name+' ist doppelt eingetragen';
     gesehen[key]=true;
     if(!r.von||!r.bis)return 'Zeile '+(i+1)+': Beginn und Ende fehlen';
+    if(r.pause===''||r.pause==null)return 'Zeile '+(i+1)+': bitte Pause fuer '+r.name+' auswaehlen';
   }
   return '';
 }
@@ -10568,10 +10754,59 @@ function wsWeitereMA(r){
   const zr=r.zeitRows||r.zeit_rows;
   return (Array.isArray(zr)?zr:[]).filter(function(t){return t&&t.name&&_dfNorm(t.name)!==eig;});
 }
+// Zusatzzeile wurde von Hand geaendert: folgt den Werten oben nicht mehr
+function wsMaManuell(el){const row=el.closest('.wsd-marow');if(row)row.setAttribute('data-folgt','0');calcWSMaRow(el);}
+// Zeilen mit data-folgt=1 uebernehmen Beginn/Ende/Pause von oben
+function wsMaZeilenNachziehen(){
+  const v=document.getElementById('ws-von')?.value||'',b=document.getElementById('ws-bis')?.value||'',p=document.getElementById('ws-pause')?.value||'';
+  document.querySelectorAll('#ws-ma-rows .wsd-marow[data-folgt="1"]').forEach(function(row){
+    const rv=row.querySelector('.wsm-von'),rb=row.querySelector('.wsm-bis'),rp=row.querySelector('.wsm-pause');
+    if(rv)rv.value=v;if(rb)rb.value=b;
+    if(rp){if(p!==''&&!rp.querySelector('option[value="'+p+'"]')){const o=document.createElement('option');o.value=p;o.textContent=p+' min';rp.appendChild(o);}rp.value=p;}
+    if(rv)calcWSMaRow(rv);
+  });
+}
+// Abweichungen der Zusatzzeilen von den Werten oben (reine Funktion, testbar)
+function wsAbweichungen(kopf,rows){
+  const k5=function(x){return String(x||'').slice(0,5);};
+  const out=[];
+  rows.forEach(function(r){
+    const t=[];
+    if(String(r.pause)!==String(kopf.pause))t.push('Pause '+r.pause+' min (oben '+kopf.pause+' min)');
+    if(k5(r.von)!==k5(kopf.von)||k5(r.bis)!==k5(kopf.bis))t.push(k5(r.von)+'-'+k5(r.bis)+' (oben '+k5(kopf.von)+'-'+k5(kopf.bis)+')');
+    if(t.length)out.push((r.name||'Weiterer Mitarbeiter')+': '+t.join(', '));
+  });
+  return out;
+}
+// Vor dem Senden: eigene Pause ist Pflicht, Zusatzzeilen vollstaendig, Abweichungen bestaetigen
+function wsVorpruefung(){
+  const p=wsPauseWert(document.getElementById('ws-pause')?.value);
+  if(p==null){toast('Bitte deine Pause auswaehlen','err');const el=document.getElementById('ws-pause');if(el)el.focus();return false;}
+  const rows=getWSMaRows();
+  const fehler=wsMaPruefe(rows,currentUser.name);
+  if(fehler){toast(fehler,'err');return false;}
+  const ab=wsAbweichungen({von:document.getElementById('ws-von')?.value,bis:document.getElementById('ws-bis')?.value,pause:p},rows);
+  if(ab.length&&!confirm('Andere Zeiten als oben:\n'+ab.join('\n')+'\n\nStimmt das so?'))return false;
+  return true;
+}
 function initWSForm(){const nEl=document.getElementById('ws-name');if(nEl)nEl.value=currentUser.name;const dEl=document.getElementById('ws-datum');if(dEl)dEl.value=todayStr();calcWS();}
 function onWSKatChange(){const kat=document.getElementById('ws-kat')?.value||'bau';const sel=document.getElementById('ws-projekt');if(sel)sel.innerHTML=projektOptsByKat(kat,'');}
-function calcWS(){const v=document.getElementById('ws-von')?.value,b=document.getElementById('ws-bis')?.value,p=parseFloat(document.getElementById('ws-pause')?.value)||0;if(v&&b){const[vh,vm]=v.split(':').map(Number),[bh,bm]=b.split(':').map(Number);let wm=(bh*60+bm)-(vh*60+vm)-p;if(wm<0)wm+=1440;const el=document.getElementById('ws-netto');if(el)el.value=(wm/60).toFixed(2).replace('.',',');}}
-function clearWSForm(skipConfirm){if(!skipConfirm&&!confirm('Neuen Bericht beginnen? Nicht gespeicherte Eingaben gehen verloren.'))return;currentId=null;const dEl=document.getElementById('ws-datum');if(dEl)dEl.value=todayStr();['ws-taetigkeit','ws-maengel'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});const netto=document.getElementById('ws-netto');if(netto)netto.value='';const fzSel=document.getElementById('ws-fahrzeug');if(fzSel)fzSel.value='';const st=document.getElementById('ws-send-status');if(st){st.className='send-status';st.textContent='';}const wli=document.getElementById('wsd-lastinfo');if(wli)wli.textContent='';document.querySelectorAll('#ws-taetigkeiten-tags .tg').forEach(t=>t.classList.remove('a'));document.getElementById('ws-von').value='06:30';document.getElementById('ws-bis').value='16:30';document.getElementById('ws-pause').value='60';calcWS();clearWSMaRows();toast('Neuer Werkstatt-Bericht','ok');}
+// Pause: '' = noch nicht gewaehlt (null), 0 ist eine gueltige Pause (07.12.2026)
+function wsPauseWert(v){if(v===''||v==null)return null;const n=parseInt(v,10);return isNaN(n)?null:n;}
+function _pauseAnzeige(v){return (v===''||v==null)?'--':String(v);}
+// Netto in Stunden aus Beginn/Ende/Pause (reine Funktion, testbar). null, solange etwas fehlt.
+function wsNettoBerechnen(von,bis,pause){
+  if(!von||!bis||String(von).indexOf(':')<0||String(bis).indexOf(':')<0||pause==null)return null;
+  const v=String(von).split(':').map(Number),b=String(bis).split(':').map(Number);
+  let wm=(b[0]*60+b[1])-(v[0]*60+v[1])-pause;if(wm<0)wm+=1440;
+  return Math.round(wm/60*100)/100;
+}
+function calcWS(){
+  const n=wsNettoBerechnen(document.getElementById('ws-von')?.value,document.getElementById('ws-bis')?.value,wsPauseWert(document.getElementById('ws-pause')?.value));
+  const el=document.getElementById('ws-netto');if(el)el.value=(n==null?'':n.toFixed(2).replace('.',','));
+  wsMaZeilenNachziehen();
+}
+function clearWSForm(skipConfirm){if(!skipConfirm&&!confirm('Neuen Bericht beginnen? Nicht gespeicherte Eingaben gehen verloren.'))return;currentId=null;const dEl=document.getElementById('ws-datum');if(dEl)dEl.value=todayStr();['ws-taetigkeit','ws-maengel'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});const netto=document.getElementById('ws-netto');if(netto)netto.value='';const fzSel=document.getElementById('ws-fahrzeug');if(fzSel)fzSel.value='';const st=document.getElementById('ws-send-status');if(st){st.className='send-status';st.textContent='';}const wli=document.getElementById('wsd-lastinfo');if(wli)wli.textContent='';document.querySelectorAll('#ws-taetigkeiten-tags .tg').forEach(t=>t.classList.remove('a'));document.getElementById('ws-von').value='06:30';document.getElementById('ws-bis').value='16:30';document.getElementById('ws-pause').value='';clearWSMaRows();calcWS();toast('Neuer Werkstatt-Bericht','ok');}
 
 function buildFZListe(){
   const el=document.getElementById('fzliste-content');if(!el)return;
@@ -11209,6 +11444,7 @@ function showTab(name){
   if(name==='zeit')setTimeout(updateSplitInfo,100);
   if(name==='kalender'){kalMonat=new Date().getMonth();kalJahr=new Date().getFullYear();buildKalender();}
   if(name==='fzliste')buildFZListe();
+  if(name==='geraete')gqBuild();
   
 }
 
@@ -12814,6 +13050,552 @@ async function bhGegenzeichnen(id){
   var res=await sb.from('ausbildung_berichtsheft').update({status:'gezeichnet',ausbilder_kommentar:kom,gezeichnet_von:currentUser.name,gezeichnet_am:new Date().toISOString()}).eq('id',id);
   if(res.error){toast('Fehler: '+res.error.message,'err');return;}
   toast('Gegengezeichnet','ok');renderVerwBH();
+}
+
+// ════════════════════════════════════════════════════════════
+// WERKSTATT: GERAETE-AUSLEIHE MIT QR-CODE (26.11.2026)
+// Kleingeraete und Werkzeug bekommen einen QR-Code. Die Werkstatt scannt mit dem
+// Werkstatt-Handy und bucht das Geraet auf eine Person oder ein Fahrzeug (Ausgabe)
+// bzw. wieder zurueck. Nur die Rolle Werkstatt bucht; es gibt bewusst KEINE Liste
+// oder Auswertung je Person, nur "wo ist dieses Geraet gerade".
+// Tabellen: geraete, geraete_ausleihen (offen = zurueck_am ist leer).
+// Bibliotheken liegen als eigene Dateien im Repo (kein CDN) und werden erst beim
+// Oeffnen geladen: jsqr.js (QR lesen), qrcode.js (QR fuer Etiketten erzeugen).
+// Ausnahme von Festlegung 4 (Personenbezug vor Auth/RLS): Entscheidung 26.11.2026.
+// ════════════════════════════════════════════════════════════
+var GQ_GERAETE=[];            // aktive Geraete
+var GQ_OFFEN={};              // geraet_id -> offene Ausleihe
+var GQ_AKTIV_ID=null;         // Geraet, dessen Karte offen ist
+var GQ_NEU_CODE='';           // gescannter, noch unbekannter Code (Vorbelegung "Neues Geraet")
+var GQ_LETZTES_ZIEL={typ:'fahrzeug',id:''}; // letzte Ausgabe, wird vorbelegt (mehrere Geraete auf dasselbe Ziel)
+var GQ_LINK_PREFIX='https://klei-app.de/?geraet=';
+var GQ_PERSON_FRIST_TAGE=90;  // so lange nach der Rueckgabe bleibt der Personenbezug in der Historie
+var _gqSkripte={};            // datei -> {ok, fehler, cbs}
+var _gqScan={stream:null,aktiv:false,raf:0,letzter:0};
+var _gqAufgeraeumt=false;
+
+// ---- Bibliothek aus dem eigenen Repo nachladen ----
+function gqLadeSkript(datei,istDa,cb){
+  if(istDa()){cb(true);return;}
+  var e=_gqSkripte[datei];
+  if(e&&e.fehler){delete _gqSkripte[datei];e=null;}
+  if(e){e.cbs.push(cb);return;}
+  e=_gqSkripte[datei]={fehler:false,cbs:[cb]};
+  var s=document.createElement('script');
+  s.src=datei;
+  s.onload=function(){var c=e.cbs;e.cbs=[];var ok=istDa();if(!ok){e.fehler=true;console.error('Geraete: '+datei+' geladen, aber Bibliothek nicht gefunden');}c.forEach(function(f){f(ok);});};
+  s.onerror=function(){e.fehler=true;console.error('Geraete: '+datei+' konnte nicht geladen werden');var c=e.cbs;e.cbs=[];c.forEach(function(f){f(false);});};
+  document.head.appendChild(s);
+}
+
+// ---- Reine Hilfsfunktionen (ohne Browser testbar) ----
+// Text aus dem QR-Code -> Inventarnummer. Eigene Etiketten tragen den Link ...?geraet=NR,
+// fremde Etiketten (von der Rolle) irgendeinen Text: dann ist der ganze Text die Nummer.
+function gqCodeAusText(txt){
+  var s=String(txt==null?'':txt).trim();
+  var i=s.indexOf('geraet=');
+  if(i>-1){
+    s=s.substring(i+7);
+    var j=s.search(/[&#]/);
+    if(j>-1)s=s.substring(0,j);
+    try{s=decodeURIComponent(s);}catch(e){console.error('Geraete: Code nicht dekodierbar, nehme Rohtext',e);}
+  }
+  s=s.replace(/\s+/g,' ').trim();
+  if(s.length>80)s=s.substring(0,80);
+  return s;
+}
+function gqLinkFuer(invNr){return GQ_LINK_PREFIX+encodeURIComponent(String(invNr));}
+// Naechste freie Nummer im Format G-0001 (hoechste vorhandene G-Nummer + 1)
+function gqNaechsteNr(liste){
+  var max=0;
+  (liste||[]).forEach(function(g){
+    var m=/^G-(\d+)$/i.exec(String(g.inv_nr||'').trim());
+    if(m){var n=parseInt(m[1],10);if(n>max)max=n;}
+  });
+  var z=String(max+1);
+  while(z.length<4)z='0'+z;
+  return 'G-'+z;
+}
+function gqNorm(s){return String(s==null?'':s).trim().toLowerCase();}
+function gqFinde(invNr){
+  var q=gqNorm(invNr);
+  if(!q)return null;
+  for(var i=0;i<GQ_GERAETE.length;i++){if(gqNorm(GQ_GERAETE[i].inv_nr)===q)return GQ_GERAETE[i];}
+  return null;
+}
+function gqDatumZeit(iso){
+  if(!iso)return '--';
+  var d=new Date(iso);
+  if(isNaN(d.getTime()))return '--';
+  function z(n){return (n<10?'0':'')+n;}
+  return z(d.getDate())+'.'+z(d.getMonth()+1)+'.'+d.getFullYear()+' '+z(d.getHours())+':'+z(d.getMinutes());
+}
+function gqZielText(a){
+  if(!a)return '';
+  if(a.ziel_typ==='fahrzeug')return 'Fahrzeug '+(a.fahrzeug_text||'?');
+  return a.mitarbeiter_name||'Person ?';
+}
+function gqPersonen(){
+  var l=(MALISTE||[]).filter(function(m){return m.aktiv!==false;});
+  function key(m){
+    var n=String(m.nachname||'').trim();
+    if(!n){var t=String(m.name||'').trim().split(' ');n=t[t.length-1]||'';}
+    return (n+' '+String(m.name||'')).toLowerCase();
+  }
+  l.sort(function(a,b){var x=key(a),y=key(b);return x<y?-1:(x>y?1:0);});
+  return l;
+}
+
+// ---- Laden ----
+async function gqHoleAlle(tabelle,baue){
+  var alle=[],start=0;
+  while(true){
+    var r=await baue(sb.from(tabelle).select('*')).range(start,start+999);
+    if(r.error)throw new Error(tabelle+': '+r.error.message);
+    var d=r.data||[];
+    alle=alle.concat(d);
+    if(d.length<1000)break;
+    start+=1000;
+  }
+  return alle;
+}
+async function gqLaden(){
+  try{
+    var g=await gqHoleAlle('geraete',function(q){return q.eq('aktiv',true).order('inv_nr');});
+    var a=await gqHoleAlle('geraete_ausleihen',function(q){return q.is('zurueck_am',null).order('ausgegeben_am');});
+    GQ_GERAETE=g;
+    GQ_OFFEN={};
+    a.forEach(function(x){GQ_OFFEN[x.geraet_id]=x;});
+    return true;
+  }catch(e){
+    console.error('Geraete laden:',e);
+    toast('Geraete konnten nicht geladen werden: '+e.message,'err');
+    return false;
+  }
+}
+// Datensparsamkeit: bei zurueckgegebenen Geraeten wird der Personenbezug nach der Frist entfernt.
+// Die Zeile selbst (Geraet, Zeitraum) bleibt als Historie stehen.
+async function gqPersonenbezugAufraeumen(){
+  if(_gqAufgeraeumt)return;
+  _gqAufgeraeumt=true;
+  var grenze=new Date(Date.now()-GQ_PERSON_FRIST_TAGE*86400000).toISOString();
+  var r=await sb.from('geraete_ausleihen').update({mitarbeiter_id:null,mitarbeiter_name:null,ausgegeben_von:null,zurueck_von:null})
+    .eq('ziel_typ','person').not('zurueck_am','is',null).lt('zurueck_am',grenze).not('mitarbeiter_name','is',null);
+  if(r.error)console.error('Geraete: Personenbezug aufraeumen fehlgeschlagen: '+r.error.message);
+}
+
+// ---- Oberflaeche ----
+async function gqBuild(){
+  var el=document.getElementById('geraete-content');
+  if(!el)return;
+  el.innerHTML='<div class="empty"><div class="et">Geraete werden geladen ...</div></div>';
+  if(!MALISTE||!MALISTE.length)await loadMitarbeiterListe();
+  if(!FAHRZEUGE||!FAHRZEUGE.length)await loadFahrzeuge();
+  var ok=await gqLaden();
+  if(!ok){
+    el.innerHTML='<div class="a-sec"><div class="a-sec-title ws">Geraete</div><div style="font-size:13px;color:var(--m);margin-bottom:10px">Die Geraete konnten nicht geladen werden. Sind die Tabellen <b>geraete</b> und <b>geraete_ausleihen</b> angelegt (SQL vom 26.11.)?</div>'+
+      '<button class="btn btn-ws" '+tsAttr('gqBuild()')+'>Erneut versuchen</button></div>';
+    return;
+  }
+  gqPersonenbezugAufraeumen();
+  gqRender();
+}
+function gqRender(){
+  var el=document.getElementById('geraete-content');
+  if(!el)return;
+  var aus=0;
+  GQ_GERAETE.forEach(function(g){if(GQ_OFFEN[g.id])aus++;});
+  el.innerHTML=
+    '<div class="a-sec"><div class="a-sec-title ws">Geraete und Werkzeug</div>'+
+      '<button class="btn btn-p" style="width:100%;justify-content:center;font-size:16px;padding:16px" '+tsAttr('gqScanStart()')+'>QR-Code scannen</button>'+
+      '<div style="font-size:12px;color:var(--m);margin-top:10px">'+GQ_GERAETE.length+' Geraete, davon '+aus+' ausgegeben</div>'+
+    '</div>'+
+    '<div id="gq-karte"></div>'+
+    '<div class="a-sec"><div class="a-sec-title ws">Liste</div>'+
+      '<div class="fg"><input id="gq-such" placeholder="Suchen: Nummer oder Bezeichnung" oninput="gqListeRender()"></div>'+
+      '<div id="gq-liste"></div>'+
+      '<div style="margin-top:12px"><button class="btn btn-ws" '+tsAttr('gqEtiketten(null)')+'>Etiketten fuer alle (PDF)</button></div>'+
+    '</div>'+
+    '<div class="a-sec"><div class="a-sec-title ws">Neues Geraet</div><div id="gq-neu"></div></div>';
+  gqListeRender();
+  gqNeuRender();
+  gqKarteRender();
+}
+function gqListeRender(){
+  var el=document.getElementById('gq-liste');
+  if(!el)return;
+  var inp=document.getElementById('gq-such');
+  var q=gqNorm(inp?inp.value:'');
+  // Suche bewusst nur ueber Nummer, Bezeichnung und Kategorie - nicht ueber Personen
+  var l=GQ_GERAETE.filter(function(g){
+    if(!q)return true;
+    return gqNorm(g.inv_nr).indexOf(q)>-1||gqNorm(g.bezeichnung).indexOf(q)>-1||gqNorm(g.kategorie).indexOf(q)>-1;
+  });
+  if(!l.length){
+    el.innerHTML='<div class="empty"><div class="et">'+(GQ_GERAETE.length?'Kein Treffer':'Noch keine Geraete angelegt')+'</div></div>';
+    return;
+  }
+  el.innerHTML=l.map(function(g){
+    var a=GQ_OFFEN[g.id];
+    var status=a
+      ?'<span style="color:var(--ws);font-weight:700">bei: '+escH(gqZielText(a))+'</span>'
+      :'<span style="color:var(--m)">in der Werkstatt</span>';
+    return '<div class="ri" '+tsAttr('gqOeffne(\''+g.id+'\')')+'>'+
+      '<div style="display:flex;justify-content:space-between;gap:10px;align-items:baseline">'+
+        '<div style="font-weight:600;font-size:14px">'+escH(g.bezeichnung)+'</div>'+
+        '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:11px;color:var(--m);white-space:nowrap">'+escH(g.inv_nr)+'</div>'+
+      '</div>'+
+      '<div style="font-size:12px;margin-top:3px">'+status+'</div>'+
+    '</div>';
+  }).join('');
+}
+function gqNeuRender(){
+  var el=document.getElementById('gq-neu');
+  if(!el)return;
+  var nr=GQ_NEU_CODE||gqNaechsteNr(GQ_GERAETE);
+  var kats={};
+  GQ_GERAETE.forEach(function(g){var k=String(g.kategorie||'').trim();if(k)kats[k]=1;});
+  el.innerHTML=
+    (GQ_NEU_CODE?'<div style="font-size:13px;margin-bottom:10px;color:var(--ws);font-weight:600">Gescannter Code ist noch keinem Geraet zugeordnet. Hier anlegen:</div>':'')+
+    '<div class="row">'+
+      '<div class="fg w50"><label>Bezeichnung</label><input id="gq-neu-bez" placeholder="z.B. Akku-Heckenschere Stihl"></div>'+
+      '<div class="fg w50"><label>Nummer (steht im QR-Code)</label><input id="gq-neu-nr" value="'+escH(nr)+'"></div>'+
+    '</div>'+
+    '<div class="row">'+
+      '<div class="fg w50"><label>Kategorie (optional)</label><input id="gq-neu-kat" list="gq-kat-liste" placeholder="z.B. Akku-Geraete"><datalist id="gq-kat-liste">'+
+        Object.keys(kats).sort().map(function(k){return '<option value="'+escH(k)+'">';}).join('')+'</datalist></div>'+
+      '<div class="fg w50"><label>Notiz (optional)</label><input id="gq-neu-notiz" placeholder="z.B. Seriennummer"></div>'+
+    '</div>'+
+    '<button class="btn btn-ws" '+tsAttr('gqAnlegen()')+'>+ Geraet anlegen</button>';
+}
+async function gqAnlegen(){
+  var bez=String(document.getElementById('gq-neu-bez').value||'').trim();
+  var nr=String(document.getElementById('gq-neu-nr').value||'').replace(/\s+/g,' ').trim();
+  var kat=String(document.getElementById('gq-neu-kat').value||'').trim();
+  var notiz=String(document.getElementById('gq-neu-notiz').value||'').trim();
+  if(!bez||!nr){toast('Bezeichnung und Nummer erforderlich','err');return;}
+  if(nr.length>80){toast('Nummer ist zu lang (hoechstens 80 Zeichen)','err');return;}
+  if(gqFinde(nr)){toast('Nummer '+nr+' ist schon vergeben','err');return;}
+  var r=await sb.from('geraete').insert({inv_nr:nr,bezeichnung:bez,kategorie:kat||null,notiz:notiz||null,aktiv:true}).select();
+  if(r.error){
+    var doppelt=String(r.error.code||'')==='23505';
+    toast(doppelt?('Nummer '+nr+' ist schon vergeben (auch ausgemusterte Geraete zaehlen)'):('Geraet nicht angelegt: '+r.error.message),'err');
+    return;
+  }
+  GQ_NEU_CODE='';
+  var neu=r.data&&r.data[0];
+  if(!(await gqLaden()))return;
+  GQ_AKTIV_ID=neu?neu.id:null;
+  toast('Geraet angelegt','ok');
+  gqRender();
+  gqZurKarte();
+}
+function gqOeffne(id){
+  GQ_AKTIV_ID=id;
+  gqKarteRender();
+  gqZurKarte();
+}
+function gqSchliesse(){GQ_AKTIV_ID=null;gqKarteRender();}
+function gqZurKarte(){
+  var k=document.getElementById('gq-karte');
+  if(k&&k.scrollIntoView)k.scrollIntoView({block:'start',behavior:'smooth'});
+}
+function gqAktiv(){
+  for(var i=0;i<GQ_GERAETE.length;i++){if(GQ_GERAETE[i].id===GQ_AKTIV_ID)return GQ_GERAETE[i];}
+  return null;
+}
+function gqKarteRender(){
+  var el=document.getElementById('gq-karte');
+  if(!el)return;
+  var g=gqAktiv();
+  if(!g){el.innerHTML='';return;}
+  var a=GQ_OFFEN[g.id];
+  var kopf=
+    '<div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start;margin-bottom:10px">'+
+      '<div><div style="font-size:18px;font-weight:700">'+escH(g.bezeichnung)+'</div>'+
+        '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:12px;color:var(--m);margin-top:2px">'+escH(g.inv_nr)+(g.kategorie?' · '+escH(g.kategorie):'')+'</div>'+
+        (g.notiz?'<div style="font-size:12px;color:var(--m);margin-top:4px">'+escH(g.notiz)+'</div>':'')+
+      '</div>'+
+      '<button class="btn" '+tsAttr('gqSchliesse()')+'>Schliessen</button>'+
+    '</div>';
+  var mitte;
+  if(a){
+    mitte=
+      '<div style="font-size:15px;margin-bottom:4px">Ausgegeben an: <b>'+escH(gqZielText(a))+'</b></div>'+
+      '<div style="font-size:12px;color:var(--m);margin-bottom:12px">seit '+gqDatumZeit(a.ausgegeben_am)+(a.notiz?' · '+escH(a.notiz):'')+'</div>'+
+      '<button class="btn btn-p" style="width:100%;justify-content:center;font-size:16px;padding:16px" '+tsAttr('gqRueckgabe()')+'>Zurueckgenommen</button>';
+  }else{
+    var typ=GQ_LETZTES_ZIEL.typ==='person'?'person':'fahrzeug';
+    mitte=
+      '<div style="font-size:13px;color:var(--m);margin-bottom:8px">In der Werkstatt. Ausgeben an:</div>'+
+      '<div style="display:flex;gap:8px;margin-bottom:10px">'+
+        '<button class="btn" id="gq-typ-fahrzeug" style="flex:1;justify-content:center" '+tsAttr('gqZielTyp(\'fahrzeug\')')+'>Fahrzeug</button>'+
+        '<button class="btn" id="gq-typ-person" style="flex:1;justify-content:center" '+tsAttr('gqZielTyp(\'person\')')+'>Person</button>'+
+      '</div>'+
+      '<div class="fg"><select id="gq-ziel"></select></div>'+
+      '<div class="fg"><input id="gq-notiz" placeholder="Notiz (optional)"></div>'+
+      '<button class="btn btn-p" style="width:100%;justify-content:center;font-size:16px;padding:16px" '+tsAttr('gqAusgabe()')+'>Ausgeben</button>';
+    setTimeout(function(){gqZielTyp(typ,true);},0);
+  }
+  el.innerHTML='<div class="a-sec" style="border-width:2px">'+kopf+mitte+
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">'+
+      '<button class="btn btn-ws" '+tsAttr('gqEtiketten(\''+g.id+'\')')+'>Etikett (PDF)</button>'+
+      '<button class="btn" '+tsAttr('gqAusmustern()')+'>Ausmustern</button>'+
+    '</div></div>';
+}
+function gqZielTyp(typ,vorbelegen){
+  var sel=document.getElementById('gq-ziel');
+  if(!sel)return;
+  var bf=document.getElementById('gq-typ-fahrzeug'),bp=document.getElementById('gq-typ-person');
+  if(bf)bf.className='btn'+(typ==='fahrzeug'?' btn-p':'');
+  if(bp)bp.className='btn'+(typ==='person'?' btn-p':'');
+  sel.setAttribute('data-typ',typ);
+  var opts;
+  if(typ==='fahrzeug'){
+    opts='<option value="">- Fahrzeug waehlen -</option>'+(FAHRZEUGE||[]).map(function(f){
+      return '<option value="'+escH(f.id)+'">'+escH(f.kennzeichen)+' - '+escH(f.typ)+'</option>';}).join('');
+  }else{
+    opts='<option value="">- Person waehlen -</option>'+gqPersonen().map(function(m){
+      return '<option value="'+escH(m.id)+'">'+escH(m.name)+'</option>';}).join('');
+  }
+  sel.innerHTML=opts;
+  if(vorbelegen&&GQ_LETZTES_ZIEL.typ===typ&&GQ_LETZTES_ZIEL.id)sel.value=GQ_LETZTES_ZIEL.id;
+}
+async function gqAusgabe(){
+  var g=gqAktiv();
+  var sel=document.getElementById('gq-ziel');
+  if(!g||!sel)return;
+  var typ=sel.getAttribute('data-typ')==='person'?'person':'fahrzeug';
+  var id=sel.value;
+  if(!id){toast(typ==='person'?'Bitte eine Person waehlen':'Bitte ein Fahrzeug waehlen','err');return;}
+  var zeile={geraet_id:g.id,ziel_typ:typ,ausgegeben_von:currentUser?currentUser.name:null};
+  var nEl=document.getElementById('gq-notiz');
+  var notiz=nEl?String(nEl.value||'').trim():'';
+  if(notiz)zeile.notiz=notiz;
+  if(typ==='person'){
+    var m=(MALISTE||[]).find(function(x){return String(x.id)===String(id);});
+    if(!m){toast('Person nicht gefunden - bitte neu waehlen','err');return;}
+    zeile.mitarbeiter_id=m.id;zeile.mitarbeiter_name=m.name;
+  }else{
+    var f=(FAHRZEUGE||[]).find(function(x){return String(x.id)===String(id);});
+    if(!f){toast('Fahrzeug nicht gefunden - bitte neu waehlen','err');return;}
+    zeile.fahrzeug_id=f.id;zeile.fahrzeug_text=f.kennzeichen+' - '+f.typ;
+  }
+  var r=await sb.from('geraete_ausleihen').insert(zeile).select();
+  if(r.error){
+    // 23505 = der eindeutige Index "nur eine offene Ausleihe je Geraet" hat gegriffen
+    if(String(r.error.code||'')==='23505'){toast('Dieses Geraet ist bereits ausgegeben - Liste wird neu geladen','err');if(await gqLaden())gqRender();return;}
+    toast('Ausgabe nicht gespeichert: '+r.error.message,'err');
+    return;
+  }
+  GQ_LETZTES_ZIEL={typ:typ,id:id};
+  if(r.data&&r.data[0])GQ_OFFEN[g.id]=r.data[0];
+  GQ_AKTIV_ID=null;
+  toast(g.bezeichnung+' ausgegeben an '+gqZielText(GQ_OFFEN[g.id]||zeile),'ok');
+  gqRender();
+}
+async function gqRueckgabe(){
+  var g=gqAktiv();
+  if(!g)return;
+  var a=GQ_OFFEN[g.id];
+  if(!a){toast('Dieses Geraet ist nicht ausgegeben','err');return;}
+  var r=await sb.from('geraete_ausleihen').update({zurueck_am:new Date().toISOString(),zurueck_von:currentUser?currentUser.name:null})
+    .eq('id',a.id).is('zurueck_am',null).select();
+  if(r.error){toast('Rueckgabe nicht gespeichert: '+r.error.message,'err');return;}
+  if(!r.data||!r.data.length){toast('Rueckgabe war schon gebucht - Liste wird neu geladen','err');if(await gqLaden())gqRender();return;}
+  delete GQ_OFFEN[g.id];
+  GQ_AKTIV_ID=null;
+  toast(g.bezeichnung+' ist zurueck','ok');
+  gqRender();
+}
+async function gqAusmustern(){
+  var g=gqAktiv();
+  if(!g)return;
+  if(GQ_OFFEN[g.id]){toast('Erst zuruecknehmen, dann ausmustern','err');return;}
+  if(!confirm('Geraet "'+g.bezeichnung+'" ('+g.inv_nr+') ausmustern? Es verschwindet aus der Liste, die Nummer bleibt vergeben.'))return;
+  var r=await sb.from('geraete').update({aktiv:false}).eq('id',g.id);
+  if(r.error){toast('Ausmustern fehlgeschlagen: '+r.error.message,'err');return;}
+  GQ_AKTIV_ID=null;
+  if(!(await gqLaden()))return;
+  toast('Geraet ausgemustert','ok');
+  gqRender();
+}
+
+// ---- Gescannten oder eingetippten Code verarbeiten ----
+function gqCodeGefunden(txt){
+  var code=gqCodeAusText(txt);
+  if(!code){toast('Leerer Code','err');return;}
+  var g=gqFinde(code);
+  if(g){
+    GQ_NEU_CODE='';
+    GQ_AKTIV_ID=g.id;
+    gqRender();
+    gqZurKarte();
+    return;
+  }
+  // unbekannt: als neues Geraet anbieten (z.B. vorgedruckte Etiketten von der Rolle)
+  GQ_AKTIV_ID=null;
+  GQ_NEU_CODE=code;
+  gqRender();
+  toast('Code "'+code+'" ist noch keinem Geraet zugeordnet','err');
+  var n=document.getElementById('gq-neu');
+  if(n&&n.scrollIntoView)n.scrollIntoView({block:'center',behavior:'smooth'});
+  var b=document.getElementById('gq-neu-bez');
+  if(b)setTimeout(function(){b.focus();},300);
+}
+
+// ---- Scanner (Kamera + jsQR, laeuft vollstaendig im Browser) ----
+function gqScanStart(){
+  if(_gqScan.aktiv)return;
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+    toast('Kamera ist in diesem Browser nicht verfuegbar - Nummer in der Suche eintippen','err');
+    return;
+  }
+  gqLadeSkript('jsqr.js',function(){return typeof jsQR==='function';},function(ok){
+    if(!ok){toast('Scanner konnte nicht geladen werden (jsqr.js fehlt auf dem Server?)','err');return;}
+    gqScanOeffnen();
+  });
+}
+function gqScanOeffnen(){
+  var alt=document.getElementById('gq-scan');
+  if(alt)alt.parentNode.removeChild(alt);
+  var ov=document.createElement('div');
+  ov.id='gq-scan';
+  ov.style.cssText='position:fixed;left:0;top:0;right:0;bottom:0;z-index:99990;background:#000;display:flex;flex-direction:column;';
+  ov.innerHTML=
+    '<div style="position:relative;flex:1;min-height:0;overflow:hidden">'+
+      '<video id="gq-video" playsinline muted autoplay style="width:100%;height:100%;object-fit:cover"></video>'+
+      '<div style="position:absolute;left:50%;top:50%;width:62vmin;height:62vmin;margin:-31vmin 0 0 -31vmin;border:3px solid #fff;border-radius:16px;box-shadow:0 0 0 2000px rgba(0,0,0,.35)"></div>'+
+      '<div id="gq-scan-info" style="position:absolute;left:0;right:0;top:16px;text-align:center;color:#fff;font-family:\'IBM Plex Sans\',sans-serif;font-size:15px;font-weight:600;text-shadow:0 1px 3px #000">QR-Code in den Rahmen halten</div>'+
+    '</div>'+
+    '<div style="padding:12px;display:flex;gap:8px;background:#111">'+
+      '<input id="gq-scan-hand" placeholder="oder Nummer eintippen" style="flex:1;min-width:0;font-size:16px;padding:12px;border-radius:10px;border:1px solid #555;background:#222;color:#fff">'+
+      '<button class="btn" style="padding:12px 16px" '+tsAttr('gqScanHand()')+'>OK</button>'+
+      '<button class="btn" style="padding:12px 16px" '+tsAttr('gqScanStop()')+'>Abbrechen</button>'+
+    '</div>';
+  document.body.appendChild(ov);
+  _gqScan.aktiv=true;
+  navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false}).then(function(stream){
+    if(!_gqScan.aktiv){stream.getTracks().forEach(function(t){t.stop();});return;}
+    _gqScan.stream=stream;
+    var v=document.getElementById('gq-video');
+    if(!v){gqScanStop();return;}
+    v.srcObject=stream;
+    var p=v.play();
+    if(p&&p.catch)p.catch(function(e){console.error('Geraete: Video startet nicht',e);toast('Kamera-Bild startet nicht: '+e.message,'err');});
+    _gqScan.raf=requestAnimationFrame(gqScanTick);
+  }).catch(function(e){
+    console.error('Geraete: Kamera',e);
+    var grund=(e&&e.name==='NotAllowedError')?'Kamera-Zugriff wurde nicht erlaubt (Safari: Einstellungen der Website)':((e&&e.message)||String(e));
+    toast('Kamera: '+grund,'err');
+    var info=document.getElementById('gq-scan-info');
+    if(info)info.textContent='Keine Kamera - Nummer unten eintippen';
+  });
+}
+function gqScanTick(){
+  if(!_gqScan.aktiv)return;
+  var v=document.getElementById('gq-video');
+  if(!v){gqScanStop();return;}
+  var jetzt=Date.now();
+  if(jetzt-_gqScan.letzter>=140&&v.readyState>=2&&v.videoWidth>0){
+    _gqScan.letzter=jetzt;
+    var c=_gqScan.canvas||(_gqScan.canvas=document.createElement('canvas'));
+    // auf hoechstens 720 Pixel Kantenlaenge verkleinern: reicht fuer Etiketten und bleibt fluessig
+    var f=Math.min(1,720/Math.max(v.videoWidth,v.videoHeight));
+    var w=Math.round(v.videoWidth*f),h=Math.round(v.videoHeight*f);
+    if(c.width!==w)c.width=w;
+    if(c.height!==h)c.height=h;
+    var ctx=c.getContext('2d',{willReadFrequently:true});
+    var treffer=null;
+    try{
+      ctx.drawImage(v,0,0,w,h);
+      var img=ctx.getImageData(0,0,w,h);
+      treffer=jsQR(img.data,w,h,{inversionAttempts:'dontInvert'});
+    }catch(e){
+      console.error('Geraete: Scan-Fehler',e);
+      toast('Scanner-Fehler: '+e.message,'err');
+      gqScanStop();
+      return;
+    }
+    if(treffer&&treffer.data){
+      if(navigator.vibrate)navigator.vibrate(60);
+      gqScanStop();
+      gqCodeGefunden(treffer.data);
+      return;
+    }
+  }
+  _gqScan.raf=requestAnimationFrame(gqScanTick);
+}
+function gqScanHand(){
+  var el=document.getElementById('gq-scan-hand');
+  var t=el?String(el.value||'').trim():'';
+  if(!t){toast('Bitte eine Nummer eintippen','err');return;}
+  gqScanStop();
+  gqCodeGefunden(t);
+}
+function gqScanStop(){
+  _gqScan.aktiv=false;
+  if(_gqScan.raf)cancelAnimationFrame(_gqScan.raf);
+  _gqScan.raf=0;
+  if(_gqScan.stream){_gqScan.stream.getTracks().forEach(function(t){t.stop();});_gqScan.stream=null;}
+  var ov=document.getElementById('gq-scan');
+  if(ov&&ov.parentNode)ov.parentNode.removeChild(ov);
+}
+
+// ---- Etiketten als PDF (A4, 3 x 8 Etiketten je Seite, QR 26 mm) ----
+function gqEtiketten(id){
+  var liste;
+  if(id){liste=GQ_GERAETE.filter(function(g){return g.id===id;});}
+  else{liste=GQ_GERAETE.slice();}
+  if(!liste.length){toast('Keine Geraete fuer Etiketten','err');return;}
+  if(!window.jspdf||!window.jspdf.jsPDF){toast('PDF-Bibliothek nicht geladen','err');return;}
+  gqLadeSkript('qrcode.js',function(){return typeof qrcode==='function';},function(ok){
+    if(!ok){toast('QR-Erzeuger konnte nicht geladen werden (qrcode.js fehlt auf dem Server?)','err');return;}
+    try{
+      var doc=gqEtikettenPdf(liste);
+      doc.save(id?('Etikett_'+String(liste[0].inv_nr).replace(/[^A-Za-z0-9_-]/g,'_')+'.pdf'):('Geraete-Etiketten_'+todayStr()+'.pdf'));
+    }catch(e){
+      console.error('Geraete: Etiketten',e);
+      toast('Etiketten konnten nicht erzeugt werden: '+e.message,'err');
+    }
+  });
+}
+function gqEtikettenPdf(liste){
+  var jsPDF=window.jspdf.jsPDF;
+  var doc=new jsPDF({unit:'mm',format:'a4'});
+  var SP=3,ZE=8,RAND_X=9,RAND_Y=10.5;
+  var bw=(210-2*RAND_X)/SP,bh=(297-2*RAND_Y)/ZE;   // 64 x 34,5 mm
+  var QR=26;
+  liste.forEach(function(g,i){
+    var pos=i%(SP*ZE);
+    if(i>0&&pos===0)doc.addPage();
+    var x=RAND_X+(pos%SP)*bw,y=RAND_Y+Math.floor(pos/SP)*bh;
+    doc.setDrawColor(190);doc.setLineWidth(0.1);
+    doc.rect(x,y,bw,bh);
+    var qr=qrcode(0,'M');
+    qr.addData(gqLinkFuer(g.inv_nr));
+    qr.make();
+    var n=qr.getModuleCount();
+    var s=QR/n;
+    var qx=x+3,qy=y+(bh-QR)/2;
+    doc.setFillColor(0);
+    for(var r=0;r<n;r++){
+      for(var c=0;c<n;c++){
+        if(qr.isDark(r,c))doc.rect(qx+c*s,qy+r*s,s+0.02,s+0.02,'F');
+      }
+    }
+    var tx=qx+QR+3,tb=x+bw-tx-2;
+    doc.setTextColor(0);
+    doc.setFont('helvetica','bold');doc.setFontSize(12);
+    var nrZ=doc.splitTextToSize(String(g.inv_nr),tb).slice(0,2);
+    doc.text(nrZ,tx,qy+5);
+    doc.setFont('helvetica','normal');doc.setFontSize(8);
+    var bez=doc.splitTextToSize(String(g.bezeichnung||''),tb).slice(0,4);
+    doc.text(bez,tx,qy+5+nrZ.length*5+1);
+    doc.setFontSize(6);doc.setTextColor(110);
+    doc.text('KLEI Werkstatt',tx,qy+QR-0.5);
+  });
+  return doc;
 }
 </script>
 </body>
