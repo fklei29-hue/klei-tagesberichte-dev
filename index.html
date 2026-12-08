@@ -9968,7 +9968,9 @@ async function sendPDFMail(report,statusElId){
     const doc=await generatePDF(report);
     const pdfBase64=doc.output('datauristring').split(',')[1];
     const pLabel=getProjektLabel(report.projekt_id||report.projektNr||'');
-    const netto=String(report.netto||report.netto_gesamt_h||report.netto_arbeit_h||'0');
+    // Stunden mit Punkt ans Apps-Script: dort liest parseFloat("9,50") nur 9 -> Mailtext und Sheet zeigten
+    // bei Werkstatt/Arbeiter eine halbe Stunde zu wenig (08.12.2026). Mit Punkt ist es fuer Test- und Live-Script richtig.
+    const netto=String(report.netto||report.netto_gesamt_h||report.netto_arbeit_h||'0').replace(',','.');
     let{to,cc}=await getActiveEmpfaenger();
     if(TESTMODUS){
       // Testmodus: niemals an die echten Empfaenger
