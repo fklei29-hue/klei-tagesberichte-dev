@@ -3672,12 +3672,19 @@ async function renderAdminExp(){
     '<div class="row" style="margin-top:8px"><div class="fg w50"><label>Fallback-Lohnart (DATAflor)</label><input id="exp-lohnart" inputmode="numeric" value="'+LOHNART_ARBEIT+'" placeholder="z.B. '+LOHNART_ARBEIT+'"></div>'+
     '<div class="fg w50" style="display:flex;align-items:flex-end"><label style="display:flex;align-items:center;gap:8px;font-size:11px;color:var(--c);margin:0;cursor:pointer"><input type="checkbox" id="exp-nk-zeiten" checked style="width:16px;height:16px"> Von/Bis-Zeiten ausgeben</label></div></div>'+
     '<div style="font-size:10px;color:var(--m);line-height:1.5;margin-top:6px">NK-Import erzeugt eine schema-valide XML (DFNKImport) fuer den Digitalen Posteingang - eine Buchung je Mitarbeiter, Tag, Projekt und Lohnart. Lohnart '+LOHNART_ARBEIT+' = Arbeitszeit inkl. Fahrtstunden, '+LOHNART_AZUBI+' = Azubi, '+LOHNART_NACHT+' = Nachtarbeit 22-5 Uhr (wird aus der Arbeitszeit herausgerechnet, kein Zuschlag). Bei geteilten Schichten werden keine Von/Bis-Zeiten uebergeben, nur die Stunden. Nur Zeilen mit LV-Nummer und Personalnummer werden verbucht; alles als Taglohn. Lohnarten und Personalnummern muessen im DATAflor BUSINESS existieren.</div></div>'+
+    '<div class="a-sec"><div class="a-sec-title">DATAflor NK komplett (Lohn + Geraete)</div>'+
+    '<div class="row"><div class="fg w50"><label>Lohnart Fahrzeit (leer = in der Arbeitszeit wie bisher)</label><input id="exp-fahrt-lohnart" inputmode="numeric" placeholder="leer"></div>'+
+    '<div class="fg w50" style="display:flex;align-items:flex-end"><label style="display:flex;align-items:center;gap:8px;font-size:11px;color:var(--c);margin:0;cursor:pointer"><input type="checkbox" id="exp-nk-geraete" checked style="width:16px;height:16px"> Maschinenstunden als Geraete-Buchungen</label></div></div>'+
+    '<button class="btn btn-sky" '+tsAttr('expNKKomplett()')+'>DATAflor NK komplett (XML)</button>'+
+    '<div style="font-size:10px;color:var(--m);line-height:1.5;margin-top:6px">Nach DATAflor-Schnittstellenbeschreibung NK-Import (Stand 27.04.2023): Lohn- und Geraetebuchungen in einer Datei, je Buchung eine Kennung (erscheint in DATAflor-Fehlermeldungen) und eine Bemerkung, Laengen geprueft, Buchungen mit 0 Stunden weggelassen. Zeitraum, Freigabe-Haken, Filter, Fallback-Lohnart und Von/Bis-Haken von oben gelten. Nach dem Export steht hier ein Pruefbericht.</div>'+
+    '<div id="exp-nk2-bericht" style="margin-top:8px"></div></div>'+
     '<div class="a-sec"><div class="a-sec-title">Aufstellung Stunden je Monat, Mitarbeiter und Projekt</div><div id="exp-stats"><div class="empty"><div class="spin"></div></div></div></div>';
   expAufstellungLaden();
 }
 
 // ══════ BUCHHALTUNGS-EXPORT: Zeilen je Mitarbeiter (nicht je Bericht) ══════
 let _expZeilen=null;   // geladene Detailzeilen fuer den aktuellen Zeitraum
+let _expBerichte=[];   // die dazu geladenen Berichte (fuer Geraetebuchungen im NK-Export komplett)
 let _expKey='';        // Zeitraum/Freigabe/Testmodus, zu dem _expZeilen gehoert
 let _expBusy=false;
 let _expLetzterExport=0;
@@ -3847,6 +3854,7 @@ async function expHoleZeilen(){
   const mr=await sb.from('mitarbeiter').select('name,mitarbeiter_nr');
   if(mr.error){console.error('Export: Mitarbeiter-Stammdaten nicht ladbar:',mr.error);toast('Mitarbeiternummern konnten nicht geladen werden: '+(mr.error.message||''),'err');}
   _expZeilen=expLohnZeilen(ber,mr.data||[],PROJEKTE);
+  _expBerichte=ber;
   _expKey=key;
   return _expZeilen;
 }
@@ -3981,6 +3989,146 @@ async function expBuchhaltungCSV(){
   }finally{
     _expBusy=false;
     expAufstellungRender();
+  }
+}
+
+// ══════ DATAFLOR NK-IMPORT KOMPLETT (09.12.2026) ══════
+// Nach Schnittstellenbeschreibung NK-Import V2023 (Rev. 1.24): Lohn- UND Geraetebuchungen in einer Datei.
+// Je Buchung Kennung (max. 60, erscheint in DATAflor-Fehlermeldungen) und Bemerkung (max. 60; Umlaute und
+// Sonderzeichen zaehlen laut DATAflor 2 Zeichen). LVNr/PosNr max. 16, GeraeteNr max. 12, PersonalNr max. 10.
+// von/bis/Pause nur gemeinsam; Buchungen mit 0 Stunden werden nicht ausgegeben (DATAflor wuerde sie ignorieren).
+// Bewusst NICHT genutzt: InklZeiten/ZzglZeiten (laut DATAflor noch nicht freigeschaltet), PosNr (Buchung auf
+// LV-Positionen erst nach dem Rollout), IstTerminabrechnung, Geraete-LV fuer die Werkstatt (Fahrzeuge haben
+// noch keine DATAflor-Geraetenummer). Kein Feld ErfasstVon (steht nicht in der Beschreibung).
+function nkLaenge(s){var t=String(s==null?'':s),n=0;for(var i=0;i<t.length;i++)n+=(t.charCodeAt(i)>127?2:1);return n;}
+function nkKuerzen(s,max){var t=String(s==null?'':s).replace(/\s+/g,' ').trim(),out='',n=0;for(var i=0;i<t.length;i++){var w=t.charCodeAt(i)>127?2:1;if(n+w>max)break;out+=t[i];n+=w;}return out;}
+function nkStd(v){return Math.round(nkNum(v)*100)/100;}
+function nkLohn2(o){
+  var x='  <Lohn>\n    <Kennung>'+nkEsc(o.kennung)+'</Kennung>\n    <Datum>'+nkEsc(o.datum)+'</Datum>\n    <LVNr>'+nkEsc(o.lvNr)+'</LVNr>\n    <IstTaglohn>true</IstTaglohn>\n'+
+    '    <PersonalNr>'+nkEsc(o.personalNr)+'</PersonalNr>\n    <Lohnart>'+parseInt(o.lohnart,10)+'</Lohnart>\n';
+  if(o.von&&o.bis)x+='    <von>'+o.von+'</von>\n    <bis>'+o.bis+'</bis>\n    <Pause>'+nkStd(o.pause)+'</Pause>\n';
+  x+='    <Stunden>'+nkStd(o.stunden)+'</Stunden>\n';
+  if(o.bemerkung)x+='    <Bemerkung>'+nkEsc(o.bemerkung)+'</Bemerkung>\n';
+  return x+'  </Lohn>\n';
+}
+function nkGeraet(o){
+  var x='  <Geraet>\n    <Kennung>'+nkEsc(o.kennung)+'</Kennung>\n    <Datum>'+nkEsc(o.datum)+'</Datum>\n    <LVNr>'+nkEsc(o.lvNr)+'</LVNr>\n    <IstTaglohn>true</IstTaglohn>\n'+
+    '    <GeraeteNr>'+nkEsc(o.geraeteNr)+'</GeraeteNr>\n    <Stunden>'+nkStd(o.stunden)+'</Stunden>\n';
+  if(o.bemerkung)x+='    <Bemerkung>'+nkEsc(o.bemerkung)+'</Bemerkung>\n';
+  return x+'  </Geraet>\n';
+}
+// Buchungen bauen (reine Funktion, testbar). opts: fallback, fahrtLohnart (0 = Fahrt in der Arbeitszeit),
+// mitZeiten, mitGeraeten, maIdx, projekte, geraeteListe, projKey, maKey
+function nkKomplettBauen(zeilen,berichte,opts){
+  var lohn=[],geraete=[],probleme=[],lfd=0,hinweise=[];
+  var kenn=function(bid){lfd++;return nkKuerzen('KLEI-'+String(bid||'').slice(0,8)+'-'+lfd,60);};
+  var prob=function(datum,wer,proj,text){probleme.push({datum:datum,wer:wer,proj:proj,text:text});};
+  (zeilen||[]).forEach(function(x){
+    var lv=String(x.projektNr||'').trim(),pn=String(x.maNr||'').trim();
+    if(!lv){prob(x.datum,x.name,x.projektName||'','LV-Nr (Projektnummer) fehlt - nicht exportiert');return;}
+    if(nkLaenge(lv)>16){prob(x.datum,x.name,lv,'LV-Nr laenger als 16 Zeichen - nicht exportiert');return;}
+    if(!pn){prob(x.datum,x.name,lv,'Personalnummer fehlt - nicht exportiert');return;}
+    if(nkLaenge(pn)>10){prob(x.datum,x.name,lv,'Personalnummer laenger als 10 Zeichen - nicht exportiert');return;}
+    var bu=bhBuchungen(x,opts.maIdx).map(function(b){return {lohnart:(b.lohnart>0?b.lohnart:opts.fallback),stunden:b.stunden,nacht:b.nacht,fahrt:false};});
+    if(!bu.length)return;
+    var fahrtH=nkStd(x.fahrtH);
+    if(opts.fahrtLohnart>0&&fahrtH>0){
+      var tag=null;for(var i=0;i<bu.length;i++){if(!bu[i].nacht){tag=bu[i];break;}}
+      if(tag){
+        var f=Math.min(fahrtH,tag.stunden);
+        tag.stunden=nkStd(tag.stunden-f);
+        bu.push({lohnart:opts.fahrtLohnart,stunden:f,nacht:false,fahrt:true});
+        bu=bu.filter(function(b){return b.stunden>0;});
+      }
+    }
+    var haupt=bu.filter(function(b){return !b.fahrt;});
+    var einzeln=(haupt.length===1);
+    var text=String(x.tae||'').split('|').map(function(s){return s.trim();}).filter(Boolean).join(', ');
+    var bem=nkKuerzen(text||('Bericht '+(x.erfasstVon||'')),60);
+    bu.forEach(function(b){
+      var mitVB=!b.fahrt&&einzeln&&opts.mitZeiten&&nkZeit(x.von)&&nkZeit(x.bis);
+      lohn.push({kennung:kenn(x.berichtId),datum:x.datum,lvNr:lv,personalNr:pn,lohnart:b.lohnart,
+        von:mitVB?nkZeit(x.von):null,bis:mitVB?nkZeit(x.bis):null,pause:mitVB?(nkNum(x.pauseMin)/60):0,
+        stunden:b.stunden,bemerkung:b.fahrt?nkKuerzen('Fahrzeit'+(x.fahrtArt==='beifahrer'?' (Beifahrer 50%)':''),60):bem});
+    });
+  });
+  if(opts.mitGeraeten){
+    if(opts.maKey){hinweise.push('Geraete nicht exportiert, weil ein Mitarbeiter-Filter gesetzt ist');}
+    else{
+      var bez={};(opts.geraeteListe||[]).forEach(function(g){bez[String(g.nr)]=g.bez;});
+      var projNr=function(id){var l=opts.projekte||[];for(var i=0;i<l.length;i++){if(l[i].id===id)return l[i].nr||'';}return '';};
+      var sum={},reihe=[];
+      (berichte||[]).forEach(function(b){
+        var mr=b.mach_rows;
+        if(typeof mr==='string'){try{mr=JSON.parse(mr);}catch(e){console.error('NK komplett: mach_rows nicht lesbar, Bericht '+b.id,e);prob(b.datum,b.mitarbeiter_name,'','Maschinenzeilen nicht lesbar - nicht exportiert');mr=[];}}
+        if(!Array.isArray(mr))return;
+        mr.forEach(function(g){
+          var std=nkStd(g.netto);if(!(std>0))return;
+          var pid=g.projektId||b.projekt_id||'';
+          var lv=String((pid?projNr(pid):'')||b.projekt_nr||'').trim();
+          var key=pid||('nr:'+lv);
+          if(opts.projKey&&key!==opts.projKey)return;
+          var nr=String(g.geraetNr||'').trim();
+          if(!nr){prob(b.datum,b.mitarbeiter_name,lv,'Maschinenstunden ohne Geraete-Nr - nicht exportiert');return;}
+          if(nkLaenge(nr)>12){prob(b.datum,b.mitarbeiter_name,lv,'Geraete-Nr '+nr+' laenger als 12 Zeichen - nicht exportiert');return;}
+          if(!lv){prob(b.datum,b.mitarbeiter_name,'','Geraet '+nr+': LV-Nr fehlt - nicht exportiert');return;}
+          if(nkLaenge(lv)>16){prob(b.datum,b.mitarbeiter_name,lv,'Geraet '+nr+': LV-Nr laenger als 16 Zeichen - nicht exportiert');return;}
+          var k=b.datum+'|'+lv+'|'+nr+'|'+String(g.fahrzeugnr||'');
+          if(!sum[k]){sum[k]={datum:b.datum,lvNr:lv,geraeteNr:nr,stunden:0,berichtId:b.id,bemerkung:nkKuerzen((bez[nr]||'Geraet '+nr)+(g.fahrzeugnr?' '+g.fahrzeugnr:''),60)};reihe.push(k);}
+          sum[k].stunden=nkStd(sum[k].stunden+std);
+        });
+      });
+      reihe.forEach(function(k){var s=sum[k];s.kennung=kenn(s.berichtId);geraete.push(s);});
+    }
+  }
+  return {lohn:lohn,geraete:geraete,probleme:probleme,hinweise:hinweise};
+}
+function nkKomplettXml(erg){
+  var xml='<?xml version="1.0" encoding="UTF-8"?>\n<DFNKImport>\n';
+  erg.lohn.forEach(function(o){xml+=nkLohn2(o);});
+  erg.geraete.forEach(function(o){xml+=nkGeraet(o);});
+  return xml+'</DFNKImport>\n';
+}
+async function expNKKomplett(){
+  if(_expBusy||Date.now()-_expLetzterExport<1500)return;
+  _expLetzterExport=Date.now();
+  _expBusy=true;
+  const ziel=document.getElementById('exp-nk2-bericht');
+  try{
+    const fallback=parseInt(((document.getElementById('exp-lohnart')||{}).value||'').trim(),10);
+    if(isNaN(fallback)||fallback<=0){toast('Bitte oben eine gueltige Fallback-Lohnart eintragen','err');return;}
+    const flRoh=((document.getElementById('exp-fahrt-lohnart')||{}).value||'').trim();
+    const fahrtLohnart=flRoh?parseInt(flRoh,10):0;
+    if(flRoh&&(isNaN(fahrtLohnart)||fahrtLohnart<=0||fahrtLohnart>99)){toast('Lohnart Fahrzeit: bitte eine Zahl von 1 bis 99 oder leer lassen','err');return;}
+    await expHoleZeilen();
+    expFilterOptionen();
+    const pSel=document.getElementById('exp-f-proj'),mSel=document.getElementById('exp-f-ma');
+    const z=expAktFilter();
+    const erg=nkKomplettBauen(z,_expBerichte,{fallback:fallback,fahrtLohnart:fahrtLohnart,
+      mitZeiten:(document.getElementById('exp-nk-zeiten')||{checked:true}).checked,
+      mitGeraeten:(document.getElementById('exp-nk-geraete')||{checked:true}).checked,
+      maIdx:bhMaIndex(),projekte:PROJEKTE_ALLE&&PROJEKTE_ALLE.length?PROJEKTE_ALLE:PROJEKTE,geraeteListe:GERAETE,
+      projKey:pSel?pSel.value:'',maKey:mSel?mSel.value:''});
+    const sl=erg.lohn.reduce(function(a,o){return a+o.stunden;},0),sg=erg.geraete.reduce(function(a,o){return a+o.stunden;},0);
+    let h='<div style="font-size:11.5px;line-height:1.55;color:var(--c)"><b>Pruefbericht:</b> '+erg.lohn.length+' Lohnbuchungen ('+expZahl(sl)+' h), '+erg.geraete.length+' Geraetebuchungen ('+expZahl(sg)+' h)'+(erg.probleme.length?', <span style="color:var(--r)">'+erg.probleme.length+' Zeile(n) nicht exportiert</span>':', keine Probleme')+'.</div>';
+    erg.hinweise.forEach(function(t){h+='<div style="font-size:11px;color:var(--o)">'+_dfEsc(t)+'</div>';});
+    if(erg.probleme.length){
+      h+='<div style="max-height:220px;overflow-y:auto;margin-top:6px;border:1px solid var(--b);border-radius:var(--rad);padding:6px 8px">'+
+        erg.probleme.slice(0,200).map(function(p){return '<div style="font-size:10.5px;line-height:1.5;border-bottom:1px solid var(--b);padding:2px 0">'+_dfEsc(fmtD(p.datum))+' &middot; '+_dfEsc(p.wer||'--')+(p.proj?' &middot; '+_dfEsc(p.proj):'')+' &middot; <span style="color:var(--r)">'+_dfEsc(p.text)+'</span></div>';}).join('')+
+        (erg.probleme.length>200?'<div style="font-size:10.5px;color:var(--m)">... und '+(erg.probleme.length-200)+' weitere</div>':'')+'</div>';
+    }
+    h+='<div style="font-size:10px;color:var(--m);line-height:1.5;margin-top:6px">DATAflor prueft beim Einlesen zusaetzlich, ob LV-Nr, Personal-Nr, Lohnart und Geraete-Nr dort vorhanden sind (Geraete: nicht kalkulatorisch). Fehlerhafte Buchungen meldet DATAflor mit der Kennung KLEI-...; die uebrigen lassen sich trotzdem einlesen.</div>';
+    if(ziel)ziel.innerHTML=h;
+    if(!erg.lohn.length&&!erg.geraete.length){toast('Keine Buchungen im Zeitraum mit diesen Filtern','err');return;}
+    const v=(document.getElementById('exp-von')||{}).value||'',b=(document.getElementById('exp-bis')||{}).value||'';
+    dlFile('KLEI_NK-komplett_'+v+'_'+b+'.xml',nkKomplettXml(erg),'application/xml;charset=utf-8');
+    toast(erg.lohn.length+' Lohn- und '+erg.geraete.length+' Geraetebuchungen exportiert'+(erg.probleme.length?' - '+erg.probleme.length+' Zeile(n) nicht exportiert, siehe Pruefbericht':''),erg.probleme.length?'err':'ok');
+  }catch(e){
+    console.error('NK komplett fehlgeschlagen:',e);
+    toast('NK komplett fehlgeschlagen: '+(e.message||String(e)),'err');
+    if(ziel)ziel.innerHTML='<div style="color:var(--r);font-size:11px">Export fehlgeschlagen: '+_dfEsc(e.message||String(e))+'</div>';
+  }finally{
+    _expBusy=false;
   }
 }
 
@@ -10201,7 +10349,10 @@ async function resendVA(id){
 // Arbeitstag = Mo-Fr ohne gesetzliche Feiertage in Hessen und ohne ERINNERUNG_FREI. Tage vor dem ersten eigenen
 // Bericht zaehlen nicht. Datenbasis: die eigenen Berichte, die die App ohnehin laedt (reports, neueste 100).
 var ERINNERUNG_AKTIV=true;
-var ERINNERUNG_FREI=[]; // z.B. Betriebsruhe: ['2026-12-28','2026-12-29']
+// Start der Erinnerung (09.12.2026, Vorgabe Florian): erst nach der Betriebsversammlung. Hier das Datum eintragen,
+// z.B. '2027-01-25'. Leer = Erinnerung aus. Tage vor diesem Datum zaehlen nie (Betriebsruhe Weihnachten bis Januar).
+var ERINNERUNG_AB='';
+var ERINNERUNG_FREI=[]; // weitere freie Tage, z.B. ['2027-05-14']
 function _eiIso(d){var m=d.getMonth()+1,t=d.getDate();return d.getFullYear()+'-'+(m<10?'0':'')+m+'-'+(t<10?'0':'')+t;}
 function _eiDatum(iso){var p=String(iso).split('-').map(Number);return new Date(p[0],p[1]-1,p[2]);}
 function _eiPlus(d,n){var x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()+n);return x;}
@@ -10261,9 +10412,10 @@ function erinnerungPruefen(){
     main.insertBefore(bar,eb);
   }
   var e=null;
-  if(ERINNERUNG_AKTIV&&currentUser){
+  if(ERINNERUNG_AKTIV&&ERINNERUNG_AB&&currentUser&&_eiIso(new Date())>=ERINNERUNG_AB){
     var gemeldet={},erster='';
     (reports||[]).forEach(function(r){if(String(r.mitarbeiter_id)!==String(currentUser.id))return;var dt=String(r.datum||'').slice(0,10);if(!dt)return;gemeldet[dt]=true;if(!erster||dt<erster)erster=dt;});
+    if(erster&&erster<ERINNERUNG_AB)erster=ERINNERUNG_AB;
     e=erinnerungBerechnen(currentRole,new Date(),gemeldet,erster,ERINNERUNG_FREI);
   }
   var aus='';
