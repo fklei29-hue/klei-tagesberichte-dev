@@ -1594,13 +1594,14 @@ async function initApp(){
   fabSetzen();fabBeobachten();
   inboxLaden();
   // Arbeiter und Vorarbeiter: starten immer mit einem neuen, leeren Bericht fuer heute (die Liste links gibt es dort
-  // nicht mehr, alte Berichte stehen im Tab "Meine Berichte"). Werkstatt: wie bisher der letzte eigene Bericht.
+  // nicht mehr, alte Berichte stehen im Tab "Meine Berichte"). Werkstatt seit 09.12.2026 ebenfalls leer (vorher wurde
+  // der letzte eigene Bericht zum Bearbeiten geladen - Gefahr, ihn mit einem neuen Tag zu ueberschreiben).
   const erster=reports.find(function(x){return (x.rolle||'ar')===uiRolle();});
   bearbeitungAnzeigen();
   if(currentRole==='arbeiter')setTimeout(()=>initARForm(),200);
   else if(currentRole==='vorarbeiter'){/* neues Formular wird in buildUI vorbereitet */}
+  else if(currentRole==='werkstatt'){/* leeres Formular kommt aus buildUI (initWSForm) */}
   else if(erster)loadReport(erster.id);
-  else if(currentRole==='werkstatt')setTimeout(()=>initARForm(),200);
 }
 
 // ══════ UNTERSCHRIFT ══════
@@ -8261,7 +8262,7 @@ async function getActiveEmpfaenger(){
 async function saveAndSendWS(){
   if(isSending){toast('Bitte warten — wird noch verarbeitet','info');return;}
   if(!wsVorpruefung())return;
-  if(!confirm('Bericht jetzt speichern und als PDF senden?'))return;
+  if(!confirm(currentId?'Gespeicherten Bericht ueberschreiben und neu senden? Abnahme und Freigabe werden zurueckgesetzt.':'Bericht jetzt speichern und als PDF senden?'))return;
   isSending=true;
   try{
   const projektSel=document.getElementById('ws-projekt');
@@ -10061,9 +10062,12 @@ function ohneListe(){return currentRole==='arbeiter'||currentRole==='vorarbeiter
 // Ohne die Liste links fehlt die Markierung, welcher Bericht gerade geladen ist. Dieser Balken zeigt es an,
 // damit niemand versehentlich einen alten Bericht ueberschreibt.
 function bearbeitungAnzeigen(){
+  const wsBtn=document.getElementById('ws-send-btn');
+  if(wsBtn)wsBtn.textContent=(currentId&&currentRole==='werkstatt')?'Korrektur speichern und senden':'Speichern und PDF senden';
   const el=document.getElementById('edit-bar');if(!el)return;
   let r=null;
-  if(currentId&&ohneListe())r=reports.find(function(x){return x.id===currentId;})||null;
+  // Werkstatt (08.12.2026): Balken auch dort, die Markierung in der Liste links fiel nicht auf
+  if(currentId&&(ohneListe()||currentRole==='werkstatt'))r=reports.find(function(x){return x.id===currentId;})||null;
   if(!r){el.classList.remove('on');el.innerHTML='';return;}
   el.innerHTML='<span class="edit-bar-t">Du bearbeitest den gespeicherten Bericht vom <b>'+_dfEsc(fmtD(r.datum))+'</b>'+
     (r.projekt_id||r.projekt_nr?' ('+_dfEsc(getProjektLabel(r.projekt_id||r.projekt_nr))+')':'')+'. Senden ersetzt diesen Bericht.</span>'+
@@ -10085,7 +10089,7 @@ function loadReport(id){
   currentId=id;bearbeitungAnzeigen();document.querySelectorAll('.ri').forEach(el=>el.classList.toggle('act',el.dataset.id===id));
   if(r.rolle==='ws'){
     const sv=(elId,v)=>{const el=document.getElementById(elId);if(el)el.value=v||'';};
-    sv('ws-datum',r.datum);sv('ws-von',r.von);sv('ws-bis',r.bis);sv('ws-taetigkeit',r.taetigkeit_text||'');sv('ws-maengel',r.besonder||'');
+    _wsGeladenDatum=String(r.datum||'').slice(0,10);sv('ws-datum',r.datum);sv('ws-von',r.von);sv('ws-bis',r.bis);sv('ws-taetigkeit',r.taetigkeit_text||'');sv('ws-maengel',r.besonder||'');
     const wKat=r.projekt_id?getProjektKat(r.projekt_id):'bau';
     const wk=document.getElementById('ws-kat');if(wk)wk.value=wKat;
     const wp=document.getElementById('ws-projekt');if(wp){wp.innerHTML=projektOptsByKat(wKat,r.projekt_id||'');wp.value=r.projekt_id||'';}
@@ -10189,7 +10193,101 @@ async function resendVA(id){
   await loadReports();renderSB();
 }
 
+// ══════ ERINNERUNG FEHLENDE BERICHTE (09.12.2026) ══════
+// Nur in der App und nur fuer die eigene Person (Festlegung 5) - keine Nachrichten nach draussen.
+//   Vorarbeiter: fehlende Arbeitstage der letzten 7 Tage (ohne heute), bei jedem Oeffnen.
+//   Werkstatt:   einmal pro Woche: fehlende Arbeitstage der Vorwoche (ausblendbar bis zur naechsten Woche).
+//   Alle (VA + Werkstatt) in den letzten 3 Arbeitstagen des Monats: fehlende Arbeitstage des Monats (Abrechnung).
+// Arbeitstag = Mo-Fr ohne gesetzliche Feiertage in Hessen und ohne ERINNERUNG_FREI. Tage vor dem ersten eigenen
+// Bericht zaehlen nicht. Datenbasis: die eigenen Berichte, die die App ohnehin laedt (reports, neueste 100).
+var ERINNERUNG_AKTIV=true;
+var ERINNERUNG_FREI=[]; // z.B. Betriebsruhe: ['2026-12-28','2026-12-29']
+function _eiIso(d){var m=d.getMonth()+1,t=d.getDate();return d.getFullYear()+'-'+(m<10?'0':'')+m+'-'+(t<10?'0':'')+t;}
+function _eiDatum(iso){var p=String(iso).split('-').map(Number);return new Date(p[0],p[1]-1,p[2]);}
+function _eiPlus(d,n){var x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()+n);return x;}
+// Gesetzliche Feiertage Hessen (Ostersonntag nach Gauss)
+function feiertageHessen(jahr){
+  var a=jahr%19,b=Math.floor(jahr/100),c=jahr%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),
+      hh=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-hh-k)%7,m=Math.floor((a+11*hh+22*l)/451),
+      monat=Math.floor((hh+l-7*m+114)/31),tag=((hh+l-7*m+114)%31)+1;
+  var ostern=new Date(jahr,monat-1,tag);
+  return [jahr+'-01-01',_eiIso(_eiPlus(ostern,-2)),_eiIso(_eiPlus(ostern,1)),jahr+'-05-01',_eiIso(_eiPlus(ostern,39)),
+          _eiIso(_eiPlus(ostern,50)),_eiIso(_eiPlus(ostern,60)),jahr+'-10-03',jahr+'-12-25',jahr+'-12-26'];
+}
+function istArbeitstag(d,frei){
+  var wt=d.getDay();if(wt===0||wt===6)return false;
+  var iso=_eiIso(d);
+  if(feiertageHessen(d.getFullYear()).indexOf(iso)>=0)return false;
+  return (frei||[]).indexOf(iso)<0;
+}
+// Fehlende Arbeitstage zwischen ab und bis (Date, jeweils einschliesslich)
+function erinnerungFehlTage(gemeldet,ab,bis,ersterBericht,frei){
+  var out=[];
+  for(var d=ab;d<=bis;d=_eiPlus(d,1)){
+    var iso=_eiIso(d);
+    if(ersterBericht&&iso<ersterBericht)continue;
+    if(istArbeitstag(d,frei)&&!gemeldet[iso])out.push(iso);
+  }
+  return out;
+}
+// Welche Erinnerung gilt heute? (reine Funktion, testbar) -> {art,tage,key} oder null
+function erinnerungBerechnen(rolle,heute,gemeldet,ersterBericht,frei){
+  if(rolle!=='vorarbeiter'&&rolle!=='werkstatt')return null;
+  if(!ersterBericht)return null;
+  var h0=new Date(heute.getFullYear(),heute.getMonth(),heute.getDate()),gestern=_eiPlus(h0,-1);
+  // letzte 3 Arbeitstage des Monats
+  var letzte=[],d=new Date(h0.getFullYear(),h0.getMonth()+1,0);
+  while(letzte.length<3&&d.getMonth()===h0.getMonth()){if(istArbeitstag(d,frei))letzte.push(_eiIso(d));d=_eiPlus(d,-1);}
+  if(letzte.indexOf(_eiIso(h0))>=0){
+    var tm=erinnerungFehlTage(gemeldet,new Date(h0.getFullYear(),h0.getMonth(),1),gestern,ersterBericht,frei);
+    if(tm.length)return {art:'monat',tage:tm,key:'m-'+_eiIso(h0)};
+  }
+  if(rolle==='vorarbeiter'){
+    var tv=erinnerungFehlTage(gemeldet,_eiPlus(h0,-7),gestern,ersterBericht,frei);
+    return tv.length?{art:'tage',tage:tv,key:'t-'+_eiIso(h0)}:null;
+  }
+  var wt=(h0.getDay()+6)%7,moVor=_eiPlus(h0,-wt-7);
+  var tw=erinnerungFehlTage(gemeldet,moVor,_eiPlus(moVor,4),ersterBericht,frei);
+  return tw.length?{art:'woche',tage:tw,key:'w-'+_eiIso(moVor)}:null;
+}
+function _eiAusKey(){return 'klei_erinnerung_aus_'+(currentUser?currentUser.id:'');}
+function erinnerungPruefen(){
+  var bar=document.getElementById('erinnerung-bar');
+  if(!bar){
+    var main=document.querySelector('main'),eb=document.getElementById('edit-bar');
+    if(!main||!eb)return;
+    bar=document.createElement('div');bar.id='erinnerung-bar';
+    bar.setAttribute('style','display:none;flex:none;align-items:center;gap:12px;flex-wrap:wrap;padding:8px 14px;background:rgba(61,143,168,.12);border-bottom:1px solid rgba(61,143,168,.45)');
+    main.insertBefore(bar,eb);
+  }
+  var e=null;
+  if(ERINNERUNG_AKTIV&&currentUser){
+    var gemeldet={},erster='';
+    (reports||[]).forEach(function(r){if(String(r.mitarbeiter_id)!==String(currentUser.id))return;var dt=String(r.datum||'').slice(0,10);if(!dt)return;gemeldet[dt]=true;if(!erster||dt<erster)erster=dt;});
+    e=erinnerungBerechnen(currentRole,new Date(),gemeldet,erster,ERINNERUNG_FREI);
+  }
+  var aus='';
+  try{aus=localStorage.getItem(_eiAusKey())||'';}catch(x){console.warn('Erinnerung: Ausblenden nicht lesbar (Speicher gesperrt) - wird angezeigt',x);}
+  if(!e||aus===e.key){bar.style.display='none';bar.innerHTML='';return;}
+  var wtn=['So','Mo','Di','Mi','Do','Fr','Sa'];
+  var liste=e.tage.map(function(iso){var d=_eiDatum(iso);return wtn[d.getDay()]+' '+iso.slice(8,10)+'.'+iso.slice(5,7)+'.';}).join(', ');
+  var monate=['Januar','Februar','Maerz','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+  var heute=new Date(),t;
+  if(e.art==='monat')t='<b>Monatsabschluss '+monate[heute.getMonth()]+':</b> Fuer diese Tage fehlt noch dein Bericht - bitte vor Monatsende nachtragen: '+liste;
+  else if(e.art==='woche')t='<b>Erinnerung:</b> Fuer letzte Woche fehlt noch dein Bericht: '+liste;
+  else t='<b>Erinnerung:</b> Fuer diese Tage fehlt noch dein Bericht: '+liste;
+  bar.innerHTML='<span style="flex:1;min-width:200px;font-size:12.5px;line-height:1.45;color:var(--c)">'+t+'<br><span style="color:var(--m);font-size:11px">Frei, Urlaub oder krank? Dann einfach ausblenden.</span></span>'+
+    '<button class="btn" style="font-size:12px;padding:7px 12px" '+tsAttr('erinnerungAusblenden()')+'>Ausblenden</button>';
+  bar.setAttribute('data-key',e.key);
+  bar.style.display='flex';
+}
+function erinnerungAusblenden(){
+  var bar=document.getElementById('erinnerung-bar');if(!bar)return;
+  try{localStorage.setItem(_eiAusKey(),bar.getAttribute('data-key')||'');}catch(x){console.warn('Erinnerung: Ausblenden konnte nicht gespeichert werden',x);toast('Ausgeblendet bis zum Neuladen','info');}
+  bar.style.display='none';
+}
 function renderSB(){
+  erinnerungPruefen();
   const el=document.getElementById('sb-list');if(!el)return;
   const sichtbar=reports.filter(r=>r.mitarbeiter_id===currentUser.id);
   if(!sichtbar.length){el.innerHTML='<div style="padding:20px;text-align:center;font-family:\'IBM Plex Mono\',monospace;font-size:9px;color:var(--m)">Keine Berichte</div>';return;}
@@ -10775,7 +10873,7 @@ function buildWS(){
     '</div>'+
     '<div class="wsd-footer"><div class="send-status" id="ws-send-status"></div><span class="wsd-fsp"></span>'+
     '<button class="btn" ontouchstart="tsTap(event,this,function(){clearWSForm()})" onclick="tsKlick(function(){clearWSForm()})">Neu</button>'+
-    '<button class="btn btn-p" ontouchstart="tsTap(event,this,function(){saveAndSendWS()})" onclick="tsKlick(function(){saveAndSendWS()})">Speichern und PDF senden</button></div>'+
+    '<button class="btn btn-p" id="ws-send-btn" ontouchstart="tsTap(event,this,function(){saveAndSendWS()})" onclick="tsKlick(function(){saveAndSendWS()})">Speichern und PDF senden</button></div>'+
     '</div>';
 }
 // ── Werkstatt: weitere Mitarbeiter (optional) ──
@@ -10903,8 +11001,16 @@ function wsVorpruefung(){
   if(fehler){toast(fehler,'err');return false;}
   const ab=wsAbweichungen({von:document.getElementById('ws-von')?.value,bis:document.getElementById('ws-bis')?.value,pause:p},rows);
   if(ab.length&&!confirm('Andere Zeiten als oben:\n'+ab.join('\n')+'\n\nStimmt das so?'))return false;
+  if(currentId){
+    const neuD=document.getElementById('ws-datum')?.value||'';
+    if(_wsGeladenDatum&&neuD&&neuD!==_wsGeladenDatum){
+      if(!confirm('Du hast das Datum eines gespeicherten Berichts geaendert ('+fmtD(_wsGeladenDatum)+' -> '+fmtD(neuD)+').\n\nSenden UEBERSCHREIBT den Bericht vom '+fmtD(_wsGeladenDatum)+' - er ist danach weg.\nFuer einen neuen Tag: Abbrechen und links "+ Neuer Bericht".\n\nTrotzdem ueberschreiben?'))return false;
+    }
+  }
   return true;
 }
+// Datum des geladenen gespeicherten Werkstatt-Berichts (fuer die Rueckfrage bei Datumsaenderung)
+var _wsGeladenDatum='';
 function initWSForm(){const nEl=document.getElementById('ws-name');if(nEl)nEl.value=currentUser.name;const dEl=document.getElementById('ws-datum');if(dEl)dEl.value=todayStr();calcWS();}
 function onWSKatChange(){const kat=document.getElementById('ws-kat')?.value||'bau';const sel=document.getElementById('ws-projekt');if(sel)sel.innerHTML=projektOptsByKat(kat,'');}
 // Pause: '' = noch nicht gewaehlt (null), 0 ist eine gueltige Pause (07.12.2026)
@@ -10922,7 +11028,7 @@ function calcWS(){
   const el=document.getElementById('ws-netto');if(el)el.value=(n==null?'':n.toFixed(2).replace('.',','));
   wsMaZeilenNachziehen();
 }
-function clearWSForm(skipConfirm){if(!skipConfirm&&!confirm('Neuen Bericht beginnen? Nicht gespeicherte Eingaben gehen verloren.'))return;currentId=null;const dEl=document.getElementById('ws-datum');if(dEl)dEl.value=todayStr();['ws-taetigkeit','ws-maengel'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});const netto=document.getElementById('ws-netto');if(netto)netto.value='';const fzSel=document.getElementById('ws-fahrzeug');if(fzSel)fzSel.value='';const st=document.getElementById('ws-send-status');if(st){st.className='send-status';st.textContent='';}const wli=document.getElementById('wsd-lastinfo');if(wli)wli.textContent='';document.querySelectorAll('#ws-taetigkeiten-tags .tg').forEach(t=>t.classList.remove('a'));document.getElementById('ws-von').value='06:30';document.getElementById('ws-bis').value='16:30';document.getElementById('ws-pause').value='';clearWSMaRows();calcWS();toast('Neuer Werkstatt-Bericht','ok');}
+function clearWSForm(skipConfirm){if(!skipConfirm&&!confirm('Neuen Bericht beginnen? Nicht gespeicherte Eingaben gehen verloren.'))return;currentId=null;_wsGeladenDatum='';bearbeitungAnzeigen();const dEl=document.getElementById('ws-datum');if(dEl)dEl.value=todayStr();['ws-taetigkeit','ws-maengel'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});const netto=document.getElementById('ws-netto');if(netto)netto.value='';const fzSel=document.getElementById('ws-fahrzeug');if(fzSel)fzSel.value='';const st=document.getElementById('ws-send-status');if(st){st.className='send-status';st.textContent='';}const wli=document.getElementById('wsd-lastinfo');if(wli)wli.textContent='';document.querySelectorAll('#ws-taetigkeiten-tags .tg').forEach(t=>t.classList.remove('a'));document.getElementById('ws-von').value='06:30';document.getElementById('ws-bis').value='16:30';document.getElementById('ws-pause').value='';clearWSMaRows();calcWS();toast('Neuer Werkstatt-Bericht','ok');}
 
 function buildFZListe(){
   const el=document.getElementById('fzliste-content');if(!el)return;
