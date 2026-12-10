@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#0e1209">
 <title>KLEI Tagesberichte</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.5.0/chart.umd.min.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -1447,8 +1447,11 @@ async function doLogin(){
   const btn=document.querySelector('.login-btn');
   btn.innerHTML='<div class="spin"></div>';btn.disabled=true;
   try{
-    const{data,error}=await sb.from('mitarbeiter').select('*').eq('mitarbeiter_nr',nr).eq('passwort_hash',pw).eq('aktiv',true).single();
-    if(error||!data){errEl.textContent='Falsche Mitarbeiternummer oder Passwort';btn.innerHTML='Anmelden';btn.disabled=false;return;}
+    // Anmeldung seit 10.12.2026 nur ueber die Datenbank-Funktion klei_login: Passwoerter liegen nur noch als
+    // bcrypt-Hash in einem Schema, das die App nicht lesen kann (SQL v18).
+    const{data,error}=await sb.rpc('klei_login',{p_nr:nr,p_pw:pw});
+    if(error){console.error('Anmeldung fehlgeschlagen:',error);errEl.textContent='Anmeldung nicht moeglich: '+(error.message||'Datenbankfehler');btn.innerHTML='Anmelden';btn.disabled=false;return;}
+    if(!data){errEl.textContent='Falsche Mitarbeiternummer oder Passwort';btn.innerHTML='Anmelden';btn.disabled=false;return;}
     currentUser=data;
     masterPruefen(data);
     unterschriftData=data.unterschrift_data||null;
@@ -2454,9 +2457,9 @@ async function renderAdminMA(){
   if(!data?.length){document.getElementById('ma-list').innerHTML='<div style="color:var(--m);font-size:10px;padding:8px">Keine Mitarbeiter</div>';return;}
   document.getElementById('ma-list').innerHTML=data.map(ma=>
     '<div class="ma-item" id="ma-item-'+ma.id+'">'+
-    '<div class="ma-aktiv '+(ma.aktiv?'on':'off')+'"></div><div class="ma-nr">'+ma.mitarbeiter_nr+'</div>'+
-    '<div class="ma-info"><div class="ma-name-el">'+ma.name+'</div>'+
-    '<div class="ma-meta">'+(ma.qualifikation||'--')+(ma.unterschrift_data?' · <span style="color:var(--g)">✓ Sig</span>':'')+'</div></div>'+
+    '<div class="ma-aktiv '+(ma.aktiv?'on':'off')+'"></div><div class="ma-nr">'+_dfEsc(ma.mitarbeiter_nr)+'</div>'+
+    '<div class="ma-info"><div class="ma-name-el">'+_dfEsc(ma.name)+'</div>'+
+    '<div class="ma-meta">'+_dfEsc(ma.qualifikation||'--')+(ma.unterschrift_data?' · <span style="color:var(--g)">✓ Sig</span>':'')+'</div></div>'+
     '<span class="ma-rolle '+ma.rolle+'">'+ma.rolle+'</span>'+
     (function(){var an=maInAuswahl(ma);return '<button class="btn '+(an?'btn-sky':'')+'" style="font-size:10px;padding:5px 8px;min-width:118px'+(ma.aktiv===false?';opacity:.5':'')+'" title="Steht diese Person in der Namensliste der Berichte?" '+tsAttr('toggleMAauswahl(\''+ma.id+'\','+an+')')+'>'+(an?'&#x2713; In Namensliste':'Ausgeblendet')+'</button>';})()+
     (ma.rolle==='vorarbeiter'?(function(){var ohne=ma.ohne_assistent===true;return '<button class="btn '+(ohne?'':'btn-sky')+'" style="font-size:10px;padding:5px 8px;min-width:104px'+(ohne?';color:var(--earth);border-color:var(--earth)':'')+'" title="Startet beim neuen Bericht der Assistent oder direkt das Formular?" '+tsAttr('toggleMAassistent(\''+ma.id+'\','+ohne+')')+'>'+(ohne?'Ohne Assistent':'&#x2713; Assistent')+'</button>';})():'')+
@@ -2481,9 +2484,9 @@ async function editMA(id){
   const{data}=await sb.from('mitarbeiter').select('*').eq('id',id).single();if(!data)return;
   const el=document.getElementById('ma-item-'+id);
   el.innerHTML='<div style="width:100%"><div class="row">'+
-    '<div class="fg w25"><label>MA-Nr.</label><input id="edit-nr-'+id+'" value="'+data.mitarbeiter_nr+'"></div>'+
-    '<div class="fg w50"><label>Name</label><input id="edit-name-'+id+'" value="'+data.name+'"></div>'+
-    '<div class="fg w25"><label>Kuerzel</label><input id="edit-kuerzel-'+id+'" value="'+(data.kuerzel||'')+'"></div></div>'+
+    '<div class="fg w25"><label>MA-Nr.</label><input id="edit-nr-'+id+'" value="'+_dfEsc(data.mitarbeiter_nr)+'"></div>'+
+    '<div class="fg w50"><label>Name</label><input id="edit-name-'+id+'" value="'+_dfEsc(data.name)+'"></div>'+
+    '<div class="fg w25"><label>Kuerzel</label><input id="edit-kuerzel-'+id+'" value="'+_dfEsc(data.kuerzel||'')+'"></div></div>'+
     '<div class="row"><div class="fg w33"><label>Qualifikation</label><select id="edit-qual-'+id+'">'+
     ['Facharbeiter GaLa','Helfer','Azubi','Subunternehmer','VA','Werkstatt'].map(q=>'<option '+(data.qualifikation===q?'selected':'')+'>'+q+'</option>').join('')+'</select></div>'+
     '<div class="fg w50"><label>Nachname (nur fuer die Sortierung)</label><input id="edit-nachname-'+id+'" value="'+_dfEsc(data.nachname||'')+'" placeholder="leer = letztes Wort des Namens"></div>'+
@@ -10697,7 +10700,7 @@ async function ueAlsVorlage(id){
   setTimeout(function(){loadVAForm(v);toast('Vorlage uebernommen - bitte Zeiten und Datum pruefen','ok');},150);
 }
 
-async function delReport(id){if(!confirm('Bericht loeschen?'))return;await sb.from(tblBerichte()).delete().eq('id',id);const rfDel=await sb.from('rueckfragen').delete().eq('bericht_id',String(id));if(rfDel.error)console.error('Rueckfragen zum Bericht konnten nicht geloescht werden:',rfDel.error);if(currentId===id){currentId=null;bearbeitungAnzeigen();}await loadReports();renderSB();document.getElementById('detailContent').innerHTML='<div class="empty"><div class="ei">&#128465;</div><div class="et">Geloescht</div></div>';toast('Geloescht','err');}
+async function delReport(id){if(!confirm('Bericht loeschen?'))return;const brDel=await sb.from(tblBerichte()).delete().eq('id',id);if(brDel.error){console.error('Bericht loeschen fehlgeschlagen:',brDel.error);toast('Loeschen fehlgeschlagen: '+brDel.error.message,'err');return;}const rfDel=await sb.from('rueckfragen').delete().eq('bericht_id',String(id));if(rfDel.error)console.error('Rueckfragen zum Bericht konnten nicht geloescht werden:',rfDel.error);if(currentId===id){currentId=null;bearbeitungAnzeigen();}await loadReports();renderSB();document.getElementById('detailContent').innerHTML='<div class="empty"><div class="ei">&#128465;</div><div class="et">Geloescht</div></div>';toast('Geloescht','err');}
 // ══════ HILFSFUNKTIONEN ══════
 function getProjektLabel(nrOrId){const p=projektFind(x=>x.id===nrOrId||x.nr===nrOrId);if(!p)return nrOrId||'--';return p.nr?p.nr+' - '+p.name:p.name;}
 function getProjektFahrzeit(nrOrId){const p=projektFind(x=>x.id===nrOrId||x.nr===nrOrId);return p?parseInt(p.fahrzeit_min||0):0;}
