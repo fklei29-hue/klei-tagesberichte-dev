@@ -1285,7 +1285,11 @@ function autoSaveVADraft(){
   try{localStorage.setItem(draftKey(),JSON.stringify(d));
     const ind=document.getElementById('draft-indicator');
     if(ind){const t=new Date();ind.textContent='Entwurf gesichert '+String(t.getHours()).padStart(2,'0')+':'+String(t.getMinutes()).padStart(2,'0');ind.style.opacity='1';setTimeout(()=>{if(ind)ind.style.opacity='0.5';},2000);}
-  }catch(e){}
+  }catch(e){
+    console.error('Entwurf konnte nicht lokal gesichert werden',e);
+    const ind2=document.getElementById('draft-indicator');
+    if(ind2){ind2.textContent='Entwurf NICHT gesichert (Speicher voll?)';ind2.style.opacity='1';}
+  }
 }
 
 // Startet das automatische Speichern (alle 5 Sek bei Änderungen)
@@ -1305,12 +1309,12 @@ function manualSaveDraft(){
 }
 
 // Löscht den Entwurf (nach erfolgreichem Senden oder beim Verwerfen)
-function clearVADraft(){try{localStorage.removeItem(draftKey());}catch(e){console.error('Entwurf konnte nicht geloescht werden',e);}basSicherungLoeschen();}
+function clearVADraft(){try{localStorage.removeItem(draftKey());}catch(e){console.error('Entwurf konnte nicht geloescht werden',e);}splitMerkLoeschen();basSicherungLoeschen();}
 
 // Prüft beim Öffnen ob ein Entwurf vorliegt und fragt nach
 function checkVADraft(){
   if(currentRole!=='vorarbeiter')return;
-  let raw=null;try{raw=localStorage.getItem(draftKey());}catch(e){}
+  let raw=null;try{raw=localStorage.getItem(draftKey());}catch(e){console.error('Entwurf nicht lesbar',e);}
   if(!raw)return;
   let d=null;try{d=JSON.parse(raw);}catch(e){clearVADraft();return;}
   if(!draftHasContent(d)){clearVADraft();return;}
@@ -1322,7 +1326,7 @@ function checkVADraft(){
 
 // Stellt den Entwurf im Formular wieder her
 function restoreVADraft(){
-  let raw=null;try{raw=localStorage.getItem(draftKey());}catch(e){}
+  let raw=null;try{raw=localStorage.getItem(draftKey());}catch(e){console.error('Entwurf nicht lesbar',e);}
   if(!raw){document.getElementById('mo-draft').style.display='none';return;}
   let d=null;try{d=JSON.parse(raw);}catch(e){document.getElementById('mo-draft').style.display='none';return;}
   // wie ein gespeicherter Bericht ins Formular laden (loadVAForm versteht dieses Format)
@@ -1613,7 +1617,7 @@ function openProfil(){
   el.innerHTML=
     '<div style="margin-bottom:16px">'+
     '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:9px;color:var(--m);margin-bottom:4px;text-transform:uppercase;letter-spacing:1px">Name</div>'+
-    '<div style="font-size:14px;font-weight:700;color:var(--c)">'+currentUser.name+'</div>'+
+    '<div style="font-size:14px;font-weight:700;color:var(--c)">'+_dfEsc(currentUser.name)+'</div>'+
     '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:9px;color:var(--m);margin-top:2px">#'+currentUser.mitarbeiter_nr+' · '+currentUser.qualifikation+'</div>'+
     '</div>'+
     '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:9px;color:var(--m);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px">Meine Unterschrift</div>'+
@@ -2114,7 +2118,7 @@ let freiAnsicht='liste'; // 'liste' | 'projekt'
 let freiLimit=10,_freiIds=[];
 function renderAdminFreigabe(){
   const el=document.getElementById('apanel-frei');
-  const projOpts='<option value="">Alle Projekte</option>'+PROJEKTE.slice().sort((a,b)=>(a.nr||'').localeCompare(b.nr||'','de')).map(p=>'<option value="'+p.id+'">'+(p.nr?p.nr+' - ':'')+p.name+'</option>').join('');
+  const projOpts='<option value="">Alle Projekte</option>'+PROJEKTE.slice().sort((a,b)=>(a.nr||'').localeCompare(b.nr||'','de')).map(p=>'<option value="'+p.id+'">'+_dfEsc((p.nr?p.nr+' - ':'')+p.name)+'</option>').join('');
   el.innerHTML='<div class="a-sec"><div class="a-sec-title">Berichte freigeben (Buchhaltung)</div>'+
     '<div style="font-size:11px;color:var(--m);line-height:1.5;margin-bottom:10px">Final freigeben = bereit fuer DATAflor. Bauleiter-Abnahme ist optional und wird separat angezeigt.</div>'+
     (unterschriftData?'<div style="font-size:10px;color:var(--g);margin-bottom:10px">Freigabe-Unterschrift hinterlegt &#x2713; <button class="btn" style="font-size:10px;padding:3px 8px;margin-left:6px" ontouchstart="tsTap(event,this,function(){openProfil()})" onclick="tsKlick(function(){openProfil()})">aendern</button></div>':'<div style="font-size:11px;color:var(--r);margin-bottom:10px">Noch keine Unterschrift hinterlegt. <button class="btn btn-p" style="font-size:10px;padding:3px 8px" ontouchstart="tsTap(event,this,function(){openProfil()})" onclick="tsKlick(function(){openProfil()})">Jetzt zeichnen</button></div>')+
@@ -2808,8 +2812,8 @@ async function renderAdminEmail(){
       '<div class="email-item">'+
       '<div class="email-toggle '+(em.aktiv?'on':'')+'" ontouchstart="tsTap(event,this,function(){toggleEmail(\''+em.id+'\','+em.aktiv+')})" onclick="tsKlick(function(){toggleEmail(\''+em.id+'\','+em.aktiv+')})"></div>'+
       '<div style="flex:1">'+
-      '<div style="font-size:12px;font-weight:600;color:var(--c)">'+em.name+'</div>'+
-      '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:9px;color:var(--m)">'+em.email+'</div>'+
+      '<div style="font-size:12px;font-weight:600;color:var(--c)">'+_dfEsc(em.name)+'</div>'+
+      '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:9px;color:var(--m)">'+_dfEsc(em.email)+'</div>'+
       '</div>'+
       '<div style="display:flex;flex-direction:column;gap:3px;align-items:flex-end">'+
       '<span style="font-family:\'IBM Plex Mono\',monospace;font-size:8px;padding:2px 6px;border-radius:8px;background:var(--skyg);color:var(--sky)">'+(gruppenLabel[em.gruppe]||em.gruppe)+'</span>'+
@@ -5949,7 +5953,7 @@ function renderAuswProjekte(el){
   let h=_auswChartBox('ausw-ch-proj','Personalstunden je Projekt'+(list.length>20?' (Top 20)':''),hoehe);
   h+='<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse">'+
     '<tr><th '+_AUSW_TH+'>Projekt</th><th '+_AUSW_THR+'>Berichte</th><th '+_AUSW_THR+'>Personen</th><th '+_AUSW_THR+'>Personal h</th><th '+_AUSW_THR+'>Maschinen h</th></tr>'+
-    list.map(p=>'<tr><td '+_AUSW_TD+'>'+p.label+(p.kat?' <span style="font-size:9px;color:var(--m)">('+p.kat+')</span>':'')+'</td><td '+_AUSW_TDR+'>'+p.berichte+'</td><td '+_AUSW_TDR+'>'+Object.keys(p.maSet).length+'</td><td '+_AUSW_TDR+'>'+_auswFmtH(p.persH)+'</td><td '+_AUSW_TDR+'>'+_auswFmtH(p.maschH)+'</td></tr>').join('')+
+    list.map(p=>'<tr><td '+_AUSW_TD+'>'+_dfEsc(p.label)+(p.kat?' <span style="font-size:9px;color:var(--m)">('+p.kat+')</span>':'')+'</td><td '+_AUSW_TDR+'>'+p.berichte+'</td><td '+_AUSW_TDR+'>'+Object.keys(p.maSet).length+'</td><td '+_AUSW_TDR+'>'+_auswFmtH(p.persH)+'</td><td '+_AUSW_TDR+'>'+_auswFmtH(p.maschH)+'</td></tr>').join('')+
   '</table></div>';
   el.innerHTML=h;
   _mkAuswChart('ausw-ch-proj',{type:'bar',data:{labels:top.map(p=>_auswLbl(p.label)),datasets:[{label:'Personal h',data:top.map(p=>Math.round(p.persH*100)/100),backgroundColor:_auswCss('--gd','#2f6f4f'),borderRadius:3}]},options:_auswBarOpts({horizontal:true})});
@@ -5963,7 +5967,7 @@ function renderAuswMA(el){
   let h=_auswChartBox('ausw-ch-ma','Stunden je Mitarbeiter'+(list.length>20?' (Top 20)':''),hoehe);
   h+='<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse">'+
     '<tr><th '+_AUSW_TH+'>Mitarbeiter</th><th '+_AUSW_THR+'>Tage</th><th '+_AUSW_THR+'>aus VA-Ber.</th><th '+_AUSW_THR+'>Eigene Ber.</th><th '+_AUSW_THR+'>Gesamt</th></tr>'+
-    list.map(m=>'<tr><td '+_AUSW_TD+'>'+m.name+(m.nr?' <span style="font-family:\'IBM Plex Mono\',monospace;font-size:9px;color:var(--m)">#'+m.nr+'</span>':'')+'</td><td '+_AUSW_TDR+'>'+Object.keys(m.tage).length+'</td><td '+_AUSW_TDR+' ><span style="color:var(--earth)">'+_auswFmtH(m.vaH)+'</span></td><td '+_AUSW_TDR+'><span style="color:var(--sky)">'+_auswFmtH(m.eigenH)+'</span></td><td '+_AUSW_TDR+'><b>'+_auswFmtH(m.vaH+m.eigenH)+'</b></td></tr>').join('')+
+    list.map(m=>'<tr><td '+_AUSW_TD+'>'+_dfEsc(m.name)+(m.nr?' <span style="font-family:\'IBM Plex Mono\',monospace;font-size:9px;color:var(--m)">#'+m.nr+'</span>':'')+'</td><td '+_AUSW_TDR+'>'+Object.keys(m.tage).length+'</td><td '+_AUSW_TDR+' ><span style="color:var(--earth)">'+_auswFmtH(m.vaH)+'</span></td><td '+_AUSW_TDR+'><span style="color:var(--sky)">'+_auswFmtH(m.eigenH)+'</span></td><td '+_AUSW_TDR+'><b>'+_auswFmtH(m.vaH+m.eigenH)+'</b></td></tr>').join('')+
   '</table></div>';
   h+='<div style="font-size:10px;color:var(--m);line-height:1.5;margin-top:8px">Hinweis: "aus VA-Ber." = Stunden aus der Zeiterfassung in Vorarbeiter-Berichten (und weitere Mitarbeiter aus Werkstatt-Berichten). "Eigene Ber." = Stunden aus selbst geschriebenen Berichten (Arbeiter/Werkstatt bzw. VA ohne Zeiterfassung). Schreibt jemand einen eigenen Bericht UND steht am selben Tag in einer VA-Zeiterfassung, erscheinen die Stunden in beiden Spalten &#8211; die Spalte Gesamt kann dann doppelt zaehlen.</div>';
   el.innerHTML=h;
@@ -5981,7 +5985,7 @@ function renderAuswMasch(el){
   let h=_auswChartBox('ausw-ch-masch','Einsatzstunden je Geraet'+(list.length>20?' (Top 20)':''),hoehe);
   h+='<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse">'+
     '<tr><th '+_AUSW_TH+'>Geraet</th><th '+_AUSW_THR+'>Einsaetze</th><th '+_AUSW_THR+'>Stunden</th></tr>'+
-    list.map(m=>'<tr><td '+_AUSW_TD+'>'+m.label+'</td><td '+_AUSW_TDR+'>'+m.einsaetze+'</td><td '+_AUSW_TDR+'>'+_auswFmtH(m.h)+'</td></tr>').join('')+
+    list.map(m=>'<tr><td '+_AUSW_TD+'>'+_dfEsc(m.label)+'</td><td '+_AUSW_TDR+'>'+m.einsaetze+'</td><td '+_AUSW_TDR+'>'+_auswFmtH(m.h)+'</td></tr>').join('')+
   '</table></div>';
   if(!list.length)h='<div style="font-size:11px;color:var(--m);padding:10px 0">Keine Maschinen-Eintraege im Zeitraum.</div>';
   el.innerHTML=h;
@@ -6003,9 +6007,9 @@ function _mkAuswChart(id,cfg){
     if(box)box.innerHTML='<div style="font-size:10px;color:var(--m);padding:16px 4px">Diagramm nicht verfuegbar (Chart.js konnte nicht geladen werden). Die Tabelle darunter ist vollstaendig.</div>';
     return;
   }
-  try{_auswCharts.push(new Chart(cv.getContext('2d'),cfg));}catch(e){}
+  try{_auswCharts.push(new Chart(cv.getContext('2d'),cfg));}catch(e){console.error('Diagramm konnte nicht gezeichnet werden',e);}
 }
-function _auswDestroyCharts(){_auswCharts.forEach(c=>{try{c.destroy();}catch(e){}});_auswCharts=[];}
+function _auswDestroyCharts(){_auswCharts.forEach(c=>{try{c.destroy();}catch(e){console.error('Diagramm konnte nicht entfernt werden',e);}});_auswCharts=[];}
 
 // ══════ CONTROLLING (Pflege-Vertrag + Baustellen-Cockpit) ══════
 let _ctrlBerichte=null,_ctrlProjekte=null,_ctrlLoading=false,_cpAggCache={},_ctrlLV={};
@@ -6097,7 +6101,10 @@ async function ctrlLadeDaten(force){
         if(d.length<1000)break;
         ls+=1000;
       }
-    }catch(e){}
+    }catch(e){
+      console.error('LV-Positionen konnten nicht geladen werden',e);
+      toast('LV-Positionen konnten nicht geladen werden: '+(e&&e.message?e.message:e),'err');
+    }
     _ctrlLV=lvm;
     const bl=[];let bs=0;
     while(true){
@@ -8280,7 +8287,7 @@ async function renderPLBer(){
     '<div class="row"><div class="fg w33"><label>Von</label><input type="date" id="pl-von"></div>'+
     '<div class="fg w33"><label>Bis</label><input type="date" id="pl-bis"></div>'+
     '<div class="fg w33"><label>Mitarbeiter</label><input id="pl-ma" placeholder="Name..."></div></div>'+
-    '<div class="row"><div class="fg w50"><label>Projekt</label><select id="pl-proj"><option value="">Alle Projekte</option>'+PROJEKTE.map(p=>'<option value="'+p.id+'">'+p.nr+' - '+p.name+'</option>').join('')+'</select></div>'+
+    '<div class="row"><div class="fg w50"><label>Projekt</label><select id="pl-proj"><option value="">Alle Projekte</option>'+PROJEKTE.map(p=>'<option value="'+p.id+'">'+_dfEsc(p.nr+' - '+p.name)+'</option>').join('')+'</select></div>'+
     '<div class="fg w50"><label>Status</label><select id="pl-status"><option value="">Alle</option><option value="offen">Nicht abgenommen</option><option value="abgenommen">Abgenommen</option></select></div></div>'+
     '<button class="btn btn-e" ontouchstart="tsTap(event,this,function(){filterPLBer()})" onclick="tsKlick(function(){filterPLBer()})">Suchen</button></div>'+
     '<div id="pl-ber-list"><div style="color:var(--m);font-size:10px;padding:8px">Filter anwenden</div></div>';
@@ -8363,8 +8370,8 @@ async function renderPLProj(){
   const el=document.getElementById('appanel-proj');
   el.innerHTML='<div class="a-sec"><div class="a-sec-title earth">Berichte nach Projekt</div>'+
     PROJEKTE.map(p=>'<div style="background:var(--s3);border:1px solid var(--b);border-radius:var(--rad);padding:12px;margin-bottom:8px;cursor:pointer" ontouchstart="tsTap(event,this,function(){loadProjektBerichte(\''+p.id+'\')})" onclick="tsKlick(function(){loadProjektBerichte(\''+p.id+'\')})">'+
-      '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:10px;color:var(--earth)">'+p.nr+'</div>'+
-      '<div style="font-size:13px;font-weight:600;color:var(--c)">'+p.name+'</div>'+
+      '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:10px;color:var(--earth)">'+_dfEsc(p.nr)+'</div>'+
+      '<div style="font-size:13px;font-weight:600;color:var(--c)">'+_dfEsc(p.name)+'</div>'+
       '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:9px;color:var(--m);margin-top:2px">&#x276F; Berichte anzeigen</div></div>'
     ).join('')+'</div><div id="pl-proj-berichte"></div>';
 }
@@ -8623,6 +8630,26 @@ async function saveAndSendVA(){
 // ══════ MEHR-BAUSTELLEN: BESTAETIGUNG + LIVE-ANZEIGE ══════
 let _pendingSplit=null;
 
+// Merkt sich bei einem Split-Versand, welche Projekt-Berichte schon gespeichert (und ggf. gesendet) sind.
+// Ging beim ersten Versuch etwas schief und der Vorarbeiter sendet erneut, werden bereits gespeicherte
+// Berichte aktualisiert bzw. uebersprungen statt ein zweites Mal angelegt. Liegt neben dem Entwurf im
+// Browser, damit es auch nach einem Neuladen der Seite gilt; wird mit dem Entwurf geloescht.
+function splitMerkKey(){return draftKey()+'_split';}
+function splitMerkLesen(datum){
+  let raw=null;
+  try{raw=localStorage.getItem(splitMerkKey());}catch(e){console.error('Split-Merker nicht lesbar',e);return {datum:datum,ids:{}};}
+  if(!raw)return {datum:datum,ids:{}};
+  let m=null;
+  try{m=JSON.parse(raw);}catch(e){console.error('Split-Merker defekt, wird verworfen',e);return {datum:datum,ids:{}};}
+  if(!m||m.datum!==datum||typeof m.ids!=='object'||!m.ids)return {datum:datum,ids:{}};
+  return m;
+}
+function splitMerkSchreiben(m){
+  try{localStorage.setItem(splitMerkKey(),JSON.stringify(m));}
+  catch(e){console.error('Split-Merker nicht speicherbar',e);toast('Hinweis: Versandstand nicht lokal gemerkt - bei erneutem Senden bitte Berichte pruefen','err');}
+}
+function splitMerkLoeschen(){try{localStorage.removeItem(splitMerkKey());}catch(e){console.error('Split-Merker nicht loeschbar',e);}}
+
 // Alle Projekte, fuer die ein eigener Bericht entsteht: aus den Zeit-Zeilen und aus den Arbeitsschritten
 // (leere projektId zaehlt zum Hauptprojekt).
 function splitProjektIds(zeitRows,steps,hauptId){
@@ -8715,10 +8742,13 @@ async function saveAndSendVASplit(base,zeitRows,hauptProjektId,projIds){
   const allMach=getMachRows();
   const allSteps=getSteps();
   const fotosBackup=fotoDataUrls.slice(),fotoMetaBackup=fotoMeta.slice();
-  let ok=0,fehler=0,nichtGesendet=0;
+  let ok=0,fehler=0,nichtGesendet=0,schonGesendet=0;
+  const merk=splitMerkLesen(base.datum);
   for(let idx=0;idx<sortedIds.length;idx++){
     const pid=sortedIds[idx];
     const proj=projektFind(p=>p.id===pid);
+    const vorher=merk.ids[pid]||null;
+    if(vorher&&vorher.gesendet){ok++;schonGesendet++;continue;} // beim letzten Versuch schon komplett raus
     const istHaupt=(pid===hauptProjektId);
     // Zeilen dieses Projekts (leere projektId zaehlt zum Hauptprojekt).
     // Geraete/Schritte mit Projekt OHNE eigene Personal-Zeile landen im Hauptbericht (kein Datenverlust).
@@ -8749,19 +8779,33 @@ async function saveAndSendVASplit(base,zeitRows,hauptProjektId,projIds){
       gesendet:false
     };
     let savedId=null;
-    const{data:ins,error}=await sb.from(tblBerichte()).insert(d).select().single();
-    if(error){fehler++;toast('Fehler bei '+(proj?.nr||'?')+': '+error.message,'err');continue;}
-    savedId=ins.id;
+    if(vorher&&vorher.id){
+      // schon gespeichert, aber nicht versendet: denselben Datensatz aktualisieren statt neu anlegen
+      const{data:upd,error}=await sb.from(tblBerichte()).update(d).eq('id',vorher.id).select();
+      if(error){fehler++;toast('Fehler bei '+(proj?.nr||'?')+': '+error.message,'err');continue;}
+      if(upd&&upd.length){savedId=vorher.id;}
+      else{
+        // Datensatz gibt es nicht mehr (z.B. im Admin geloescht) -> neu anlegen
+        const{data:ins2,error:e2}=await sb.from(tblBerichte()).insert(d).select().single();
+        if(e2){fehler++;toast('Fehler bei '+(proj?.nr||'?')+': '+e2.message,'err');continue;}
+        savedId=ins2.id;
+      }
+    }else{
+      const{data:ins,error}=await sb.from(tblBerichte()).insert(d).select().single();
+      if(error){fehler++;toast('Fehler bei '+(proj?.nr||'?')+': '+error.message,'err');continue;}
+      savedId=ins.id;
+    }
+    merk.ids[pid]={id:savedId,gesendet:false};splitMerkSchreiben(merk);
     // Fotos nur fuers Hauptprojekt ins PDF; bei Nebenprojekten temporaer leeren
     fotoDataUrls=fIdx.map(j=>fotosBackup[j]);fotoMeta=fIdx.map(j=>fotoMetaBackup[j]||null);
     const reportForPDF={...d,id:savedId,role:'va',projektNr:proj?.nr||'',zeitRows:zr,machRows:mr,steps:stps,lieferungen:d.lieferungen,maengel:d.maengel,zusatzProjekte:d.zusatz_projekte,sig_mitarbeiter:unterschriftData,sig_bauleiter:null};
     const vers=await sendPDFMail(reportForPDF,'va-send-status');
     await markiereVersand(savedId,vers);
-    if(vers.ok)ok++;else nichtGesendet++;
+    if(vers.ok){ok++;merk.ids[pid].gesendet=true;splitMerkSchreiben(merk);}else nichtGesendet++;
   }
   fotoDataUrls=fotosBackup;fotoMeta=fotoMetaBackup; // wiederherstellen
   const problem=(fehler||nichtGesendet);
-  let meldung=ok+' Projekt-Bericht(e) gesendet';
+  let meldung=ok+' Projekt-Bericht(e) gesendet'+(schonGesendet?' (davon '+schonGesendet+' schon beim letzten Versuch)':'');
   if(nichtGesendet)meldung+=', '+nichtGesendet+' gespeichert aber NICHT versendet';
   if(fehler)meldung+=', '+fehler+' nicht gespeichert';
   if(st){st.className='send-status show '+(problem?'err':'ok');st.textContent=meldung+'.';}
@@ -10096,12 +10140,12 @@ async function generatePDF(report){
   // damit nicht versehentlich die Bauleiter-/Buchhaltungs-Unterschrift links landet.
   const sigMA=report.sigStrict?(report.sig_mitarbeiter||null):(report.sig_mitarbeiter||report.unterschrift_mitarbeiter||unterschriftData||currentUser?.unterschrift_data||null);
   if(sigMA&&sigMA.length>100){
-    try{const im=new Image();im.src=sigMA;await new Promise(r=>{im.onload=r;setTimeout(r,500);});doc.addImage(sigMA,'PNG',M,sigY-17,60,15);}catch(e){}
+    try{const im=new Image();im.src=sigMA;await new Promise(r=>{im.onload=r;setTimeout(r,500);});doc.addImage(sigMA,'PNG',M,sigY-17,60,15);}catch(e){console.error('Unterschrift Mitarbeiter nicht ins PDF uebernommen',e);toast('Unterschrift Mitarbeiter fehlt im PDF','err');}
   }
   // Rechte Seite: Unterschrift Bauleiter/Freigabe — nur wenn vorhanden.
   const sigBL=report.sig_bauleiter||report.abgenommen_sig||null;
   if(sigBL&&sigBL.length>100){
-    try{const im2=new Image();im2.src=sigBL;await new Promise(r=>{im2.onload=r;setTimeout(r,500);});doc.addImage(sigBL,'PNG',W-M-65,sigY-17,60,15);}catch(e){}
+    try{const im2=new Image();im2.src=sigBL;await new Promise(r=>{im2.onload=r;setTimeout(r,500);});doc.addImage(sigBL,'PNG',W-M-65,sigY-17,60,15);}catch(e){console.error('Unterschrift Bauleiter nicht ins PDF uebernommen',e);toast('Unterschrift Bauleiter fehlt im PDF','err');}
   }
   return doc;
 }
@@ -10276,7 +10320,7 @@ function loadVAForm(r){
   stepIdx=0;const sc=document.getElementById('steps-con');if(sc)sc.innerHTML='';
   (r.steps||[]).forEach(s=>addStep(s));if(!(r.steps||[]).length)addStep();
   const mgc=document.getElementById('mangel-con');if(mgc)mgc.innerHTML='';
-  (r.maengel||[]).forEach(m=>addMangel({txt:m.txt,massnahme:m.massnahme}));
+  (r.maengel||[]).forEach(m=>addMangel(m));
   const zb=document.getElementById('zeit-body');if(zb)zb.innerHTML='';
   (r.zeit_rows||[]).forEach(row=>addZeitRow(row));if(!(r.zeit_rows||[]).length)addZeitRow();
   const mb=document.getElementById('mach-body');if(mb)mb.innerHTML='';
@@ -11523,9 +11567,9 @@ function calcZR(inp){
 }
 function updZeitTotal(){let t=0;document.querySelectorAll('.zeit-gesamt').forEach(e=>t+=parseFloat(e.value.replace(',','.'))||0);const el=document.getElementById('zeit-total');if(el)el.textContent=t.toFixed(2).replace('.',',')+'h gesamt';updateSplitInfo();updateMAOffen();}
 function getZeitRows(){return[...document.querySelectorAll('#zeit-body tr')].map(tr=>({name:tr.querySelector('.zeit-name')?.value||'',qual:tr.querySelector('.zeit-qual')?.value||'',von:tr.querySelector('.zeit-von')?.value||'',bis:tr.querySelector('.zeit-bis')?.value||'',pause:tr.querySelector('.zeit-pause')?.value||'60',nettoArbeit:tr.querySelector('.zeit-netto')?.value||'',fahrt:tr.querySelector('.fahrt-sel')?.value||'fahrer',fahrzeitMin:tr.querySelector('.zeit-fahrzeit')?.value||'0',fahrtAnteil:tr.querySelector('.zeit-anteil')?.value||'',gesamt:tr.querySelector('.zeit-gesamt')?.value||'',projektNr:projektFind(p=>p.id===tr.querySelector('.row-pr')?.value)?.nr||'',projektId:tr.querySelector('.row-pr')?.value||'',tae:tr.querySelector('.row-tae')?.value||''})).filter(r=>r.name);}
-function addMachRow(data={}){const tbody=document.getElementById('mach-body');if(!tbody)return;const tr=document.createElement('tr');const rowKat=data.projektId?getProjektKat(data.projektId):currentVAKat();const prOpts=rowProjektOpts(rowKat,data.projektId||'');tr.innerHTML='<td><select class="geraet-sel" style="font-size:10px;min-width:200px"><option value="">- Geraet -</option>'+GERAETE.map(g=>'<option value="'+g.nr+'" '+(data.geraetNr===g.nr?'selected':'')+'>'+g.nr+' - '+g.bez+'</option>').join('')+'</select></td><td><input type="text" class="mach-fzn" value="'+(data.fahrzeugnr||'')+'" placeholder="Kfz/Nr." style="width:80px"></td><td><input type="number" class="mach-std" value="'+(data.netto||'')+'" placeholder="Std." min="0" step="0.5" style="width:70px;color:var(--gl);font-family:\'IBM Plex Mono\',monospace;font-weight:700"></td><td><select class="row-pr" data-kat="'+rowKat+'" style="font-size:9px;min-width:90px">'+prOpts+'</select></td><td><button class="delbtn" ontouchstart="tsTap(event,this,function(){this.closest(\'tr\').remove()}.bind(this))" onclick="tsKlick(function(){this.closest(\'tr\').remove()}.bind(this))">&#x2715;</button></td>';tbody.appendChild(tr);}
+function addMachRow(data={}){const tbody=document.getElementById('mach-body');if(!tbody)return;const tr=document.createElement('tr');const rowKat=data.projektId?getProjektKat(data.projektId):currentVAKat();const prOpts=rowProjektOpts(rowKat,data.projektId||'');tr.innerHTML='<td><select class="geraet-sel" style="font-size:10px;min-width:200px"><option value="">- Geraet -</option>'+GERAETE.map(g=>'<option value="'+_dfEsc(g.nr)+'" '+(data.geraetNr===g.nr?'selected':'')+'>'+_dfEsc(g.nr+' - '+g.bez)+'</option>').join('')+'</select></td><td><input type="text" class="mach-fzn" value="'+_dfEsc(data.fahrzeugnr||'')+'" placeholder="Kfz/Nr." style="width:80px"></td><td><input type="number" class="mach-std" value="'+(data.netto||'')+'" placeholder="Std." min="0" step="0.5" style="width:70px;color:var(--gl);font-family:\'IBM Plex Mono\',monospace;font-weight:700"></td><td><select class="row-pr" data-kat="'+rowKat+'" style="font-size:9px;min-width:90px">'+prOpts+'</select></td><td><button class="delbtn" ontouchstart="tsTap(event,this,function(){this.closest(\'tr\').remove()}.bind(this))" onclick="tsKlick(function(){this.closest(\'tr\').remove()}.bind(this))">&#x2715;</button></td>';tbody.appendChild(tr);}
 function getMachRows(){return[...document.querySelectorAll('#mach-body tr')].map(tr=>{const geraetNr=tr.querySelector('.geraet-sel')?.value||'';const geraet=GERAETE.find(g=>g.nr===geraetNr);return{geraetNr,geraetBez:geraet?.bez||'',fahrzeugnr:tr.querySelector('.mach-fzn')?.value||'',netto:tr.querySelector('.mach-std')?.value||'',projektId:tr.querySelector('.row-pr')?.value||''};}).filter(r=>r.geraetNr);}
-function addStep(data={}){stepIdx++;const i=stepIdx;const maRows=getZeitRowsSimple();let maHtml=maRows.length>0?'<div class="ma-zuweisung"><div class="ma-zuw-title">Mitarbeiter zuweisen</div>'+maRows.map(ma=>{const checked=(data.mitarbeiter||[]).some(m=>m.name===ma.name);const std=(data.mitarbeiter||[]).find(m=>m.name===ma.name)?.stunden||'';return'<div class="ma-check-row"><input type="checkbox" class="ma-cb" data-name="'+ma.name+'" '+(checked?'checked':'')+' onchange="updateStepMA('+i+')"><span class="ma-name-lbl">'+ma.name+'</span><span class="ma-budget" data-name="'+ma.name+'"></span><input type="number" class="ma-h" data-name="'+ma.name+'" value="'+std+'" placeholder="Std." min="0" step="0.5" style="opacity:'+(checked?'1':'0.4')+'" oninput="updateStepMA('+i+')"></div>';}).join('')+'</div>':'<div style="font-family:\'IBM Plex Mono\',monospace;font-size:9px;color:var(--m);margin-top:6px" data-no-ma="1">Erst Mitarbeiter im Tab Zeiten eintragen</div>';
+function addStep(data={}){stepIdx++;const i=stepIdx;const maRows=getZeitRowsSimple();let maHtml=maRows.length>0?'<div class="ma-zuweisung"><div class="ma-zuw-title">Mitarbeiter zuweisen</div>'+maRows.map(ma=>{const checked=(data.mitarbeiter||[]).some(m=>m.name===ma.name);const std=(data.mitarbeiter||[]).find(m=>m.name===ma.name)?.stunden||'';return'<div class="ma-check-row"><input type="checkbox" class="ma-cb" data-name="'+_dfEsc(ma.name)+'" '+(checked?'checked':'')+' onchange="updateStepMA('+i+')"><span class="ma-name-lbl">'+_dfEsc(ma.name)+'</span><span class="ma-budget" data-name="'+_dfEsc(ma.name)+'"></span><input type="number" class="ma-h" data-name="'+_dfEsc(ma.name)+'" value="'+std+'" placeholder="Std." min="0" step="0.5" style="opacity:'+(checked?'1':'0.4')+'" oninput="updateStepMA('+i+')"></div>';}).join('')+'</div>':'<div style="font-family:\'IBM Plex Mono\',monospace;font-size:9px;color:var(--m);margin-top:6px" data-no-ma="1">Erst Mitarbeiter im Tab Zeiten eintragen</div>';
   const stepKat=data.projektId?getProjektKat(data.projektId):currentVAKat();
   const div=document.createElement('div');div.className='lief-block';div.id='step-'+i;
   div.innerHTML='<div class="lief-head"><div class="lief-num">'+i+'</div>'+
@@ -11646,13 +11690,13 @@ function updateMAOffen(){
 function refreshStepMAs(){const blocks=document.querySelectorAll('[id^="step-"]');if(!blocks.length)return;const maRows=getZeitRowsSimple();blocks.forEach(block=>{const idx=block.id.replace('step-','');let zone=block.querySelector('.ma-zuweisung');const noMA=block.querySelector('[data-no-ma]');const checked={};block.querySelectorAll('.ma-cb').forEach(cb=>{checked[cb.dataset.name]=cb.checked;});const stunden={};block.querySelectorAll('.ma-h').forEach(h=>{stunden[h.dataset.name]=h.value;});if(maRows.length===0){if(zone)zone.remove();if(!noMA){const msg=document.createElement('div');msg.setAttribute('data-no-ma','1');msg.style.cssText='font-family:\'IBM Plex Mono\',monospace;font-size:9px;color:var(--m);margin-top:6px';msg.textContent='Erst Mitarbeiter im Tab Zeiten eintragen';block.appendChild(msg);}return;}if(noMA)noMA.remove();if(!zone){zone=document.createElement('div');zone.className='ma-zuweisung';block.appendChild(zone);}zone.innerHTML='<div class="ma-zuw-title">Mitarbeiter zuweisen</div>'+maRows.map(ma=>{const ic=checked[ma.name]||false;const h=stunden[ma.name]||'';return'<div class="ma-check-row"><input type="checkbox" class="ma-cb" data-name="'+ma.name+'" '+(ic?'checked':'')+' onchange="updateStepMA('+idx+')"><span class="ma-name-lbl">'+ma.name+'</span><span class="ma-budget" data-name="'+ma.name+'"></span><input type="number" class="ma-h" data-name="'+ma.name+'" value="'+h+'" placeholder="Std." min="0" step="0.5" style="opacity:'+(ic?'1':'0.4')+'" oninput="updateStepMA('+idx+')"></div>';}).join('');});updateMAOffen();}
 function getStepMAs(idx){const block=document.getElementById('step-'+idx);if(!block)return[];const result=[];block.querySelectorAll('.ma-cb:checked').forEach(cb=>{const h=block.querySelector('.ma-h[data-name="'+cb.dataset.name+'"]');result.push({name:cb.dataset.name,stunden:h?.value||''});});return result;}
 function getSteps(){return[...document.querySelectorAll('[id^="step-"]')].filter(b=>b.id.match(/^step-\d+$/)).map(b=>{const i=b.id.replace('step-','');const pid=b.querySelector('#st-pr-'+i)?.value||'';return{txt:b.querySelector('#st-txt-'+i)?.value||'',projektId:pid,projektNr:projektFind(p=>p.id===pid)?.nr||'',pos:b.querySelector('#st-pos-'+i)?.value||'',leistung:b.querySelector('#st-leist-'+i)?.value||'',menge:b.querySelector('#st-mg-'+i)?.value||'',eh:b.querySelector('#st-eh-'+i)?.value||'',lvId:b.querySelector('#st-lvid-'+i)?.value||'',mitarbeiter:getStepMAs(i)};}).filter(s=>s.txt||s.lvId);}
-function addLief(data={}){liefIdx++;const i=liefIdx;const div=document.createElement('div');div.className='lief-block';div.innerHTML='<div class="lief-head"><div class="lief-num" style="background:var(--earthg);border-color:var(--earth);color:var(--earth)">'+i+'</div><button class="delbtn" style="margin-left:auto" ontouchstart="tsTap(event,this,function(){this.closest(\'.lief-block\').remove()}.bind(this))" onclick="tsKlick(function(){this.closest(\'.lief-block\').remove()}.bind(this))">&#x2715;</button></div><div class="row"><div class="fg w50"><label>Lieferant</label><input type="text" id="lf-firma-'+i+'" value="'+(data.firma||'')+'" placeholder="Muster GmbH..."></div><div class="fg w50"><label>Lieferschein-Nr.</label><input type="text" id="lf-ls-'+i+'" value="'+(data.ls||'')+'" placeholder="LS-001"></div><div class="fg w50"><label>Material</label><input type="text" id="lf-mat-'+i+'" placeholder="Rollrasen...">'+'</div><div class="fg w25"><label>Menge</label><input type="number" id="lf-mg-'+i+'" value="'+(data.menge||'')+'"></div><div class="fg w25"><label>Einheit</label><select id="lf-eh-'+i+'"><option>m2</option><option>m3</option><option>t</option><option>lfm</option><option>Stk</option><option>kg</option><option>l</option></select></div><div class="fg w50"><label>Status</label><select id="lf-ok-'+i+'"><option>OK</option><option>Teillieferung</option><option>Falsche Ware</option><option>Maengel</option><option>Verzug</option></select></div><div class="fg w50"><label>Bemerkung</label><input type="text" id="lf-bem-'+i+'" value="'+(data.bem||'')+'"></div></div>';document.getElementById('lief-con')?.appendChild(div);}
-function getLiefData(){return[...document.querySelectorAll('#lief-con .lief-block')].map((b,i)=>{const n=i+1;return{firma:b.querySelector('#lf-firma-'+n)?.value,ls:b.querySelector('#lf-ls-'+n)?.value,mat:b.querySelector('#lf-mat-'+n)?.value,menge:b.querySelector('#lf-mg-'+n)?.value,eh:b.querySelector('#lf-eh-'+n)?.value,ok:b.querySelector('#lf-ok-'+n)?.value,bem:b.querySelector('#lf-bem-'+n)?.value};}).filter(l=>l.firma||l.mat);}
-function addMenge(data={}){const div=document.createElement('div');div.className='lief-block';div.style.padding='8px';div.innerHTML='<div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap"><input type="text" placeholder="Bezeichnung" value="'+(data.bez||'')+'" style="flex:2;min-width:100px"><input type="number" placeholder="Menge" value="'+(data.menge||'')+'" style="flex:0 0 75px"><select style="flex:0 0 65px;font-size:10px"><option>m2</option><option>m3</option><option>t</option><option>lfm</option><option>Stk</option><option>kg</option></select><input type="text" placeholder="LV-Pos." value="'+(data.pos||'')+'" style="flex:0 0 80px;font-family:\'IBM Plex Mono\',monospace;font-size:10px"><button class="delbtn" ontouchstart="tsTap(event,this,function(){this.closest(\'.lief-block\').remove()}.bind(this))" onclick="tsKlick(function(){this.closest(\'.lief-block\').remove()}.bind(this))">&#x2715;</button></div>';document.getElementById('mengen-con')?.appendChild(div);}
+function addLief(data={}){liefIdx++;const i=liefIdx;const div=document.createElement('div');div.className='lief-block';div.innerHTML='<div class="lief-head"><div class="lief-num" style="background:var(--earthg);border-color:var(--earth);color:var(--earth)">'+i+'</div><button class="delbtn" style="margin-left:auto" ontouchstart="tsTap(event,this,function(){this.closest(\'.lief-block\').remove()}.bind(this))" onclick="tsKlick(function(){this.closest(\'.lief-block\').remove()}.bind(this))">&#x2715;</button></div><div class="row"><div class="fg w50"><label>Lieferant</label><input type="text" id="lf-firma-'+i+'" value="'+_dfEsc(data.firma||'')+'" placeholder="Muster GmbH..."></div><div class="fg w50"><label>Lieferschein-Nr.</label><input type="text" id="lf-ls-'+i+'" value="'+_dfEsc(data.ls||'')+'" placeholder="LS-001"></div><div class="fg w50"><label>Material</label><input type="text" id="lf-mat-'+i+'" value="'+_dfEsc(data.mat||'')+'" placeholder="Rollrasen...">'+'</div><div class="fg w25"><label>Menge</label><input type="number" id="lf-mg-'+i+'" value="'+_dfEsc(data.menge||'')+'"></div><div class="fg w25"><label>Einheit</label><select id="lf-eh-'+i+'"><option>m2</option><option>m3</option><option>t</option><option>lfm</option><option>Stk</option><option>kg</option><option>l</option></select></div><div class="fg w50"><label>Status</label><select id="lf-ok-'+i+'"><option>OK</option><option>Teillieferung</option><option>Falsche Ware</option><option>Maengel</option><option>Verzug</option></select></div><div class="fg w50"><label>Bemerkung</label><input type="text" id="lf-bem-'+i+'" value="'+_dfEsc(data.bem||'')+'"></div></div>';const lfEh=div.querySelector('#lf-eh-'+i);if(lfEh&&data.eh)lfEh.value=data.eh;const lfOk=div.querySelector('#lf-ok-'+i);if(lfOk&&data.ok)lfOk.value=data.ok;document.getElementById('lief-con')?.appendChild(div);}
+function getLiefData(){return[...document.querySelectorAll('#lief-con .lief-block')].map(b=>{const f=function(p){const el=b.querySelector('[id^="'+p+'"]');return el?el.value:undefined;};return{firma:f('lf-firma-'),ls:f('lf-ls-'),mat:f('lf-mat-'),menge:f('lf-mg-'),eh:f('lf-eh-'),ok:f('lf-ok-'),bem:f('lf-bem-')};}).filter(l=>l.firma||l.mat);}
+function addMenge(data={}){const div=document.createElement('div');div.className='lief-block';div.style.padding='8px';div.innerHTML='<div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap"><input type="text" placeholder="Bezeichnung" value="'+_dfEsc(data.bez||'')+'" style="flex:2;min-width:100px"><input type="number" placeholder="Menge" value="'+_dfEsc(data.menge||'')+'" style="flex:0 0 75px"><select style="flex:0 0 65px;font-size:10px"><option>m2</option><option>m3</option><option>t</option><option>lfm</option><option>Stk</option><option>kg</option></select><input type="text" placeholder="LV-Pos." value="'+_dfEsc(data.pos||'')+'" style="flex:0 0 80px;font-family:\'IBM Plex Mono\',monospace;font-size:10px"><button class="delbtn" ontouchstart="tsTap(event,this,function(){this.closest(\'.lief-block\').remove()}.bind(this))" onclick="tsKlick(function(){this.closest(\'.lief-block\').remove()}.bind(this))">&#x2715;</button></div>';const mgEh=div.querySelector('select');if(mgEh&&data.eh)mgEh.value=data.eh;document.getElementById('mengen-con')?.appendChild(div);}
 function getMengen(){return[...document.querySelectorAll('#mengen-con .lief-block')].map(b=>{const is=b.querySelectorAll('input'),se=b.querySelector('select');return{bez:is[0]?.value,menge:is[1]?.value,eh:se?.value,pos:is[2]?.value};}).filter(m=>m.bez);}
 function addLVRow(data={}){const tbody=document.getElementById('lv-body');if(!tbody)return;const tr=document.createElement('tr');const rowKat=data.projektId?getProjektKat(data.projektId):currentVAKat();const prOpts=rowProjektOpts(rowKat,data.projektId||'');tr.innerHTML='<td><input type="text" value="'+(data.pos||'')+'" placeholder="03.02.01" style="width:75px;font-family:\'IBM Plex Mono\',monospace;font-size:10px"></td><td><input type="text" value="'+(data.bez||'')+'" placeholder="Bezeichnung" style="min-width:110px"></td><td><select style="font-size:10px"><option>m2</option><option>m3</option><option>t</option><option>lfm</option><option>Stk</option><option>h</option></select></td><td><input type="number" value="'+(data.soll||'')+'" placeholder="0" style="width:60px"></td><td><input type="number" value="'+(data.ist||'')+'" placeholder="0" style="width:60px;color:var(--gl);font-weight:700"></td><td><select class="row-pr" data-kat="'+rowKat+'" style="font-size:9px;min-width:70px">'+prOpts+'</select></td><td><button class="delbtn" ontouchstart="tsTap(event,this,function(){this.closest(\'tr\').remove()}.bind(this))" onclick="tsKlick(function(){this.closest(\'tr\').remove()}.bind(this))">&#x2715;</button></td>';tbody.appendChild(tr);}
 function getLVRows(){return[...document.querySelectorAll('#lv-body tr')].map(tr=>{const is=tr.querySelectorAll('input'),ss=tr.querySelectorAll('select');return{pos:is[0]?.value,bez:is[1]?.value,eh:ss[0]?.value,soll:is[2]?.value,ist:is[3]?.value,projektId:ss[1]?.value};}).filter(r=>r.pos||r.bez);}
-function addMangel(data={}){mangelIdx++;const i=mangelIdx;const div=document.createElement('div');div.className='mangel-block';div.innerHTML='<div style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1"><div style="display:flex;gap:5px;margin-bottom:6px"><select style="font-size:10px;border-color:rgba(196,72,40,.3);background:var(--s1)"><option>Mangel (Material)</option><option>Mangel (Ausfuehrung)</option><option>Behinderung</option><option>Lieferverzug</option><option>Sicherheit</option></select><select style="font-size:10px;border-color:rgba(196,72,40,.3);background:var(--s1)"><option>Mittel</option><option>Hoch</option><option>Niedrig</option></select></div><textarea id="mg-'+i+'" placeholder="Mangelbeschreibung..." style="min-height:50px;border-color:rgba(196,72,40,.25)">'+(data.txt||'')+'</textarea>'+'<input type="text" placeholder="Massnahme / Verantwortlich" style="margin-top:6px;border-color:rgba(196,72,40,.2)" value="'+(data.massnahme||'')+'"></div><button class="delbtn" ontouchstart="tsTap(event,this,function(){this.closest(\'.mangel-block\').remove()}.bind(this))" onclick="tsKlick(function(){this.closest(\'.mangel-block\').remove()}.bind(this))">&#x2715;</button></div>';document.getElementById('mangel-con')?.appendChild(div);}
+function addMangel(data={}){mangelIdx++;const i=mangelIdx;const div=document.createElement('div');div.className='mangel-block';div.innerHTML='<div style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1"><div style="display:flex;gap:5px;margin-bottom:6px"><select style="font-size:10px;border-color:rgba(196,72,40,.3);background:var(--s1)"><option>Mangel (Material)</option><option>Mangel (Ausfuehrung)</option><option>Behinderung</option><option>Lieferverzug</option><option>Sicherheit</option></select><select style="font-size:10px;border-color:rgba(196,72,40,.3);background:var(--s1)"><option>Mittel</option><option>Hoch</option><option>Niedrig</option></select></div><textarea id="mg-'+i+'" placeholder="Mangelbeschreibung..." style="min-height:50px;border-color:rgba(196,72,40,.25)">'+_dfEsc(data.txt||'')+'</textarea>'+'<input type="text" placeholder="Massnahme / Verantwortlich" style="margin-top:6px;border-color:rgba(196,72,40,.2)" value="'+_dfEsc(data.massnahme||'')+'"></div><button class="delbtn" ontouchstart="tsTap(event,this,function(){this.closest(\'.mangel-block\').remove()}.bind(this))" onclick="tsKlick(function(){this.closest(\'.mangel-block\').remove()}.bind(this))">&#x2715;</button></div>';const mgSel=div.querySelectorAll('select');if(data.typ&&mgSel[0])mgSel[0].value=data.typ;if(data.schwere&&mgSel[1])mgSel[1].value=data.schwere;document.getElementById('mangel-con')?.appendChild(div);}
 function getMangelData(){return[...document.querySelectorAll('.mangel-block')].map(b=>{const sels=b.querySelectorAll('select'),ta=b.querySelector('textarea'),m=b.querySelector('input[type=text]');return{typ:sels[0]?.value,schwere:sels[1]?.value,txt:ta?.value,massnahme:m?.value};}).filter(m=>m.txt);}
 
 // ══════ KALENDER ══════
@@ -11746,6 +11790,7 @@ function newReport(skipConfirm){
   if(currentRole==='arbeiter'){clearARForm(true);return;}
   if(currentRole==='werkstatt'){clearWSForm(true);return;}
   stepIdx=0;liefIdx=0;mangelIdx=0;zusatzProjektIdx=0;
+  splitMerkLoeschen(); // neuer Bericht: Versandstand eines alten Split-Versuchs nicht weiterverwenden
   ['v-datum','v-baustelle','v-bauherr','v-projektnr','v-bauleiter','v-temp','v-nied','v-besucher','v-naechstes','v-bemerkungen'].forEach(id=>{const el=document.getElementById(id);if(el)el.value=id==='v-datum'?todayStr():'';});
   ['steps-con','mangel-con','lief-con','mengen-con'].forEach(id=>{const el=document.getElementById(id);if(el)el.innerHTML='';});
   const zb=document.getElementById('zeit-body');if(zb)zb.innerHTML='';
@@ -13547,6 +13592,9 @@ async function bhGegenzeichnen(id){
 // Ausnahme von Festlegung 4 (Personenbezug vor Auth/RLS): Entscheidung 26.11.2026.
 // ════════════════════════════════════════════════════════════
 var GQ_GERAETE=[];            // aktive Geraete
+var GQ_AUSGEMUSTERT=[];       // ausgemusterte Geraete (Nummer bleibt belegt, bis endgueltig geloescht)
+var GQ_AUSG_ZEIGEN=false;     // Liste "Ausgemustert" aufgeklappt
+var GQ_BEARBEITEN=false;      // Karte des aktiven Geraets im Bearbeiten-Modus
 var GQ_OFFEN={};              // geraet_id -> offene Ausleihe
 var GQ_AKTIV_ID=null;         // Geraet, dessen Karte offen ist
 var GQ_NEU_CODE='';           // gescannter, noch unbekannter Code (Vorbelegung "Neues Geraet")
@@ -13600,10 +13648,17 @@ function gqNaechsteNr(liste){
   return 'G-'+z;
 }
 function gqNorm(s){return String(s==null?'':s).trim().toLowerCase();}
-function gqFinde(invNr){
+function gqFinde(invNr,liste){
   var q=gqNorm(invNr);
   if(!q)return null;
-  for(var i=0;i<GQ_GERAETE.length;i++){if(gqNorm(GQ_GERAETE[i].inv_nr)===q)return GQ_GERAETE[i];}
+  var l=liste||GQ_GERAETE;
+  for(var i=0;i<l.length;i++){if(gqNorm(l[i].inv_nr)===q)return l[i];}
+  return null;
+}
+// Nummer schon belegt (aktiv oder ausgemustert)? ausserId = das Geraet, das gerade bearbeitet wird
+function gqNrBelegt(invNr,ausserId){
+  var g=gqFinde(invNr,GQ_GERAETE.concat(GQ_AUSGEMUSTERT));
+  if(g&&String(g.id)!==String(ausserId||''))return g;
   return null;
 }
 function gqDatumZeit(iso){
@@ -13644,9 +13699,10 @@ async function gqHoleAlle(tabelle,baue){
 }
 async function gqLaden(){
   try{
-    var g=await gqHoleAlle('geraete',function(q){return q.eq('aktiv',true).order('inv_nr');});
+    var g=await gqHoleAlle('geraete',function(q){return q.order('inv_nr');});
     var a=await gqHoleAlle('geraete_ausleihen',function(q){return q.is('zurueck_am',null).order('ausgegeben_am');});
-    GQ_GERAETE=g;
+    GQ_GERAETE=g.filter(function(x){return x.aktiv!==false;});
+    GQ_AUSGEMUSTERT=g.filter(function(x){return x.aktiv===false;});
     GQ_OFFEN={};
     a.forEach(function(x){GQ_OFFEN[x.geraet_id]=x;});
     return true;
@@ -13699,8 +13755,10 @@ function gqRender(){
       '<div id="gq-liste"></div>'+
       '<div style="margin-top:12px"><button class="btn btn-ws" '+tsAttr('gqEtiketten(null)')+'>Etiketten fuer alle (PDF)</button></div>'+
     '</div>'+
-    '<div class="a-sec"><div class="a-sec-title ws">Neues Geraet</div><div id="gq-neu"></div></div>';
+    '<div class="a-sec"><div class="a-sec-title ws">Neues Geraet</div><div id="gq-neu"></div></div>'+
+    '<div id="gq-ausg"></div>';
   gqListeRender();
+  gqAusgRender();
   gqNeuRender();
   gqKarteRender();
 }
@@ -13735,7 +13793,7 @@ function gqListeRender(){
 function gqNeuRender(){
   var el=document.getElementById('gq-neu');
   if(!el)return;
-  var nr=GQ_NEU_CODE||gqNaechsteNr(GQ_GERAETE);
+  var nr=GQ_NEU_CODE||gqNaechsteNr(GQ_GERAETE.concat(GQ_AUSGEMUSTERT));
   var kats={};
   GQ_GERAETE.forEach(function(g){var k=String(g.kategorie||'').trim();if(k)kats[k]=1;});
   el.innerHTML=
@@ -13758,7 +13816,8 @@ async function gqAnlegen(){
   var notiz=String(document.getElementById('gq-neu-notiz').value||'').trim();
   if(!bez||!nr){toast('Bezeichnung und Nummer erforderlich','err');return;}
   if(nr.length>80){toast('Nummer ist zu lang (hoechstens 80 Zeichen)','err');return;}
-  if(gqFinde(nr)){toast('Nummer '+nr+' ist schon vergeben','err');return;}
+  var belegt=gqNrBelegt(nr,null);
+  if(belegt){toast('Nummer '+nr+' ist schon vergeben'+(belegt.aktiv===false?' (ausgemustertes Geraet - unter "Ausgemustert" loeschen, dann ist sie frei)':''),'err');return;}
   var r=await sb.from('geraete').insert({inv_nr:nr,bezeichnung:bez,kategorie:kat||null,notiz:notiz||null,aktiv:true}).select();
   if(r.error){
     var doppelt=String(r.error.code||'')==='23505';
@@ -13775,10 +13834,11 @@ async function gqAnlegen(){
 }
 function gqOeffne(id){
   GQ_AKTIV_ID=id;
+  GQ_BEARBEITEN=false;
   gqKarteRender();
   gqZurKarte();
 }
-function gqSchliesse(){GQ_AKTIV_ID=null;gqKarteRender();}
+function gqSchliesse(){GQ_AKTIV_ID=null;GQ_BEARBEITEN=false;gqKarteRender();}
 function gqZurKarte(){
   var k=document.getElementById('gq-karte');
   if(k&&k.scrollIntoView)k.scrollIntoView({block:'start',behavior:'smooth'});
@@ -13793,6 +13853,7 @@ function gqKarteRender(){
   var g=gqAktiv();
   if(!g){el.innerHTML='';return;}
   var a=GQ_OFFEN[g.id];
+  if(GQ_BEARBEITEN){gqBearbeitenRender(el,g);return;}
   var kopf=
     '<div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start;margin-bottom:10px">'+
       '<div><div style="font-size:18px;font-weight:700">'+escH(g.bezeichnung)+'</div>'+
@@ -13823,6 +13884,7 @@ function gqKarteRender(){
   el.innerHTML='<div class="a-sec" style="border-width:2px">'+kopf+mitte+
     '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">'+
       '<button class="btn btn-ws" '+tsAttr('gqEtiketten(\''+g.id+'\')')+'>Etikett (PDF)</button>'+
+      '<button class="btn" '+tsAttr('gqBearbeiten()')+'>Bearbeiten</button>'+
       '<button class="btn" '+tsAttr('gqAusmustern()')+'>Ausmustern</button>'+
     '</div></div>';
 }
@@ -13895,13 +13957,127 @@ async function gqAusmustern(){
   var g=gqAktiv();
   if(!g)return;
   if(GQ_OFFEN[g.id]){toast('Erst zuruecknehmen, dann ausmustern','err');return;}
-  if(!confirm('Geraet "'+g.bezeichnung+'" ('+g.inv_nr+') ausmustern? Es verschwindet aus der Liste, die Nummer bleibt vergeben.'))return;
+  if(!confirm('Geraet "'+g.bezeichnung+'" ('+g.inv_nr+') ausmustern? Es verschwindet aus der Liste und steht unten unter "Ausgemustert". Die Nummer bleibt vergeben, bis du es dort endgueltig loeschst.'))return;
   var r=await sb.from('geraete').update({aktiv:false}).eq('id',g.id);
   if(r.error){toast('Ausmustern fehlgeschlagen: '+r.error.message,'err');return;}
-  GQ_AKTIV_ID=null;
+  GQ_AKTIV_ID=null;GQ_BEARBEITEN=false;
   if(!(await gqLaden()))return;
   toast('Geraet ausgemustert','ok');
   gqRender();
+}
+
+// ---- Geraet bearbeiten (Tippfehler in Bezeichnung oder Nummer korrigieren) ----
+function gqBearbeiten(){
+  if(!gqAktiv())return;
+  GQ_BEARBEITEN=true;
+  gqKarteRender();
+  gqZurKarte();
+}
+function gqBearbeitenAbbrechen(){GQ_BEARBEITEN=false;gqKarteRender();}
+function gqBearbeitenRender(el,g){
+  el.innerHTML='<div class="a-sec" style="border-width:2px">'+
+    '<div style="font-size:16px;font-weight:700;margin-bottom:10px">Geraet bearbeiten</div>'+
+    '<div class="row">'+
+      '<div class="fg w50"><label>Bezeichnung</label><input id="gq-ed-bez" value="'+escH(g.bezeichnung)+'"></div>'+
+      '<div class="fg w50"><label>Nummer (steht im QR-Code)</label><input id="gq-ed-nr" value="'+escH(g.inv_nr)+'"></div>'+
+    '</div>'+
+    '<div class="row">'+
+      '<div class="fg w50"><label>Kategorie (optional)</label><input id="gq-ed-kat" value="'+escH(g.kategorie||'')+'"></div>'+
+      '<div class="fg w50"><label>Notiz (optional)</label><input id="gq-ed-notiz" value="'+escH(g.notiz||'')+'"></div>'+
+    '</div>'+
+    '<div style="font-size:12px;color:var(--m);margin-bottom:10px">Wird die Nummer geaendert, passt das alte Etikett nicht mehr - danach ein neues Etikett drucken. Die Ausleih-Historie bleibt beim Geraet.</div>'+
+    '<div style="display:flex;gap:8px;flex-wrap:wrap">'+
+      '<button class="btn btn-p" '+tsAttr('gqBearbeitenSpeichern()')+'>Speichern</button>'+
+      '<button class="btn" '+tsAttr('gqBearbeitenAbbrechen()')+'>Abbrechen</button>'+
+    '</div></div>';
+}
+async function gqBearbeitenSpeichern(){
+  var g=gqAktiv();
+  if(!g){GQ_BEARBEITEN=false;gqKarteRender();return;}
+  var bez=String(document.getElementById('gq-ed-bez').value||'').trim();
+  var nr=String(document.getElementById('gq-ed-nr').value||'').replace(/\s+/g,' ').trim();
+  var kat=String(document.getElementById('gq-ed-kat').value||'').trim();
+  var notiz=String(document.getElementById('gq-ed-notiz').value||'').trim();
+  if(!bez||!nr){toast('Bezeichnung und Nummer erforderlich','err');return;}
+  if(nr.length>80){toast('Nummer ist zu lang (hoechstens 80 Zeichen)','err');return;}
+  var belegt=gqNrBelegt(nr,g.id);
+  if(belegt){toast('Nummer '+nr+' ist schon vergeben ('+belegt.bezeichnung+(belegt.aktiv===false?', ausgemustert':'')+')','err');return;}
+  var nrNeu=gqNorm(nr)!==gqNorm(g.inv_nr)||nr!==g.inv_nr;
+  var r=await sb.from('geraete').update({inv_nr:nr,bezeichnung:bez,kategorie:kat||null,notiz:notiz||null}).eq('id',g.id).select();
+  if(r.error){
+    var doppelt=String(r.error.code||'')==='23505';
+    toast(doppelt?('Nummer '+nr+' ist schon vergeben (auch ausgemusterte Geraete zaehlen)'):('Aenderung nicht gespeichert: '+r.error.message),'err');
+    return;
+  }
+  if(!r.data||!r.data.length){toast('Geraet nicht mehr vorhanden - Liste wird neu geladen','err');GQ_BEARBEITEN=false;if(await gqLaden())gqRender();return;}
+  GQ_BEARBEITEN=false;
+  if(!(await gqLaden()))return;
+  gqRender();
+  gqZurKarte();
+  toast(nrNeu?'Gespeichert - Nummer geaendert, bitte neues Etikett drucken':'Gespeichert',nrNeu?'err':'ok');
+}
+
+// ---- Ausgemusterte Geraete: ansehen, wieder aktivieren, endgueltig loeschen ----
+function gqAusgUmschalten(){GQ_AUSG_ZEIGEN=!GQ_AUSG_ZEIGEN;gqAusgRender();}
+function gqAusgRender(){
+  var el=document.getElementById('gq-ausg');
+  if(!el)return;
+  var n=GQ_AUSGEMUSTERT.length;
+  if(!n){el.innerHTML='';return;}
+  var h='<div class="a-sec"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px">'+
+    '<div class="a-sec-title ws" style="margin:0">Ausgemustert ('+n+')</div>'+
+    '<button class="btn" '+tsAttr('gqAusgUmschalten()')+'>'+(GQ_AUSG_ZEIGEN?'Ausblenden':'Anzeigen')+'</button></div>';
+  if(GQ_AUSG_ZEIGEN){
+    h+='<div style="font-size:12px;color:var(--m);margin:8px 0 6px">Ausgemusterte Geraete belegen ihre Nummer weiter. Erst nach dem endgueltigen Loeschen ist die Nummer wieder frei.</div>';
+    h+=GQ_AUSGEMUSTERT.map(function(g){
+      return '<div class="ri" style="cursor:default">'+
+        '<div style="display:flex;justify-content:space-between;gap:10px;align-items:baseline">'+
+          '<div style="font-weight:600;font-size:14px;color:var(--m)">'+escH(g.bezeichnung)+'</div>'+
+          '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:11px;color:var(--m);white-space:nowrap">'+escH(g.inv_nr)+'</div>'+
+        '</div>'+
+        (g.kategorie||g.notiz?'<div style="font-size:12px;color:var(--m);margin-top:3px">'+escH([g.kategorie,g.notiz].filter(Boolean).join(' · '))+'</div>':'')+
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">'+
+          '<button class="btn" '+tsAttr('gqReaktivieren(\''+g.id+'\')')+'>Wieder aktivieren</button>'+
+          '<button class="btn" style="color:var(--r)" '+tsAttr('gqLoeschen(\''+g.id+'\')')+'>Endgueltig loeschen</button>'+
+        '</div></div>';
+    }).join('');
+  }
+  el.innerHTML=h+'</div>';
+}
+function gqAusgFinde(id){
+  for(var i=0;i<GQ_AUSGEMUSTERT.length;i++){if(String(GQ_AUSGEMUSTERT[i].id)===String(id))return GQ_AUSGEMUSTERT[i];}
+  return null;
+}
+async function gqReaktivieren(id){
+  var g=gqAusgFinde(id);
+  if(!g)return;
+  var r=await sb.from('geraete').update({aktiv:true}).eq('id',g.id).select();
+  if(r.error){toast('Aktivieren fehlgeschlagen: '+r.error.message,'err');return;}
+  if(!(await gqLaden()))return;
+  GQ_AKTIV_ID=g.id;GQ_BEARBEITEN=false;
+  toast(g.bezeichnung+' ist wieder aktiv','ok');
+  gqRender();
+  gqZurKarte();
+}
+async function gqLoeschen(id){
+  var g=gqAusgFinde(id);
+  if(!g)return;
+  if(!confirm('Geraet "'+g.bezeichnung+'" ('+g.inv_nr+') endgueltig loeschen? Die Nummer wird wieder frei. Das laesst sich nicht rueckgaengig machen.'))return;
+  // Ausleih-Historie zaehlen - sie haengt am Geraet und muss mit weg
+  var c=await sb.from('geraete_ausleihen').select('id,zurueck_am').eq('geraet_id',g.id);
+  if(c.error){toast('Historie nicht lesbar - nichts geloescht: '+c.error.message,'err');return;}
+  var hist=c.data||[];
+  if(hist.some(function(x){return !x.zurueck_am;})){toast('Geraet ist noch ausgegeben - erst wieder aktivieren und zuruecknehmen','err');return;}
+  if(hist.length&&!confirm('Zu diesem Geraet gibt es '+hist.length+' Ausleihe(n) in der Historie. Sie werden mitgeloescht. Weiter?'))return;
+  if(hist.length){
+    var d1=await sb.from('geraete_ausleihen').delete().eq('geraet_id',g.id);
+    if(d1.error){toast('Historie nicht geloescht - Geraet bleibt: '+d1.error.message,'err');return;}
+  }
+  var d2=await sb.from('geraete').delete().eq('id',g.id).eq('aktiv',false).select();
+  if(d2.error){toast('Loeschen fehlgeschlagen: '+d2.error.message,'err');return;}
+  if(!d2.data||!d2.data.length){toast('Nicht geloescht (schon weg oder wieder aktiv) - Liste wird neu geladen','err');}
+  else toast('Geraet geloescht - Nummer '+g.inv_nr+' ist wieder frei','ok');
+  if(await gqLaden())gqRender();
 }
 
 // ---- Gescannten oder eingetippten Code verarbeiten ----
@@ -13914,6 +14090,15 @@ function gqCodeGefunden(txt){
     GQ_AKTIV_ID=g.id;
     gqRender();
     gqZurKarte();
+    return;
+  }
+  var ag=gqFinde(code,GQ_AUSGEMUSTERT);
+  if(ag){
+    GQ_NEU_CODE='';GQ_AKTIV_ID=null;GQ_AUSG_ZEIGEN=true;
+    gqRender();
+    toast(ag.inv_nr+' ('+ag.bezeichnung+') ist ausgemustert - unten unter "Ausgemustert" wieder aktivieren oder loeschen','err');
+    var ae=document.getElementById('gq-ausg');
+    if(ae&&ae.scrollIntoView)ae.scrollIntoView({block:'start',behavior:'smooth'});
     return;
   }
   // unbekannt: als neues Geraet anbieten (z.B. vorgedruckte Etiketten von der Rolle)
