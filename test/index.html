@@ -10852,6 +10852,44 @@ function ueVorlageAus(r,heute){
     zeit_rows:r.zeit_rows||[],mach_rows:r.mach_rows||[],steps:steps,
     lieferungen:[],mengen:[],lv_rows:[],maengel:[],naechstes:'',bemerkungen:'',zusatz_projekte:r.zusatz_projekte||[]};
 }
+// ══════ "WIE GESTERN" (v25, Entscheidung 14.12.2026) ══════
+// Ein Tipp im Zeiten-Tab: der letzte eigene Vorarbeiter-Bericht vor heute wird Vorlage fuer heute.
+// Uebernommen: Personen mit Beginn, Ende, Pause, Fahrt; Projekt/Baustelle (Haupt- und Zusatzprojekte);
+// Geraete. Alles andere (Taetigkeiten, Arbeitsschritte, Mengen, Lieferungen, Maengel, Wetter, Fotos) bleibt leer.
+// Reine Funktion (testbar)
+function wgVorlageAus(r,heute){
+  const zr=(Array.isArray(r.zeit_rows)?r.zeit_rows:[]).filter(function(t){return t&&t.name;}).map(function(t){
+    return {name:t.name,qual:t.qual||'',von:t.von||'',bis:t.bis||'',pause:t.pause==null?'':String(t.pause),fahrt:t.fahrt||'fahrer',
+      fahrzeitMin:t.fahrzeitMin==null?'0':String(t.fahrzeitMin),nettoArbeit:t.nettoArbeit||'',fahrtAnteil:t.fahrtAnteil||'',gesamt:t.gesamt||'',
+      projektId:t.projektId||'',projektNr:t.projektNr||'',tae:''};
+  });
+  const mr=(Array.isArray(r.mach_rows)?r.mach_rows:[]).filter(function(m){return m&&m.geraetNr;}).map(function(m){
+    return {geraetNr:m.geraetNr,geraetBez:m.geraetBez||'',fahrzeugnr:m.fahrzeugnr||'',netto:m.netto==null?'':String(m.netto),projektId:m.projektId||''};
+  });
+  return {datum:heute,projekt_id:r.projekt_id||'',projektnr_intern:r.projektnr_intern||'',bauleiter:r.bauleiter||'',bauherr:r.bauherr||'',baustelle:r.baustelle||'',
+    temperatur:'',nied_mm:'',besucher:'',boden:'',wetter:'Sonnig',taetigkeiten:[],
+    zeit_rows:zr,mach_rows:mr,steps:[],lieferungen:[],mengen:[],lv_rows:[],maengel:[],naechstes:'',bemerkungen:'',
+    zusatz_projekte:Array.isArray(r.zusatz_projekte)?r.zusatz_projekte:[]};
+}
+// Hat das Formular schon Eingaben, die beim Uebernehmen verloren gingen?
+function wgFormHatEingaben(){
+  const namen=[...document.querySelectorAll('#zeit-body .zeit-name')].some(function(e){return e.value;});
+  const proj=document.getElementById('v-projekt');
+  return namen||!!(proj&&proj.value);
+}
+async function wieGestern(){
+  if(!currentUser)return;
+  const heute=ueHeuteIso();
+  const q=await sb.from(tblBerichte()).select('*').eq('mitarbeiter_id',currentUser.id).eq('rolle','va').lt('datum',heute).order('datum',{ascending:false}).limit(1);
+  if(q.error){toast('Letzter Bericht nicht ladbar: '+q.error.message,'err');return;}
+  const r=q.data&&q.data[0];
+  if(!r){toast('Kein frueherer Vorarbeiter-Bericht gefunden','info');return;}
+  if(wgFormHatEingaben()&&!confirm('Formular mit dem Bericht vom '+fmtD(r.datum)+' fuellen?\n\nUebernommen werden Personen mit Zeiten, Projekt und Geraete. Was schon eingetragen ist, wird ersetzt.'))return;
+  currentId=null;
+  loadVAForm(wgVorlageAus(r,heute));
+  toast('Wie am '+fmtD(r.datum)+' uebernommen - bitte Zeiten pruefen','ok');
+}
+
 async function ueAlsVorlage(id){
   const r=await ueHoleBericht(id);if(!r)return;
   if(r.rolle!=='va'){toast('Vorlagen gibt es im Moment nur fuer Vorarbeiter-Berichte','info');return;}
@@ -11599,7 +11637,9 @@ function buildVAZeit(){
   return'<div id="eint-banner"></div>'+
     '<div class="sec"><div class="sh">Personal-Zeiterfassung <span id="zeit-total" style="margin-left:auto;color:var(--gl);font-family:\'IBM Plex Mono\',monospace;font-size:10px">0,0h gesamt</span></div>'+
     '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:9px;color:var(--m);margin-bottom:8px">Fahrzeit wird aus Hauptprojekt automatisch übernommen</div>'+PFL_LEGENDE+
-    (BERICHT_ASSISTENT_AKTIV?'<button class="btn btn-p" style="margin-bottom:10px;padding:11px 14px" '+tsAttr('basOeffnen()')+'>Neuer Bericht mit Assistent</button>':'')+
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">'+
+    (BERICHT_ASSISTENT_AKTIV?'<button class="btn btn-p" style="padding:11px 14px" '+tsAttr('basOeffnen()')+'>Neuer Bericht mit Assistent</button>':'')+
+    '<button class="btn" style="padding:11px 14px" '+tsAttr('wieGestern()')+'>Wie gestern</button></div>'+
     // MEHRERE BAUSTELLEN HINWEIS
     '<div style="background:var(--earthg);border:1px solid var(--earth);border-radius:var(--rad);padding:8px 10px;margin-bottom:8px">'+
     '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:9px;color:var(--earth);letter-spacing:1px;margin-bottom:3px">MEHRERE BAUSTELLEN AN EINEM TAG?</div>'+
