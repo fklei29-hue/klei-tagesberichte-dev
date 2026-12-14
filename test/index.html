@@ -1074,14 +1074,15 @@ body.bas-nach .content{padding-bottom:180px;}
 
 <div id="mo-erst-login" style="position:fixed;inset:0;background:rgba(0,0,0,.9);z-index:700;display:none;align-items:center;justify-content:center;padding:16px;">
   <div style="background:var(--s1);border:2px solid var(--gd);border-radius:8px;padding:24px;width:min(540px,95vw);max-height:92vh;overflow-y:auto">
-    <div style="font-weight:700;font-size:18px;color:var(--c);margin-bottom:6px">Willkommen zur Testphase</div>
-    <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--m);margin-bottom:16px;letter-spacing:1px">KLEI TAGESBERICHTE - PILOTPHASE</div>
+    <div style="font-weight:700;font-size:18px;color:var(--c);margin-bottom:6px">Datenschutz-Information</div>
+    <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--m);margin-bottom:16px;letter-spacing:1px">BITTE EINMAL LESEN UND BESTAETIGEN</div>
     <div id="erst-login-content" style="font-size:13px;line-height:1.6;color:var(--t);margin-bottom:16px"></div>
     <div style="display:flex;gap:8px;align-items:center;margin-bottom:14px;background:var(--s3);padding:10px 12px;border-radius:6px;border:1px solid var(--b)">
       <input type="checkbox" id="dsg-cb" style="width:20px;height:20px;flex-shrink:0;accent-color:var(--g)">
-      <label for="dsg-cb" style="font-size:12px;color:var(--t);cursor:pointer;letter-spacing:0;text-transform:none;font-family:'IBM Plex Sans',sans-serif">Ich habe die Informationen zur Datenverarbeitung gelesen und nehme an der Testphase teil.</label>
+      <label for="dsg-cb" style="font-size:12px;color:var(--t);cursor:pointer;letter-spacing:0;text-transform:none;font-family:'IBM Plex Sans',sans-serif">Ich habe die Datenschutz-Information gelesen.</label>
     </div>
     <button class="btn btn-p" style="width:100%;padding:14px;font-size:14px" ontouchstart="tsTap(event,this,function(){bestaetigeDatenschutz()})" onclick="tsKlick(function(){bestaetigeDatenschutz()})">Bestaetigen und fortfahren</button>
+    <button class="btn" style="width:100%;margin-top:8px;font-size:12px" ontouchstart="tsTap(event,this,function(){document.getElementById('mo-erst-login').style.display='none';doLogout()})" onclick="tsKlick(function(){document.getElementById('mo-erst-login').style.display='none';doLogout()})">Abmelden</button>
   </div>
 </div>
 
@@ -1365,85 +1366,84 @@ applyTheme();
 const DSG_KONTAKT_NAME='Florian Klei';
 const DSG_KONTAKT_MAIL='f.klei@klei-galabau.de';
 
+// ══════ DATENSCHUTZ-INFORMATION (v24, 14.12.2026) ══════
+// Neue Fassung fuer den Start im Januar. ENTWURF von Claude aus dem technischen Stand - vor dem Rollout von
+// Geschaeftsfuehrung/Datenschutz pruefen lassen (keine Rechtsberatung). Solange DSG_ENTWURF=true:
+// Text ist im Profil sichtbar (mit Entwurf-Hinweis), aber niemand muss ihn bestaetigen.
+// Fertig: DSG_ENTWURF=false setzen. Neue Fassung spaeter: DSG_FASSUNG aendern -> alle bestaetigen einmal neu.
+const DSG_FASSUNG='2027-01';
+const DSG_ENTWURF=true;
+function dsgAbschnitt(nr,titel){return '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:10px;color:var(--gl);letter-spacing:1.5px;text-transform:uppercase;margin:14px 0 6px">'+nr+'. '+titel+'</div>';}
 function getDatenschutzHTML(){
   return ''+
   '<div style="font-size:13px;line-height:1.7;color:var(--t)">'+
-  '<div style="background:var(--s3);border:1px solid var(--b);border-radius:6px;padding:12px;margin-bottom:14px">'+
-  '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:9px;color:var(--m);letter-spacing:1.5px;margin-bottom:4px">TESTPHASE</div>'+
-  '<div style="font-size:12px;color:var(--c)">Diese App befindet sich in einer mehrwoechigen Pilotphase mit ausgewaehlten Mitarbeitern. Verbesserungen werden laufend in Ruecksprache mit den Nutzern umgesetzt.</div></div>'+
-
-  '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:10px;color:var(--gl);letter-spacing:1.5px;text-transform:uppercase;margin:14px 0 6px">1. Verantwortlich</div>'+
+  (DSG_ENTWURF?'<div style="background:var(--s3);border:1px solid var(--b);border-radius:6px;padding:10px 12px;margin-bottom:14px;font-size:12px"><b>ENTWURF</b> - Diese Fassung wird noch geprueft und gilt erst ab dem Start im Januar.</div>':'')+
+  dsgAbschnitt(1,'Verantwortlich')+
   '<div>Friedrich Klei GmbH, Stettiner Str. 14-16, 34225 Baunatal<br>Telefon: +49 (0) 5601 8056</div>'+
-
-  '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:10px;color:var(--gl);letter-spacing:1.5px;text-transform:uppercase;margin:14px 0 6px">2. Welche Daten werden erfasst</div>'+
-  '<ul style="margin-left:18px"><li>Name, Mitarbeiternummer, Qualifikation</li><li>Arbeitszeiten (Beginn, Ende, Pause, Fahrzeiten)</li><li>Eingesetzte Fahrzeuge, Maschinen und Geraete</li><li>Taetigkeitsbeschreibungen und Mengen</li><li>Unterschrift (digital, freiwillig im Profil hinterlegt)</li><li>Fotos der Baustelle (von Vorarbeitern erfasst)</li><li>Projekt- und Baustelleninformationen</li></ul>'+
-
-  '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:10px;color:var(--gl);letter-spacing:1.5px;text-transform:uppercase;margin:14px 0 6px">3. Sprachaufnahmen</div>'+
-  '<div>Die App enthaelt <b>keine Spracheingabe</b>. Es werden keine Sprachaufnahmen erstellt, gespeichert oder uebertragen.</div>'+
-
-  '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:10px;color:var(--gl);letter-spacing:1.5px;text-transform:uppercase;margin:14px 0 6px">4. Wo werden die Daten gespeichert</div>'+
-  '<ul style="margin-left:18px"><li><b>Supabase</b> (Datenbank, Server in Irland / EU)</li><li><b>Google Drive</b> (PDF-Archiv, Anbieter: Google LLC, USA)</li><li><b>Outlook / Gmail</b> (E-Mail-Versand der Tagesberichte)</li></ul>'+
-  '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:11px;color:var(--m);margin-top:6px;font-style:italic">Geplant: Migration zu einem firmeneigenen Server in Deutschland.</div>'+
-
-  '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:10px;color:var(--gl);letter-spacing:1.5px;text-transform:uppercase;margin:14px 0 6px">5. Wer hat Zugriff</div>'+
-  '<ul style="margin-left:18px"><li><b>Geschaeftsfuehrung / Verwaltung</b>: Vollzugriff auf alle Berichte</li><li><b>Vorarbeiter</b>: Eigene Berichte und Berichte der zugeordneten Arbeiter</li><li><b>Arbeiter</b>: Nur eigene Berichte</li><li><b>Werkstatt</b>: Nur eigene Werkstattberichte</li></ul>'+
-
-  '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:10px;color:var(--gl);letter-spacing:1.5px;text-transform:uppercase;margin:14px 0 6px">6. Zweck der Verarbeitung</div>'+
-  '<div>Erfassung von Arbeitszeiten, Dokumentation der Baustellenleistung, Materialnachweise, Lohnabrechnung sowie Erfuellung gesetzlicher Aufzeichnungspflichten (insbesondere Arbeitszeitgesetz und HGB).</div>'+
-
-  '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:10px;color:var(--gl);letter-spacing:1.5px;text-transform:uppercase;margin:14px 0 6px">7. Rechtsgrundlage</div>'+
-  '<div>Art. 6 Abs. 1 lit. b und c DSGVO (Vertragserfuellung und gesetzliche Pflichten), &sect; 26 BDSG (Beschaeftigtendatenschutz).</div>'+
-
-  '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:10px;color:var(--gl);letter-spacing:1.5px;text-transform:uppercase;margin:14px 0 6px">8. Speicherdauer</div>'+
-  '<div>Daten werden gemaess gesetzlicher Aufbewahrungsfristen gespeichert:<br>- Arbeitszeitnachweise: mindestens 2 Jahre<br>- Geschaeftsunterlagen / Buchungsbelege: 6 bis 10 Jahre (HGB / AO)<br>- Personalakten: nach Beendigung des Arbeitsverhaeltnisses + Aufbewahrungsfrist</div>'+
-
-  '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:10px;color:var(--gl);letter-spacing:1.5px;text-transform:uppercase;margin:14px 0 6px">9. Ihre Rechte</div>'+
+  dsgAbschnitt(2,'Wofuer die App da ist')+
+  '<div>Erfassung der Arbeitszeiten, Dokumentation der Baustellen und Werkstattarbeiten, Material- und Mengennachweise, Lohnabrechnung, Abrechnung mit Auftraggebern sowie Erfuellung gesetzlicher Aufzeichnungspflichten (insbesondere Arbeitszeitgesetz, HGB, AO).</div>'+
+  dsgAbschnitt(3,'Welche Daten')+
+  '<ul style="margin-left:18px">'+
+  '<li>Name, Mitarbeiternummer, Kuerzel, Qualifikation, Rolle in der App</li>'+
+  '<li>Arbeitszeiten: Beginn, Ende, Pause, Fahrzeit, Projekt/Baustelle</li>'+
+  '<li>Eingesetzte Fahrzeuge, Maschinen und Geraete; in der Werkstatt, welches Geraet an wen ausgegeben ist</li>'+
+  '<li>Taetigkeiten, Mengen, Lieferungen, Maengel, Bemerkungen</li>'+
+  '<li>Fotos der Baustelle (von Vorarbeitern aufgenommen)</li>'+
+  '<li>Unterschrift (freiwillig im Profil hinterlegt)</li>'+
+  '<li>Anmeldung: Mitarbeiternummer und Passwort - das Passwort nur verschluesselt, es kann von niemandem gelesen werden</li>'+
+  '<li>Korrekturen durch das Buero: wer wann welches Feld geaendert hat (steht auch im PDF des Berichts)</li>'+
+  '<li>Zeitpunkt deiner Bestaetigung dieser Information</li>'+
+  '</ul>'+
+  '<div style="margin-top:6px">Die App macht <b>keine Sprachaufnahmen</b>, verwendet <b>keine kuenstliche Intelligenz</b> und erfasst <b>keinen Standort</b>.</div>'+
+  dsgAbschnitt(4,'Wo die Daten liegen')+
+  '<ul style="margin-left:18px">'+
+  '<li><b>Eigener Server</b> der Firma bei Hetzner Online GmbH, Rechenzentrum Falkenstein (Deutschland): Datenbank mit allen Berichten und Stammdaten, taeglich verschluesselt gesichert</li>'+
+  '<li><b>Google</b> (Google Workspace bzw. Gmail/Drive): Versand der Berichte als PDF per E-Mail, PDF-Ablage und Uebersichtstabelle - bis zur Umstellung auf den eigenen Server</li>'+
+  '<li>Beim Oeffnen der App werden Schriftarten und Programmbibliotheken von Google Fonts, Cloudflare und jsDelivr geladen; dabei wird die IP-Adresse des Geraets an diese Anbieter uebertragen</li>'+
+  '</ul>'+
+  dsgAbschnitt(5,'Wer was sieht')+
+  '<ul style="margin-left:18px">'+
+  '<li><b>Vorarbeiter, Arbeiter, Werkstatt, Azubis</b>: nur die eigenen Berichte und die eigenen Daten; fuer Auswahlfelder die Liste der Kollegen (Nummer, Name, Kuerzel, Qualifikation)</li>'+
+  '<li><b>Projektleiter</b>: alle Berichte zur Abnahme</li>'+
+  '<li><b>Verwaltung / Buchhaltung</b>: alle Berichte zur Freigabe, Abrechnung und Korrektur kleiner Fehler (jede Korrektur wird protokolliert)</li>'+
+  '<li><b>Geschaeftsfuehrung (Admin)</b>: alles</li>'+
+  '<li><b>Werkstatt</b> zusaetzlich: Geraete und deren Ausgabe</li>'+
+  '</ul>'+
+  '<div style="margin-top:6px">Diese Rechte prueft die Datenbank selbst - ohne Anmeldung ist kein Zugriff moeglich. Es gibt keine Leistungsauswertung einzelner Mitarbeiter.</div>'+
+  dsgAbschnitt(6,'Rechtsgrundlage')+
+  '<div>&sect; 26 BDSG und Art. 6 Abs. 1 lit. b und c DSGVO (Durchfuehrung des Arbeitsverhaeltnisses, gesetzliche Pflichten). Unterschrift im Profil: freiwillig.</div>'+
+  dsgAbschnitt(7,'Speicherdauer')+
+  '<div>Nach den gesetzlichen Aufbewahrungsfristen:<br>- Arbeitszeitnachweise: mindestens 2 Jahre<br>- Geschaeftsunterlagen und Buchungsbelege: 6 bis 10 Jahre (HGB / AO)<br>- Danach werden die Daten geloescht.</div>'+
+  dsgAbschnitt(8,'Deine Rechte')+
   '<ul style="margin-left:18px"><li>Auskunft (Art. 15 DSGVO)</li><li>Berichtigung (Art. 16)</li><li>Loeschung (Art. 17)</li><li>Einschraenkung der Verarbeitung (Art. 18)</li><li>Datenuebertragbarkeit (Art. 20)</li><li>Widerspruch (Art. 21)</li><li>Beschwerde bei der Aufsichtsbehoerde (Hessischer Beauftragter fuer Datenschutz und Informationsfreiheit)</li></ul>'+
-
-  '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:10px;color:var(--gl);letter-spacing:1.5px;text-transform:uppercase;margin:14px 0 6px">10. Ansprechperson</div>'+
+  dsgAbschnitt(9,'Ansprechperson')+
   '<div style="background:var(--gg);border:1px solid var(--gd);border-radius:6px;padding:10px 12px"><b>'+DSG_KONTAKT_NAME+'</b><br><a href="mailto:'+DSG_KONTAKT_MAIL+'" style="color:var(--gl);text-decoration:none">'+DSG_KONTAKT_MAIL+'</a></div>'+
-
-  '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:9px;color:var(--m);margin-top:18px;padding-top:12px;border-top:1px solid var(--b);line-height:1.5">Stand: '+new Date().toLocaleDateString('de-DE')+' - Dieser Hinweistext wird laufend aktualisiert und kann jederzeit ueber das Profil eingesehen werden.</div>'+
+  '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:9px;color:var(--m);margin-top:18px;padding-top:12px;border-top:1px solid var(--b);line-height:1.5">Fassung '+DSG_FASSUNG+(DSG_ENTWURF?' (Entwurf)':'')+' - jederzeit im Profil unter &quot;Datenschutz&quot; einsehbar. Bei einer neuen Fassung wird sie einmal neu bestaetigt.</div>'+
   '</div>';
 }
 
 function openDatenschutz(){const el=document.getElementById('datenschutz-content');if(el)el.innerHTML=getDatenschutzHTML();openMo('mo-datenschutz');}
 
-function getErstLoginHTML(){
-  return''+
-  '<p>Du nimmst an der <b>Testphase</b> der neuen KLEI Tagesberichte-App teil. Vielen Dank fuer dein Mitwirken!</p>'+
-  '<p style="margin-top:10px">Mit dieser App erfasst du <b>Arbeitszeiten, Taetigkeiten und Berichte</b>. Die Daten werden zur Lohnabrechnung, Baustellendokumentation und Erfuellung gesetzlicher Pflichten verarbeitet.</p>'+
-  '<div style="background:var(--s3);border:1px solid var(--b);border-radius:6px;padding:10px 12px;margin:12px 0">'+
-  '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:9px;color:var(--m);letter-spacing:1.2px;margin-bottom:6px">KURZ-INFO</div>'+
-  '<div style="font-size:12px;line-height:1.6">'+
-  '- Erfasst werden Name, Stunden, Taetigkeiten, optional Unterschrift und Fotos<br>'+
-  '- Sprachaufnahmen werden <b>nicht</b> gespeichert<br>'+
-  '- Speicherorte: Supabase (EU), Google Drive, Outlook<br>'+
-  '- Speicherdauer gemaess gesetzlicher Aufbewahrungspflichten<br>'+
-  '- Vollzugriff: Geschaeftsfuehrung und Verwaltung'+
-  '</div></div>'+
-  '<p>Die vollstaendigen Informationen findest du jederzeit im <b>Profil</b> unter "Datenschutz".</p>'+
-  '<p style="margin-top:10px">Fragen, Hinweise oder Verbesserungsvorschlaege gerne an:<br><b>'+DSG_KONTAKT_NAME+'</b> - <a href="mailto:'+DSG_KONTAKT_MAIL+'" style="color:var(--gl)">'+DSG_KONTAKT_MAIL+'</a></p>';
+// Pflicht-Bestaetigung nach der Anmeldung (Florian 14.12.): einmal je Fassung, vorher keine Nutzung.
+// Gespeichert in datenschutz_bestaetigungen (SQL v24). Solange DSG_ENTWURF=true wird nichts verlangt.
+async function dsgPruefen(){
+  if(!currentUser||DSG_ENTWURF)return;
+  const r=await sb.from('datenschutz_bestaetigungen').select('id').eq('mitarbeiter_id',currentUser.id).eq('fassung',DSG_FASSUNG).limit(1);
+  if(r.error){console.error('Datenschutz-Bestaetigung nicht pruefbar:',r.error);}
+  else if(r.data&&r.data.length)return;
+  const el=document.getElementById('erst-login-content');
+  if(el)el.innerHTML=getDatenschutzHTML();
+  const cb=document.getElementById('dsg-cb');if(cb)cb.checked=false;
+  document.getElementById('mo-erst-login').style.display='flex';
 }
-
 async function bestaetigeDatenschutz(){
   const cb=document.getElementById('dsg-cb');
-  if(!cb?.checked){toast('Bitte Checkbox bestaetigen','err');return;}
-  if(!currentUser){toast('Fehler: nicht eingeloggt','err');return;}
-  const dsg=await sb.from('mitarbeiter').update({datenschutz_bestaetigt_am:new Date().toISOString()}).eq('id',currentUser.id);
-  // Spalte evtl. noch nicht da - kein Showstopper, aber sichtbar in der Konsole
-  if(dsg.error)console.error('Datenschutz-Bestaetigung nicht gespeichert:',dsg.error);
-  else currentUser.datenschutz_bestaetigt_am=new Date().toISOString();
+  if(!cb||!cb.checked){toast('Bitte das Haekchen setzen','err');return;}
+  if(!currentUser){toast('Fehler: nicht angemeldet','err');return;}
+  const r=await sb.from('datenschutz_bestaetigungen').insert({mitarbeiter_id:currentUser.id,fassung:DSG_FASSUNG});
+  if(r.error&&String(r.error.code)!=='23505'){toast('Bestaetigung nicht gespeichert: '+r.error.message,'err');return;}
   document.getElementById('mo-erst-login').style.display='none';
-  toast('Danke! Viel Erfolg in der Testphase','ok');
-}
-
-function checkErstLogin(){
-  if(!currentUser)return;
-  if(currentUser.datenschutz_bestaetigt_am)return;
-  const el=document.getElementById('erst-login-content');
-  if(el)el.innerHTML=getErstLoginHTML();
-  document.getElementById('mo-erst-login').style.display='flex';
+  toast('Danke - bestaetigt','ok');
 }
 
 // ══════ LOGIN ══════
@@ -1500,7 +1500,7 @@ async function nachAnmeldung(data){
     document.querySelectorAll('.menu-hbtn').forEach(b=>b.style.display=mitMenue?'':'none');
     if(mitMenue)openMenu();
     else await openModul(mods[0]);
-    setTimeout(()=>checkErstLogin(),400);
+    setTimeout(()=>dsgPruefen(),400);
   }
 }
 document.getElementById('login-pw').addEventListener('keydown',e=>{if(e.key==='Enter')doLogin();});
@@ -2522,6 +2522,23 @@ async function renderAdminMA(){
     '<button class="btn '+(ma.aktiv?'btn-r':'btn-sky')+'" style="font-size:10px;padding:5px 8px" ontouchstart="tsTap(event,this,function(){toggleMAaktiv(\''+ma.id+'\','+ma.aktiv+')})" onclick="tsKlick(function(){toggleMAaktiv(\''+ma.id+'\','+ma.aktiv+')})">'+
     (ma.aktiv?'Deakt.':'Aktiv.')+'</button></div>'
   ).join('');
+  await dsgUebersichtRender(el,data);
+}
+// Nachweis fuer den Rollout: wer hat die aktuelle Datenschutz-Fassung bestaetigt (nur aktive Mitarbeiter)
+async function dsgUebersichtRender(el,maListe){
+  const alt=document.getElementById('dsg-uebersicht');if(alt)alt.remove();
+  const box=document.createElement('div');box.className='a-sec';box.id='dsg-uebersicht';
+  el.appendChild(box);
+  const r=await sb.from('datenschutz_bestaetigungen').select('mitarbeiter_id,bestaetigt_am').eq('fassung',DSG_FASSUNG).range(0,999);
+  if(r.error){box.innerHTML='<div class="a-sec-title">Datenschutz-Bestaetigung</div><div style="font-size:11px;color:var(--r)">Nicht ladbar: '+_dfEsc(r.error.message)+'</div>';console.error('Datenschutz-Uebersicht:',r.error);return;}
+  const best={};(r.data||[]).forEach(function(b){best[String(b.mitarbeiter_id)]=b.bestaetigt_am;});
+  const aktive=(maListe||[]).filter(function(m){return m.aktiv!==false;});
+  const ja=aktive.filter(function(m){return best[String(m.id)];}),nein=aktive.filter(function(m){return !best[String(m.id)];});
+  const zeile=function(m,d){return '<div style="display:flex;justify-content:space-between;gap:8px;font-size:12px;padding:3px 0;border-bottom:1px solid var(--b)"><span>'+_dfEsc((m.mitarbeiter_nr||'')+' '+(m.name||''))+'</span><span style="color:var(--m)">'+(d?_dfEsc(new Date(d).toLocaleDateString('de-DE')):'offen')+'</span></div>';};
+  box.innerHTML='<div class="a-sec-title">Datenschutz-Bestaetigung (Fassung '+DSG_FASSUNG+(DSG_ENTWURF?', Entwurf - noch nicht verlangt':'')+')</div>'+
+    '<div style="font-size:13px;margin-bottom:8px"><b>'+ja.length+'</b> bestaetigt &middot; <b>'+nein.length+'</b> offen</div>'+
+    (nein.length?'<div style="font-size:11px;color:var(--m);margin:6px 0 2px">Offen</div>'+nein.map(function(m){return zeile(m,null);}).join(''):'')+
+    (ja.length?'<details style="margin-top:8px"><summary style="font-size:11px;color:var(--m);cursor:pointer">Bestaetigt anzeigen</summary>'+ja.map(function(m){return zeile(m,best[String(m.id)]);}).join('')+'</details>':'');
 }
 
 async function adminAddMA(){
