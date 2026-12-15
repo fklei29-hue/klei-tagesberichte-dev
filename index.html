@@ -8485,7 +8485,7 @@ async function saveAndSendAR(){
   const projektSel=document.getElementById('a-projekt');
   const projektId=projektSel?.value||'';
   const projekt=projektFind(p=>p.id===projektId);
-  const fzMin=getProjektFahrzeit(projektId);
+  const fzMin=2*getProjektFahrzeit(projektId); // Regel v26: gespeichert wird Hin + Rueck
   const d={
     mitarbeiter_id:currentUser.id,mitarbeiter_name:currentUser.name,mitarbeiter_nr:currentUser.mitarbeiter_nr,
     datum:document.getElementById('a-datum').value,projekt_id:projektId||null,projekt_nr:projekt?.nr||'',
@@ -8912,21 +8912,23 @@ function basPruefe(st,schritt,namen){
   }
   return '';
 }
-// Reine Funktion: baut alle Zeiten-Zeilen fuer addZeitRow. ma = {id:{name,qual}}, fz = {projektId:Fahrzeit in Minuten}.
-// Die Fahrt zaehlt je Person nur einmal am Tag: im ersten Projekt, in dem sie vorkommt (mit dessen Fahrzeit).
+// Reine Funktion: baut alle Zeiten-Zeilen fuer addZeitRow. ma = {id:{name,qual}}, fz = {projektId:einfache Fahrzeit}.
+// Regel v26: je Person Hinfahrt im ersten, Rueckfahrt im letzten Projekt des Tages (eines: beides).
 function basZeilenBauen(projekte,ma,fz){
-  var rows=[],fahrtVon={};
+  var rows=[],fahrtVon={},ids=[];
   projekte.forEach(function(p){
     Object.keys(p.personen).forEach(function(id){
       var e=p.personen[id];if(!e||!e.an||!ma[id])return;
       var f=basFenster(p,id);
       // pause als Text: addZeitRow behandelt die Zahl 0 als 'nicht gesetzt' und wuerde 30 Minuten eintragen
       var r={name:ma[id].name,qual:ma[id].qual,von:f.von,bis:f.bis,pause:String(parseInt(f.pause)||0),projektId:p.projektId};
-      if(fahrtVon[id]===undefined){fahrtVon[id]=e.fahrt||'beifahrer';r.fahrt=fahrtVon[id];r.fahrzeitMin=parseInt((fz||{})[p.projektId])||0;}
-      else{r.fahrt=fahrtVon[id];r.fahrzeitMin=0;}
-      rows.push(r);
+      if(fahrtVon[id]===undefined)fahrtVon[id]=e.fahrt||'beifahrer';
+      r.fahrt=fahrtVon[id];
+      rows.push(r);ids.push({person:id,einfach:parseInt((fz||{})[p.projektId])||0});
     });
   });
+  const min=fahrtVerteilung(ids);
+  rows.forEach(function(r,i){r.fahrzeitMin=min[i];});
   return rows;
 }
 // Reine Funktion: Fahrer und Fahrzeuge zaehlen. fzNummern = Geraetenummern, die als Fahrzeug gelten.
@@ -8955,14 +8957,18 @@ function basFahrzeitVorschlag(g,fzNummern,fahrzeitMin){
 
 // ---- Zugriff auf Stammdaten ----
 // ---- Stunden je Arbeitsschritt ----
-// Reine Funktion: Stunden je Person und Projekt, so wie das Formular sie als "Gesamt" rechnet:
-// Arbeitszeit (Bis - Von - Pause, ueber Mitternacht +24 h) plus Fahrtanteil (Fahrzeit x Satz),
-// der Fahrtanteil nur im ersten Projekt des Tages, in dem die Person vorkommt. fz = {projektId: Minuten}.
+// Reine Funktion: Stunden je Person und Projekt, so wie das Formular sie als "Gesamt" rechnet (Regel v26):
+// Anwesenheit (Bis - Von - Pause, ueber Mitternacht +24 h), die Fahrt liegt darin; Beifahrer: minus halbe
+// Fahrt (Hin im ersten, Rueck im letzten Projekt der Person). fz = {projektId: einfache Minuten}.
 // Ergebnis: Liste je Projekt, darin {personId: Stunden} (auf 2 Stellen gerundet).
 var BAS_FAHRT_SATZ={fahrer:1,beifahrer:0.5,privat:0};
 function basStundenBudget(projekte,fz){
   var erg=[],gesehen={};
-  projekte.forEach(function(p){
+  var verteil=[],wo=[];
+  projekte.forEach(function(p,pi){Object.keys(p.personen).forEach(function(id){var e=p.personen[id];if(e&&e.an){verteil.push({person:id,einfach:parseInt((fz||{})[p.projektId])||0});wo.push(pi+'|'+id);}});});
+  var minVert=fahrtVerteilung(verteil),fahrtMin={};
+  wo.forEach(function(k,i){fahrtMin[k]=minVert[i];});
+  projekte.forEach(function(p,pi){
     var b={};
     Object.keys(p.personen).forEach(function(id){
       var e=p.personen[id];if(!e||!e.an)return;
@@ -8972,11 +8978,8 @@ function basStundenBudget(projekte,fz){
         var min=(z[0]*60+z[1])-(v[0]*60+v[1])-(parseInt(f.pause)||0);if(min<0)min+=1440;
         h=min/60;
       }
-      if(!gesehen[id]){
-        gesehen[id]=true;
-        var satz=BAS_FAHRT_SATZ[e.fahrt||'beifahrer'];if(satz===undefined)satz=1;
-        h+=((parseInt((fz||{})[p.projektId])||0)/60)*satz;
-      }
+      if(!gesehen[id])gesehen[id]=e.fahrt||'beifahrer';
+      h=fahrtRechnen(h,fahrtMin[pi+'|'+id]||0,gesehen[id]).gesamt;
       b[id]=Math.round(h*100)/100;
     });
     erg.push(b);
@@ -9163,7 +9166,7 @@ function basSetzePerson(i,id,feld,v){
 function basFilter(i,v){_bas.filter=v||'';basListeRender(i);}
 function basGeraetVorschlag(g){
   var p=_bas.projekte[g.pIdx]||_bas.projekte[0];
-  basFahrzeitVorschlag(g,FAHRZEUG_GERAETE,p?getProjektFahrzeit(p.projektId):0);
+  basFahrzeitVorschlag(g,FAHRZEUG_GERAETE,p?2*getProjektFahrzeit(p.projektId):0); // Hin + Rueck
 }
 function basGeraetPlus(nr){
   var g={geraetNr:nr||'',fahrzeugnr:'',netto:'',pIdx:0,auto:false};
@@ -9964,7 +9967,7 @@ async function generatePDF(report){
     zVals.forEach((v,i)=>{doc.setFont('helvetica',zBold[i]?'bold':'normal');doc.setFontSize(zBold[i]?10:9);doc.setTextColor(...zCols[i]);doc.text(clean(String(v)),x2+1,y+5.5);x2+=zW[i];});
     y+=10;
     if(!isWS){
-      const fahrtInfo={'fahrer':'Fahrer: Fahrzeit 100% angerechnet.','beifahrer':'Beifahrer: Fahrzeit 50% angerechnet.','privat':'Privat: Fahrzeit nicht angerechnet.'}[fs];
+      const fahrtInfo={'fahrer':'Fahrer: Fahrt liegt in Beginn-Ende und ist voll bezahlt.','beifahrer':'Beifahrer: Fahrt liegt in Beginn-Ende, davon 50% bezahlt.','privat':'Privat: ohne Fahrt (Beginn/Ende an der Baustelle).'}[fs];
       const flc={'fahrer':C.blau,'beifahrer':C.orange,'privat':C.hellgrau}[fs];
       RECT(M,y,cw,7,C.heller);doc.setDrawColor(...flc);doc.setLineWidth(2);doc.line(M,y,M,y+7);doc.setLineWidth(0.3);
       doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(...C.grau);doc.text(fahrtInfo,M+4,y+4.8);y+=11;
@@ -11296,20 +11299,22 @@ function initARForm(){
   einteilungVorbelegen();
 }
 function onARKatChange(){const kat=document.getElementById('a-kat')?.value||'bau';const sel=document.getElementById('a-projekt');if(sel)sel.innerHTML=projektOptsByKat(kat,'');onARProjektChange();}
-function onARProjektChange(){const sel=document.getElementById('a-projekt');if(!sel)return;const fz=getProjektFahrzeit(sel.value);const anzeige=document.getElementById('a-fahrzeit-anzeige');if(anzeige)anzeige.value=fz>0?fz+' min (aus Projekt)':'0 min';calcAR();}
+function onARProjektChange(){const sel=document.getElementById('a-projekt');if(!sel)return;const fz=2*getProjektFahrzeit(sel.value);const anzeige=document.getElementById('a-fahrzeit-anzeige');if(anzeige)anzeige.value=fz>0?fz+' min Hin+Rueck (aus Projekt)':'0 min';calcAR();}
 function calcAR(){
   const v=document.getElementById('a-von')?.value,b=document.getElementById('a-bis')?.value,p=parseFloat(document.getElementById('a-pause')?.value)||0;
-  const projektSel=document.getElementById('a-projekt');const fmin=projektSel?getProjektFahrzeit(projektSel.value):0;
-  const anzeige=document.getElementById('a-fahrzeit-anzeige');if(anzeige)anzeige.value=fmin>0?fmin+' min (aus Projekt)':'0 min';
+  // Regel v26: Fahrt = Hin + Rueck (2 x Projekt-Fahrzeit), liegt in Beginn bis Ende
+  const projektSel=document.getElementById('a-projekt');const fmin=projektSel?2*getProjektFahrzeit(projektSel.value):0;
+  const anzeige=document.getElementById('a-fahrzeit-anzeige');if(anzeige)anzeige.value=fmin>0?fmin+' min Hin+Rueck (aus Projekt)':'0 min';
   if(v&&b){
     const[vh,vm]=v.split(':').map(Number),[bh,bm]=b.split(':').map(Number);
     let wm=(bh*60+bm)-(vh*60+vm)-p;if(wm<0)wm+=1440;const wh=wm/60;
-    const nwEl=document.getElementById('a-netto-work');if(nwEl)nwEl.value=wh.toFixed(2).replace('.',',');
-    const satz={'fahrer':1.0,'beifahrer':0.5,'privat':0.0}[curFahrtStatus]??1.0;
-    const fh=(fmin/60)*satz;const tot=wh+fh;
-    const ntEl=document.getElementById('a-netto');if(ntEl)ntEl.value=tot.toFixed(2).replace('.',',');
+    const ef=fahrtRechnen(wh,fmin,curFahrtStatus);
+    const nwEl=document.getElementById('a-netto-work');if(nwEl)nwEl.value=fzKomma(ef.arbeit);
+    const satz=FAHRT_SATZ[curFahrtStatus]===undefined?1:FAHRT_SATZ[curFahrtStatus];
+    const fh=ef.anteil;const tot=ef.gesamt;
+    const ntEl=document.getElementById('a-netto');if(ntEl)ntEl.value=fzKomma(tot);
     const infoEl=document.getElementById('fahrzeit-info');
-    if(infoEl&&fmin>0){const lbl={'fahrer':'Fahrer 100%','beifahrer':'Beifahrer 50%','privat':'Privat 0%'}[curFahrtStatus];infoEl.textContent='Fahrzeit: '+fmin+'min x '+Math.round(satz*100)+'% = '+fh.toFixed(2).replace('.',',')+'h | '+lbl;infoEl.style.color=curFahrtStatus==='privat'?'var(--m)':curFahrtStatus==='beifahrer'?'var(--earth)':'var(--sky)';}else if(infoEl)infoEl.textContent='';
+    if(infoEl&&fmin>0){const lbl={'fahrer':'Fahrer 100%','beifahrer':'Beifahrer 50%','privat':'Privat 0%'}[curFahrtStatus];infoEl.textContent='Fahrt '+fmin+' min (Hin+Rueck) liegt in der Zeit, davon '+Math.round(satz*100)+'% bezahlt = '+fh.toFixed(2).replace('.',',')+'h | '+lbl;infoEl.style.color=curFahrtStatus==='privat'?'var(--m)':curFahrtStatus==='beifahrer'?'var(--earth)':'var(--sky)';}else if(infoEl)infoEl.textContent='';
     const today=todayStr(),week=getWeekStart(),month=new Date().getMonth();
     const hT=reports.filter(r=>r.mitarbeiter_id===currentUser.id&&r.datum===today&&r.rolle==='ar').reduce((s,r)=>s+(parseFloat(r.netto_gesamt_h||r.netto_arbeit_h||0)),0)+tot;
     const hW=reports.filter(r=>r.mitarbeiter_id===currentUser.id&&r.datum>=week&&r.rolle==='ar').reduce((s,r)=>s+(parseFloat(r.netto_gesamt_h||r.netto_arbeit_h||0)),0)+tot;
@@ -11427,13 +11432,11 @@ function onVAKatChange(){
 }
 function onVAProjektChange(){
   const sel=document.getElementById('v-projekt');if(!sel||!sel.value)return;
-  const fz=getProjektFahrzeit(sel.value);
-  // Alle Zeitzeilen aktualisieren
+  // Alle Zeitzeilen aktualisieren: leeres Projekt = Hauptprojekt, Fahrt neu verteilen
   document.querySelectorAll('#zeit-body tr').forEach(tr=>{
     const prSel=tr.querySelector('.row-pr');if(prSel&&!prSel.value)prSel.value=sel.value;
-    const fzEl=tr.querySelector('.zeit-fahrzeit');if(fzEl&&fz>0&&fzEl.value==='0')fzEl.value=fz;
-    calcZR(tr.querySelector('.zeit-von')||tr.querySelector('input'));
   });
+  zeitFahrtVerteilen();
   toast('Projekt + Fahrzeit in Zeiten übernommen','ok');
   updateSplitInfo();
 }
@@ -11479,7 +11482,7 @@ function getZusatzProjekte(){
 function buildVAZeit(){
   return'<div id="eint-banner"></div>'+
     '<div class="sec"><div class="sh">Personal-Zeiterfassung <span id="zeit-total" style="margin-left:auto;color:var(--gl);font-family:\'IBM Plex Mono\',monospace;font-size:10px">0,0h gesamt</span></div>'+
-    '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:9px;color:var(--m);margin-bottom:8px">Fahrzeit wird aus Hauptprojekt automatisch übernommen</div>'+PFL_LEGENDE+
+    '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:9px;color:var(--m);margin-bottom:8px">Fahrzeit = Hin + Rueck (aus dem Projekt). Sie liegt in Beginn bis Ende (ab Bauhof) und wird nicht dazugerechnet. Beifahrer: halbe Fahrt bezahlt, Privat: keine.</div>'+PFL_LEGENDE+
     (BERICHT_ASSISTENT_AKTIV?'<button class="btn btn-p" style="margin-bottom:10px;padding:11px 14px" '+tsAttr('basOeffnen()')+'>Neuer Bericht mit Assistent</button>':'')+
     // MEHRERE BAUSTELLEN HINWEIS
     '<div style="background:var(--earthg);border:1px solid var(--earth);border-radius:var(--rad);padding:8px 10px;margin-bottom:8px">'+
@@ -11510,6 +11513,37 @@ function buildVAMaterial(){
 
 function buildKI(){return'';}
 
+// ══════ FAHRZEIT-REGEL (v26, Entscheidung 14.12.2026) ══════
+// Beginn/Ende = Bauhof bis Bauhof: die Fahrt liegt IN dieser Zeit und wird nicht mehr dazugerechnet.
+// Fahrzeit am Projekt = einfache Strecke. Je Person und Tag: Hin zur ersten + Rueck von der letzten Baustelle
+// (nur eine Baustelle: 2 x einfach); Wechsel zwischen Baustellen zaehlen als Arbeit.
+// Bezahlt: Fahrer = Ende - Beginn - Pause; Beifahrer = davon minus halbe Fahrt; Privat = Fahrt 0.
+// Gespeichert wie bisher: nettoArbeit = Arbeit auf der Baustelle, fahrtAnteil = bezahlte Fahrt, gesamt = Summe.
+var FAHRT_SATZ={fahrer:1,beifahrer:0.5,privat:0};
+// Reine Funktion: anwesendH = Ende - Beginn - Pause (Stunden), fahrtMin = Fahrt dieser Zeile (Minuten, Hin+Rueck-Anteil)
+function fahrtRechnen(anwesendH,fahrtMin,art){
+  const a=Math.max(0,parseFloat(anwesendH)||0);
+  const F=(art==='privat')?0:Math.max(0,(parseFloat(fahrtMin)||0)/60);
+  const satz=FAHRT_SATZ[art]===undefined?1:FAHRT_SATZ[art];
+  const fahrt=Math.min(F,a);
+  const arbeit=a-fahrt,anteil=fahrt*satz;
+  return {arbeit:arbeit,anteil:anteil,gesamt:arbeit+anteil,fahrt:fahrt};
+}
+// Reine Funktion: Fahrt-Minuten je Zeile. zeilen = [{person, einfach}] in Reihenfolge des Tages.
+// Erste Zeile einer Person bekommt die Hinfahrt, letzte die Rueckfahrt (eine Zeile: beides).
+function fahrtVerteilung(zeilen){
+  const pos={};
+  zeilen.forEach(function(z,i){(pos[z.person]=pos[z.person]||[]).push(i);});
+  const out=zeilen.map(function(){return 0;});
+  Object.keys(pos).forEach(function(p){
+    const l=pos[p];
+    out[l[0]]+=parseInt(zeilen[l[0]].einfach)||0;
+    out[l[l.length-1]]+=parseInt(zeilen[l[l.length-1]].einfach)||0;
+  });
+  return out;
+}
+function fzKomma(n){return (Math.round(n*100)/100).toFixed(2).replace('.',',');}
+
 // ══════ ZEITERFASSUNG ══════
 function getZeitRowsSimple(){return[...document.querySelectorAll('#zeit-body tr')].map(tr=>({name:tr.querySelector('.zeit-name')?.value||'',qual:tr.querySelector('.zeit-qual')?.value||''})).filter((r,i,a)=>r.name&&a.findIndex(x=>x.name===r.name)===i);}
 
@@ -11519,13 +11553,16 @@ function addZeitRow(data={}){
   // Fahrzeit aus Hauptprojekt automatisch übernehmen
   const hauptProjektId=document.getElementById('v-projekt')?.value||'';
   const autoFz=getProjektFahrzeit(hauptProjektId);
-  const fzVal=data.fahrzeitMin!==undefined?parseInt(data.fahrzeitMin):autoFz;
+  // Fahrt (Hin+Rueck-Anteil) wird von zeitFahrtVerteilen gesetzt; ein mitgegebener Wert (gespeicherter Bericht,
+  // Assistent) bleibt stehen und gilt als von Hand gesetzt.
+  const fzManuell=data.fahrzeitMin!==undefined&&data.fahrzeitMin!==null&&data.fahrzeitMin!=='';
+  const fzVal=fzManuell?parseInt(data.fahrzeitMin)||0:autoFz*2;
   const autoProjId=data.projektId||hauptProjektId||'';
   const rowKat=data.projektId?getProjektKat(data.projektId):currentVAKat();
   const prOpts=rowProjektOpts(rowKat,autoProjId);
   const taeOpts='<option value="">-</option>'+TAETIGKEITEN.map(t=>'<option value="'+t+'" '+(data.tae===t?'selected':'')+'>'+t+'</option>').join('');
   tr.innerHTML=
-    '<td><select class="zeit-name" style="font-size:10px;min-width:120px" onchange="onZeitNameChange(this)">'+maRowOpts(data.name||'')+'</select></td>'+
+    '<td><select class="zeit-name" style="font-size:10px;min-width:120px" onchange="onZeitNameChange(this);zeitFahrtVerteilen()">'+maRowOpts(data.name||'')+'</select></td>'+
     '<td><select class="zeit-qual" style="font-size:10px">'+['VA','Facharbeiter','Helfer','Azubi','Sub'].map(q=>'<option'+(data.qual===q?' selected':'')+'>'+q+'</option>').join('')+'</select></td>'+
     '<td><input class="zeit-von" type="time" value="'+(data.von||'06:30')+'" style="width:76px" oninput="calcZR(this)"></td>'+
     '<td><input class="zeit-bis" type="time" value="'+(data.bis||'16:30')+'" style="width:76px" oninput="calcZR(this)"></td>'+
@@ -11536,34 +11573,55 @@ function addZeitRow(data={}){
     '<option value="beifahrer" '+(data.fahrt==='beifahrer'?'selected':'')+'>Beifahrer</option>'+
     '<option value="privat" '+(data.fahrt==='privat'?'selected':'')+'>Privat</option>'+
     '</select></td>'+
-    '<td><input class="zeit-fahrzeit" type="number" value="'+fzVal+'" min="0" style="width:60px;background:var(--s2);border:1px solid var(--b);border-radius:3px;padding:3px 6px;color:var(--earth);font-family:\'IBM Plex Mono\',monospace" oninput="calcZR(this)"></td>'+
+    '<td><input class="zeit-fahrzeit" type="number" value="'+fzVal+'"'+(fzManuell?' data-manuell="1"':'')+' min="0" title="Fahrt Hin+Rueck in Minuten - liegt in Beginn bis Ende" style="width:60px;background:var(--s2);border:1px solid var(--b);border-radius:3px;padding:3px 6px;color:var(--earth);font-family:\'IBM Plex Mono\',monospace" oninput="this.dataset.manuell=\'1\';calcZR(this)"></td>'+
     '<td><input class="zeit-anteil" type="text" readonly value="'+(data.fahrtAnteil||'')+'" style="width:48px;color:var(--earth);font-family:\'IBM Plex Mono\',monospace;font-weight:600"></td>'+
     '<td><input class="zeit-gesamt" type="text" readonly value="'+(data.gesamt||'')+'" style="width:56px;color:var(--gl);font-family:\'IBM Plex Mono\',monospace;font-weight:700;font-size:12px"></td>'+
     '<td><select class="row-pr" data-kat="'+rowKat+'" style="font-size:9px;min-width:90px;border:2px solid var(--gd)" onchange="onZeitProjektChange(this)">'+prOpts+'</select></td>'+
     '<td><select class="row-tae" style="font-size:9px;min-width:110px">'+taeOpts+'</select></td>'+
-    '<td><button class="delbtn" ontouchstart="tsTap(event,this,function(){this.closest(\'tr\').remove();updZeitTotal();refreshStepMAs()}.bind(this))" onclick="tsKlick(function(){this.closest(\'tr\').remove();updZeitTotal();refreshStepMAs()}.bind(this))">&#x2715;</button></td>';
-  tbody.appendChild(tr);calcZR(tr.querySelector('.zeit-von'));setTimeout(refreshStepMAs,50);
+    '<td><button class="delbtn" ontouchstart="tsTap(event,this,function(){this.closest(\'tr\').remove();zeitFahrtVerteilen();refreshStepMAs()}.bind(this))" onclick="tsKlick(function(){this.closest(\'tr\').remove();zeitFahrtVerteilen();refreshStepMAs()}.bind(this))">&#x2715;</button></td>';
+  tbody.appendChild(tr);zeitFahrtVerteilen();setTimeout(refreshStepMAs,50);
   // Entwurf-Wiederherstellung: Name nicht in Stammdaten -> sofort sichtbar rot markieren
   if(data.name&&!zeitNameInStamm(data.name)){const zn=tr.querySelector('.zeit-name');if(zn)zn.classList.add('zn-bad');}
 }
 
-function onZeitProjektChange(sel){const tr=sel.closest('tr');if(!tr)return;const fz=getProjektFahrzeit(sel.value);const fzEl=tr.querySelector('.zeit-fahrzeit');if(fzEl&&fz>0)fzEl.value=fz;calcZR(tr.querySelector('.zeit-von'));}
+function onZeitProjektChange(sel){const tr=sel.closest('tr');if(!tr)return;const fzEl=tr.querySelector('.zeit-fahrzeit');if(fzEl)delete fzEl.dataset.manuell;zeitFahrtVerteilen();}
+// Fahrt je Zeile neu verteilen (Hin zur ersten, Rueck von der letzten Baustelle je Person) - von Hand
+// geaenderte Felder bleiben, wie sie sind.
+function zeitFahrtVerteilen(){
+  const rows=[...document.querySelectorAll('#zeit-body tr')];
+  const haupt=document.getElementById('v-projekt')?.value||'';
+  const zeilen=rows.map(function(tr,i){
+    const n=tr.querySelector('.zeit-name')?.value||('#'+i);
+    return {person:n,einfach:getProjektFahrzeit(tr.querySelector('.row-pr')?.value||haupt)};
+  });
+  const min=fahrtVerteilung(zeilen);
+  rows.forEach(function(tr,i){
+    const el=tr.querySelector('.zeit-fahrzeit');
+    if(el&&el.dataset.manuell!=='1')el.value=min[i];
+    calcZRZeile(tr);
+  });
+  updZeitTotal();
+}
 
 function calcZR(inp){
   if(!inp)return;const tr=inp.closest('tr');if(!tr)return;
+  calcZRZeile(tr);
+  updZeitTotal();
+}
+// Eine Zeile rechnen (Regel v26): Arbeit = Anwesenheit - Fahrt, Anteil = bezahlte Fahrt, Gesamt = Summe
+function calcZRZeile(tr){
   const von=tr.querySelector('.zeit-von')?.value||'',bis=tr.querySelector('.zeit-bis')?.value||'';
   const pause=parseFloat(tr.querySelector('.zeit-pause')?.value)||0;
   const fahrzeitMin=parseFloat(tr.querySelector('.zeit-fahrzeit')?.value)||0;
   const fahrtVal=tr.querySelector('.fahrt-sel')?.value||'fahrer';
   if(von&&bis){
     const[vh,vm]=von.split(':').map(Number),[bh,bm]=bis.split(':').map(Number);
-    let arbMin=(bh*60+bm)-(vh*60+vm)-pause;if(arbMin<0)arbMin+=1440;const arbH=arbMin/60;
-    const nettoEl=tr.querySelector('.zeit-netto');if(nettoEl)nettoEl.value=arbH.toFixed(2).replace('.',',');
-    const satz={'fahrer':1.0,'beifahrer':0.5,'privat':0.0}[fahrtVal]??1.0;const fahrtH=(fahrzeitMin/60)*satz;
-    const anteilEl=tr.querySelector('.zeit-anteil');if(anteilEl)anteilEl.value=fahrtH.toFixed(2).replace('.',',');
-    const gesamtEl=tr.querySelector('.zeit-gesamt');if(gesamtEl)gesamtEl.value=(arbH+fahrtH).toFixed(2).replace('.',',');
+    let anwMin=(bh*60+bm)-(vh*60+vm)-pause;if(anwMin<0)anwMin+=1440;
+    const e=fahrtRechnen(anwMin/60,fahrzeitMin,fahrtVal);
+    const nettoEl=tr.querySelector('.zeit-netto');if(nettoEl)nettoEl.value=fzKomma(e.arbeit);
+    const anteilEl=tr.querySelector('.zeit-anteil');if(anteilEl)anteilEl.value=fzKomma(e.anteil);
+    const gesamtEl=tr.querySelector('.zeit-gesamt');if(gesamtEl)gesamtEl.value=fzKomma(e.gesamt);
   }
-  updZeitTotal();
 }
 function updZeitTotal(){let t=0;document.querySelectorAll('.zeit-gesamt').forEach(e=>t+=parseFloat(e.value.replace(',','.'))||0);const el=document.getElementById('zeit-total');if(el)el.textContent=t.toFixed(2).replace('.',',')+'h gesamt';updateSplitInfo();updateMAOffen();}
 function getZeitRows(){return[...document.querySelectorAll('#zeit-body tr')].map(tr=>({name:tr.querySelector('.zeit-name')?.value||'',qual:tr.querySelector('.zeit-qual')?.value||'',von:tr.querySelector('.zeit-von')?.value||'',bis:tr.querySelector('.zeit-bis')?.value||'',pause:tr.querySelector('.zeit-pause')?.value||'60',nettoArbeit:tr.querySelector('.zeit-netto')?.value||'',fahrt:tr.querySelector('.fahrt-sel')?.value||'fahrer',fahrzeitMin:tr.querySelector('.zeit-fahrzeit')?.value||'0',fahrtAnteil:tr.querySelector('.zeit-anteil')?.value||'',gesamt:tr.querySelector('.zeit-gesamt')?.value||'',projektNr:projektFind(p=>p.id===tr.querySelector('.row-pr')?.value)?.nr||'',projektId:tr.querySelector('.row-pr')?.value||'',tae:tr.querySelector('.row-tae')?.value||''})).filter(r=>r.name);}
