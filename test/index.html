@@ -888,8 +888,10 @@ body.bas-nach .content{padding-bottom:180px;}
   </div>
   <div class="ab-seg" id="admin-bereiche"></div>
   <div class="admin-tabs">
-    <div class="admin-tab" id="atab-bhz" ontouchstart="tsTap(event,this,function(){showAdminTab('bhz')})" onclick="tsKlick(function(){showAdminTab('bhz')})">Zeiten</div>
     <div class="admin-tab act" id="atab-frei" ontouchstart="tsTap(event,this,function(){showAdminTab('frei')})" onclick="tsKlick(function(){showAdminTab('frei')})">Freigabe</div>
+    <div class="admin-tab" id="atab-korr" ontouchstart="tsTap(event,this,function(){showAdminTab('korr')})" onclick="tsKlick(function(){showAdminTab('korr')})">Korrektur</div>
+    <div class="admin-tab" id="atab-fgg" ontouchstart="tsTap(event,this,function(){showAdminTab('fgg')})" onclick="tsKlick(function(){showAdminTab('fgg')})">Freigegeben</div>
+    <div class="admin-tab" id="atab-bhz" ontouchstart="tsTap(event,this,function(){showAdminTab('bhz')})" onclick="tsKlick(function(){showAdminTab('bhz')})">Zeiten</div>
     <div class="admin-tab" id="atab-arch" ontouchstart="tsTap(event,this,function(){showAdminTab('arch')})" onclick="tsKlick(function(){showAdminTab('arch')})">Ordner</div>
     <div class="admin-tab" id="atab-ma" ontouchstart="tsTap(event,this,function(){showAdminTab('ma')})" onclick="tsKlick(function(){showAdminTab('ma')})">Mitarbeiter</div>
     <div class="admin-tab" id="atab-proj" ontouchstart="tsTap(event,this,function(){showAdminTab('proj')})" onclick="tsKlick(function(){showAdminTab('proj')})">Projekte</div>
@@ -910,6 +912,8 @@ body.bas-nach .content{padding-bottom:180px;}
   <div class="admin-content">
     <div class="admin-panel" id="apanel-bhz"></div>
     <div class="admin-panel act" id="apanel-frei"></div>
+    <div class="admin-panel" id="apanel-korr"></div>
+    <div class="admin-panel" id="apanel-fgg"></div>
     <div class="admin-panel" id="apanel-arch"></div>
     <div class="admin-panel" id="apanel-ma"></div>
     <div class="admin-panel" id="apanel-proj"></div>
@@ -1719,13 +1723,13 @@ function sigFreigabeNeu(){
 // Der Admin ist in drei Bereiche gegliedert. Die Tabs selbst (und ihre Render-Funktionen) sind unveraendert,
 // es wird nur gesteuert, welche Tabs im jeweiligen Bereich sichtbar sind.
 const ADMIN_BEREICHE=[
-  {key:'tb',name:'Tagesberichte',tabs:['frei','arch','bhz','ber','abg','eint','exp']},
+  {key:'tb',name:'Tagesberichte',tabs:['frei','korr','fgg','arch','bhz','ber','abg','eint','exp']},
   {key:'ctrl',name:'Controlling',tabs:['ausw','pfl','cock','ablauf','verg','ausl','kalk']},
   {key:'verw',name:'Verwaltung',tabs:['ma','proj','fz','email']}
 ];
 // Buchhaltung: Zeiten je Mitarbeiter (Einstieg), Freigabe je Bericht, Berichte-Ordner (seit 12.11.2026), Abgabe-Matrix und Export.
 // Der Export war bis 02.11.2026 nur im Admin erreichbar (Offene Punkte B, 29.10.).
-const ADMIN_TABS_BUCHHALTUNG=['bhz','frei','arch','abg','exp'];
+const ADMIN_TABS_BUCHHALTUNG=['bhz','frei','korr','fgg','arch','abg','exp'];
 let adminBereichAkt='tb';
 let _adminOpenTs=0;
 function adminBereichDef(key){
@@ -1795,6 +1799,8 @@ function showAdminTab(name){
   document.querySelectorAll('#admin-screen .admin-panel').forEach(p=>p.classList.remove('act'));
   document.getElementById('atab-'+name).classList.add('act');document.getElementById('apanel-'+name).classList.add('act');
   if(name==='frei')renderAdminFreigabe();
+  if(name==='korr')renderAdminKorr();
+  if(name==='fgg')renderAdminFgg();
   if(name==='arch')renderAdminArchiv();
   if(name==='ma')renderAdminMA();if(name==='proj')renderAdminProj();if(name==='fz')renderAdminFZ();
   if(name==='email')renderAdminEmail();if(name==='ber')renderAdminBer();if(name==='exp')renderAdminExp();
@@ -2167,55 +2173,332 @@ function bhzPdf(gi,id){
 // ══════ BUCHHALTUNGS-FREIGABE (finale Instanz) ══════
 let freiAnsicht='liste'; // 'liste' | 'projekt'
 let freiLimit=10,_freiIds=[];
+// ══════ TAGESBERICHTE: FREIGABE / KORREKTUR / FREIGEGEBEN (v30, 15.12.2026) ══════
+// Freigabe    = offene Berichte ohne erkannten Fehler und ohne offene Rueckfrage (bereit zum Freigeben)
+// Korrektur   = (a) Fehler erkannt: die App findet etwas, das vor der Freigabe geklaert werden muss
+//               (b) Rueckfragen / zur Korrektur: Fragen und Korrekturen an Mitarbeiter (Tabelle rueckfragen)
+// Freigegeben = nur freigegebene Berichte je Monat, einzeln oder markiert zuruecknehmen oder exportieren
+// Die Fehlerpruefung nutzt dieselben Zeilen wie der Export (expLohnZeilen), damit beide dasselbe sehen.
+var _tbTab='frei';       // welcher der drei Reiter gerade aufgebaut ist (ladeFreigabe richtet sich danach)
+var _tbPruef=null;       // Ergebnis der Pruefung aller offenen Berichte (wird bei jeder Freigabe verworfen)
+var korrAnsicht='fehler';// 'fehler' | 'rueck'
+// Nur der aktive der drei Reiter behaelt seinen Inhalt - sonst gaebe es die Felder (frei-list, frei-ma ...) doppelt.
+function tbPanelsLeeren(aktiv){
+  ['frei','korr','fgg'].forEach(function(k){if(k!==aktiv){const p=document.getElementById('apanel-'+k);if(p)p.innerHTML='';}});
+  _tbTab=aktiv;
+}
+// Reine Funktion: Fehler und Hinweise eines offenen Berichts. zeilen = seine Zeilen aus expLohnZeilen,
+// projIds = {projektId:true} aus den Stammdaten (null = nicht pruefen).
+function tbFehlerListe(b,zeilen,projIds){
+  const fehler=[],hinweise=[];
+  function dazu(l,t){if(l.indexOf(t)<0)l.push(t);}
+  zeilen=zeilen||[];
+  if(!b.projekt_id&&!b.projekt_nr)dazu(fehler,'Kein Projekt angegeben');
+  else if(b.projekt_id&&projIds&&!projIds[String(b.projekt_id)])dazu(fehler,'Projekt nicht in den Stammdaten');
+  let h=0;
+  if(zeilen.length)zeilen.forEach(function(z){h+=parseFloat(z.gesamtH)||0;});
+  else h=parseFloat(b.netto_gesamt_h)||parseFloat(b.netto_arbeit_h)||0;
+  if(!(h>0))dazu(fehler,'Keine Stunden im Bericht');
+  zeilen.forEach(function(z){
+    const hw=String(z.hinweis||'');
+    if(hw.indexOf('MA-Nr fehlt')>=0)dazu(fehler,'Mitarbeiternummer fehlt: '+z.name);
+    if(hw.indexOf('Doppelzaehlung')>=0)dazu(fehler,'Doppelt erfasst (eigener Bericht und Vorarbeiter-Bericht am selben Tag): '+z.name);
+    if(z.fahrerFall){
+      if(z.fahrerBegr)dazu(hinweise,'Mehr Fahrer als Fahrzeuge - Begruendung: '+z.fahrerBegr);
+      else dazu(fehler,'Mehr Fahrer als Fahrzeuge, ohne Begruendung');
+    }
+    if(z.projektId&&projIds&&!projIds[String(z.projektId)])dazu(fehler,'Zeile mit unbekanntem Projekt: '+z.name);
+  });
+  return {fehler:fehler,hinweise:hinweise};
+}
+// Reine Funktion: offene Berichte einordnen. offen = offene Berichte, zeilen = expLohnZeilen ueber offene + Vergleichsberichte
+function tbEinordnen(offen,zeilen,projIds){
+  const jeBericht={};
+  (zeilen||[]).forEach(function(z){const k=String(z.berichtId);(jeBericht[k]=jeBericht[k]||[]).push(z);});
+  const erg={sauber:[],fehler:[],rueck:[],map:{}};
+  (offen||[]).forEach(function(b){
+    const f=tbFehlerListe(b,jeBericht[String(b.id)]||[],projIds);
+    const e={b:b,fehler:f.fehler,hinweise:f.hinweise};
+    erg.map[String(b.id)]=e;
+    if(b.rueckfrage_offen)erg.rueck.push(e);
+    else if(f.fehler.length)erg.fehler.push(e);
+    else erg.sauber.push(e);
+  });
+  return erg;
+}
+// Alle offenen Berichte laden und pruefen (ohne Unterschriften/Fotos - die laedt erst die Freigabe selbst). Fuer die Doppel-Pruefung werden die freigegebenen Berichte
+// derselben Tage mitgeladen (nur die Spalten des Exports, ohne Unterschriften).
+async function tbPruefung(neu){
+  if(_tbPruef&&!neu)return _tbPruef;
+  const offen=[];
+  for(let start=0;;start+=1000){
+    const r=await sb.from(tblBerichte()).select('id,datum,rolle,mitarbeiter_id,mitarbeiter_name,mitarbeiter_nr,projekt_id,projekt_nr,von,bis,pause_min,netto_arbeit_h,netto_gesamt_h,fahrzeit_min,fahrt_status,zeit_rows,mach_rows,wetter,taetigkeiten,fahrer_begruendung,abgenommen,abgenommen_von,bh_freigegeben,bh_freigegeben_von,rueckfrage_offen').eq('bh_freigegeben',false).order('datum',{ascending:false}).order('id',{ascending:false}).range(start,start+999);
+    if(r.error)throw new Error('Offene Berichte: '+r.error.message);
+    const d=r.data||[];for(let i=0;i<d.length;i++)offen.push(d[i]);
+    if(d.length<1000)break;
+  }
+  const tage=[];offen.forEach(function(b){if(b.datum&&tage.indexOf(b.datum)<0)tage.push(b.datum);});
+  const weitere=[];
+  for(let i=0;i<tage.length;i+=40){
+    const teil=tage.slice(i,i+40);
+    for(let start=0;;start+=1000){
+      const r=await sb.from(tblBerichte()).select('id,datum,rolle,mitarbeiter_name,mitarbeiter_nr,projekt_id,projekt_nr,von,bis,pause_min,netto_arbeit_h,netto_gesamt_h,fahrzeit_min,fahrt_status,zeit_rows,mach_rows,wetter,taetigkeiten,fahrer_begruendung,abgenommen,bh_freigegeben')
+        .eq('bh_freigegeben',true).in('datum',teil).order('id',{ascending:true}).range(start,start+999);
+      if(r.error)throw new Error('Vergleichsberichte: '+r.error.message);
+      const d=r.data||[];for(let k=0;k<d.length;k++)weitere.push(d[k]);
+      if(d.length<1000)break;
+    }
+  }
+  const mr=await sb.from('mitarbeiter_auswahl').select('name,mitarbeiter_nr').range(0,999);
+  if(mr.error)throw new Error('Mitarbeiternummern: '+mr.error.message);
+  const pl=(PROJEKTE_ALLE&&PROJEKTE_ALLE.length)?PROJEKTE_ALLE:PROJEKTE;
+  let projIds=null;
+  if(pl&&pl.length){projIds={};pl.forEach(function(p){projIds[String(p.id)]=true;});}
+  const zeilen=expLohnZeilen(offen.concat(weitere),mr.data||[],pl);
+  _tbPruef=tbEinordnen(offen,zeilen,projIds);
+  tbZaehlerSetzen(_tbPruef);
+  return _tbPruef;
+}
+function tbZaehlerSetzen(p){
+  function setz(id,txt,n,farbe){
+    const el=document.getElementById(id);if(!el)return;
+    el.innerHTML=txt+(n?' <span style="font-family:\'IBM Plex Mono\',monospace;font-size:9px;color:'+farbe+'">('+n+')</span>':'');
+  }
+  if(!p)return;
+  setz('atab-frei','Freigabe',p.sauber.length,'var(--g)');
+  setz('atab-korr','Korrektur',p.fehler.length+p.rueck.length,'var(--r)');
+  setz('korr-n-fehler','Fehler erkannt',p.fehler.length,'var(--r)');
+}
+// Text fuer den Bestaetigungsdialog der Freigabe, falls der Bericht als fehlerhaft erkannt ist
+function tbFehlerHinweis(id){
+  const e=_tbPruef&&_tbPruef.map?_tbPruef.map[String(id)]:null;
+  if(!e||!e.fehler.length)return '';
+  return '\n\nACHTUNG - die App hat Fehler erkannt:\n- '+e.fehler.join('\n- ')+'\n\nTrotzdem freigeben?';
+}
+function tbLadeFehler(el,e){
+  console.error('Tagesberichte: Laden fehlgeschlagen',e);
+  toast('Berichte konnten nicht geladen werden: '+(e.message||String(e)),'err');
+  if(el)el.innerHTML='<div style="color:var(--r);font-size:11px;padding:12px">Laden fehlgeschlagen: '+_dfEsc(e.message||String(e))+'</div>';
+}
+function tbSuchFilter(liste,ma,proj){
+  const s=(ma||'').toLowerCase();
+  return liste.filter(function(e){
+    if(s&&String(e.b.mitarbeiter_name||'').toLowerCase().indexOf(s)<0)return false;
+    if(proj&&String(e.b.projekt_id||'')!==String(proj))return false;
+    return true;
+  });
+}
+
+// ---- Reiter Freigabe ----
 function renderAdminFreigabe(){
+  tbPanelsLeeren('frei');
   const el=document.getElementById('apanel-frei');
   const projOpts='<option value="">Alle Projekte</option>'+PROJEKTE.slice().sort((a,b)=>(a.nr||'').localeCompare(b.nr||'','de')).map(p=>'<option value="'+p.id+'">'+_dfEsc((p.nr?p.nr+' - ':'')+p.name)+'</option>').join('');
   el.innerHTML='<div class="a-sec"><div class="a-sec-title">Berichte freigeben (Buchhaltung)</div>'+
-    '<div style="font-size:11px;color:var(--m);line-height:1.5;margin-bottom:10px">Final freigeben = bereit fuer DATAflor. Bauleiter-Abnahme ist optional und wird separat angezeigt.</div>'+
-    (unterschriftData?'<div style="font-size:10px;color:var(--g);margin-bottom:10px">Freigabe-Unterschrift hinterlegt &#x2713; <button class="btn" style="font-size:10px;padding:3px 8px;margin-left:6px" ontouchstart="tsTap(event,this,function(){openProfil()})" onclick="tsKlick(function(){openProfil()})">aendern</button></div>':'<div style="font-size:11px;color:var(--r);margin-bottom:10px">Noch keine Unterschrift hinterlegt. <button class="btn btn-p" style="font-size:10px;padding:3px 8px" ontouchstart="tsTap(event,this,function(){openProfil()})" onclick="tsKlick(function(){openProfil()})">Jetzt zeichnen</button></div>')+
-    // Ansicht-Umschalter
+    '<div style="font-size:11px;color:var(--m);line-height:1.5;margin-bottom:10px">Hier stehen nur offene Berichte ohne erkannte Fehler und ohne offene Rueckfrage. Final freigeben = bereit fuer DATAflor. Berichte mit Fehlern oder Rueckfrage: Reiter <b>Korrektur</b>. Schon freigegebene: Reiter <b>Freigegeben</b>.</div>'+
+    (unterschriftData?'<div style="font-size:10px;color:var(--g);margin-bottom:10px">Freigabe-Unterschrift hinterlegt &#x2713; <button class="btn" style="font-size:10px;padding:3px 8px;margin-left:6px" '+tsAttr('openProfil()')+'>aendern</button></div>':'<div style="font-size:11px;color:var(--r);margin-bottom:10px">Noch keine Unterschrift hinterlegt. <button class="btn btn-p" style="font-size:10px;padding:3px 8px" '+tsAttr('openProfil()')+'>Jetzt zeichnen</button></div>')+
     '<div style="display:flex;gap:6px;margin-bottom:10px">'+
-    '<button class="btn '+(freiAnsicht==='liste'?'btn-sky':'')+'" style="font-size:11px;flex:1;justify-content:center" ontouchstart="tsTap(event,this,function(){setFreiAnsicht(\'liste\')})" onclick="tsKlick(function(){setFreiAnsicht(\'liste\')})">Neueste Berichte</button>'+
-    '<button class="btn '+(freiAnsicht==='projekt'?'btn-sky':'')+'" style="font-size:11px;flex:1;justify-content:center" ontouchstart="tsTap(event,this,function(){setFreiAnsicht(\'projekt\')})" onclick="tsKlick(function(){setFreiAnsicht(\'projekt\')})">Nach Projekt</button>'+
-    '<button class="btn '+(freiAnsicht==='korrektur'?'btn-sky':'')+'" style="font-size:11px;flex:1;justify-content:center" ontouchstart="tsTap(event,this,function(){setFreiAnsicht(\'korrektur\')})" onclick="tsKlick(function(){setFreiAnsicht(\'korrektur\')})">Zur Korrektur <span id="frei-korr-n" style="font-family:\'IBM Plex Mono\',monospace;font-size:10px;color:var(--o)"></span></button>'+
+    '<button class="btn '+(freiAnsicht==='liste'?'btn-sky':'')+'" style="font-size:11px;flex:1;justify-content:center" '+tsAttr('setFreiAnsicht(\'liste\')')+'>Neueste Berichte</button>'+
+    '<button class="btn '+(freiAnsicht==='projekt'?'btn-sky':'')+'" style="font-size:11px;flex:1;justify-content:center" '+tsAttr('setFreiAnsicht(\'projekt\')')+'>Nach Projekt</button>'+
     '</div>'+
-    // Filterzeile
     '<div class="row"><div class="fg w50"><label>Mitarbeiter suchen</label><input id="frei-ma" placeholder="Name..." oninput="ladeFreigabe()"></div>'+
-    (freiAnsicht==='korrektur'?
-      '<div class="fg w50"><label>Status</label><select id="frei-korr-status" onchange="ladeFreigabe()"><option value="unerledigt">Noch nicht erledigt</option><option value="wartet">Wartet auf Mitarbeiter</option><option value="pruefen">Zurueck - bitte pruefen</option><option value="alle">Alle (60 Tage)</option></select></div></div>':
-      '<div class="fg w50"><label>Status</label><select id="frei-status" onchange="ladeFreigabe()"><option value="offen">Noch offen</option><option value="frei">Freigegeben</option><option value="">Alle</option></select></div></div>')+
-    '<div class="row" id="frei-projrow" style="'+(freiAnsicht==='projekt'?'':'display:none')+'"><div class="fg w100"><label>Projekt</label><select id="frei-proj" onchange="ladeFreigabe()">'+projOpts+'</select></div></div>'+
+    '<div class="fg w50" id="frei-projrow" style="'+(freiAnsicht==='projekt'?'':'display:none')+'"><label>Projekt</label><select id="frei-proj" onchange="ladeFreigabe()">'+projOpts+'</select></div></div>'+
     '</div>'+
-    '<div id="frei-list"><div style="color:var(--m);font-size:10px;padding:8px">Lade...</div></div>';
+    '<div id="frei-list"><div class="empty"><div class="spin"></div></div></div>';
   freiLimit=10;
+  _tbPruef=null;
   ladeFreigabe();
-  if(freiAnsicht!=='korrektur')korrZaehlerLaden();
 }
-function setFreiAnsicht(a){freiAnsicht=a;freiLimit=10;renderAdminFreigabe();}
+function setFreiAnsicht(a){if(a==='korrektur'){showAdminTab('korr');return;}freiAnsicht=a;freiLimit=10;renderAdminFreigabe();}
 
 async function ladeFreigabe(){
-  if(freiAnsicht==='korrektur'){await ladeKorrektur();return;}
-  const ma=(document.getElementById('frei-ma')?.value||'').trim();
-  const status=document.getElementById('frei-status')?.value;
-  const proj=document.getElementById('frei-proj')?.value||'';
-  let q=sb.from(tblBerichte()).select('*').order('datum',{ascending:false}).order('id',{ascending:false});
-  if(status==='offen')q=q.eq('bh_freigegeben',false);
-  if(status==='frei')q=q.eq('bh_freigegeben',true);
-  if(ma)q=q.ilike('mitarbeiter_name','%'+ma+'%');
-  if(freiAnsicht==='projekt'&&proj)q=q.eq('projekt_id',proj);
-  // In Listenansicht serverseitig begrenzen; in Projektansicht mehr holen zum Gruppieren
-  q=q.limit(freiAnsicht==='liste'?freiLimit:500);
-  const{data,error}=await q;
-  if(error){console.error('Freigabe: Berichte konnten nicht geladen werden',error);toast('Berichte konnten nicht geladen werden: '+error.message,'err');}
-  _freiIds=(data||[]).map(b=>String(b.id));
+  if(_tbTab==='korr'){await ladeKorrTab();return;}
+  if(_tbTab==='fgg'){await fggLaden();return;}
   const el=document.getElementById('frei-list');if(!el)return;
-  if(!data?.length){el.innerHTML='<div style="color:var(--m);font-size:11px;padding:12px">Keine Berichte</div>';return;}
-  if(freiAnsicht==='projekt'){el.innerHTML=renderFreiProjekt(data);return;}
-  // Listenansicht: neueste zuerst, "mehr laden"-Button
-  el.innerHTML='<div class="a-sec"><div class="a-sec-title">'+data.length+' Bericht(e) (neueste zuerst)</div>'+
-    data.map(b=>freiBerichtCard(b)).join('')+
-    (data.length>=freiLimit?'<button class="btn" style="width:100%;justify-content:center;font-size:11px;margin-top:6px" ontouchstart="tsTap(event,this,function(){freiMehr()})" onclick="tsKlick(function(){freiMehr()})">Mehr laden</button>':'')+
+  let p;
+  try{p=await tbPruefung(false);}catch(e){tbLadeFehler(document.getElementById('frei-list'),e);return;}
+  const el2=document.getElementById('frei-list');if(!el2)return;
+  const ma=(document.getElementById('frei-ma')?.value||'').trim();
+  const proj=freiAnsicht==='projekt'?(document.getElementById('frei-proj')?.value||''):'';
+  const liste=tbSuchFilter(p.sauber,ma,proj);
+  _freiIds=liste.map(function(e){return String(e.b.id);});
+  const hinweisKorr=(p.fehler.length+p.rueck.length)?'<div style="font-size:11px;color:var(--r);margin-bottom:8px">'+(p.fehler.length+p.rueck.length)+' weitere offene Bericht(e) unter <span style="text-decoration:underline;cursor:pointer" '+tsAttr('showAdminTab(\'korr\')')+'>Korrektur</span>.</div>':'';
+  if(!liste.length){el2.innerHTML=hinweisKorr+'<div style="color:var(--m);font-size:11px;padding:12px">Keine Berichte zum Freigeben</div>';return;}
+  const daten=liste.map(function(e){return e.b;});
+  if(freiAnsicht==='projekt'){el2.innerHTML=hinweisKorr+renderFreiProjekt(daten);return;}
+  const zeig=daten.slice(0,freiLimit);
+  el2.innerHTML=hinweisKorr+'<div class="a-sec"><div class="a-sec-title">'+daten.length+' Bericht(e) zum Freigeben (neueste zuerst)</div>'+
+    zeig.map(function(b){return tbHinweisBox(p.map[String(b.id)])+freiBerichtCard(b);}).join('')+
+    (daten.length>zeig.length?'<button class="btn" style="width:100%;justify-content:center;font-size:11px;margin-top:6px" '+tsAttr('freiMehr()')+'>Mehr laden ('+(daten.length-zeig.length)+' weitere)</button>':'')+
     '</div>';
+}
+function tbHinweisBox(e){
+  if(!e||!e.hinweise.length)return '';
+  return '<div style="font-size:11px;color:var(--o);line-height:1.45;margin:0 0 -2px 2px">'+e.hinweise.map(_dfEsc).join('<br>')+'</div>';
+}
+
+// ---- Reiter Korrektur ----
+function renderAdminKorr(){
+  tbPanelsLeeren('korr');
+  const el=document.getElementById('apanel-korr');
+  el.innerHTML='<div class="a-sec"><div class="a-sec-title">Korrektur</div>'+
+    '<div style="font-size:11px;color:var(--m);line-height:1.5;margin-bottom:10px">Offene Berichte, die vor der Freigabe noch geklaert werden muessen. <b>Fehler erkannt:</b> die App hat etwas gefunden (Projekt, Mitarbeiternummer, Doppelerfassung, Fahrer, keine Stunden). <b>Rueckfragen:</b> Fragen und Korrekturen, die bei Mitarbeitern liegen oder zurueckgekommen sind.</div>'+
+    '<div style="display:flex;gap:6px;margin-bottom:10px">'+
+    '<button class="btn '+(korrAnsicht==='fehler'?'btn-sky':'')+'" style="font-size:11px;flex:1;justify-content:center" '+tsAttr('setKorrAnsicht(\'fehler\')')+'><span id="korr-n-fehler">Fehler erkannt</span></button>'+
+    '<button class="btn '+(korrAnsicht==='rueck'?'btn-sky':'')+'" style="font-size:11px;flex:1;justify-content:center" '+tsAttr('setKorrAnsicht(\'rueck\')')+'>Rueckfragen / zur Korrektur <span id="frei-korr-n" style="font-family:\'IBM Plex Mono\',monospace;font-size:9px;color:var(--o)"></span></button>'+
+    '</div>'+
+    '<div class="row"><div class="fg w50"><label>Mitarbeiter suchen</label><input id="frei-ma" placeholder="Name..." oninput="ladeFreigabe()"></div>'+
+    (korrAnsicht==='rueck'?'<div class="fg w50"><label>Status</label><select id="frei-korr-status" onchange="ladeFreigabe()"><option value="unerledigt">Noch nicht erledigt</option><option value="wartet">Wartet auf Mitarbeiter</option><option value="pruefen">Zurueck - bitte pruefen</option><option value="alle">Alle (60 Tage)</option></select></div>':'')+
+    '</div></div>'+
+    '<div id="frei-list"><div class="empty"><div class="spin"></div></div></div>';
+  _tbPruef=null;
+  ladeFreigabe();
+  if(korrAnsicht==='fehler')korrZaehlerLaden();
+}
+function setKorrAnsicht(a){korrAnsicht=a;renderAdminKorr();}
+async function ladeKorrTab(){
+  if(korrAnsicht==='rueck'){
+    await ladeKorrektur();
+    tbPruefung(false).catch(function(e){console.error('Korrektur: Zaehler Fehler erkannt',e);toast('Zaehler "Fehler erkannt" konnte nicht geladen werden: '+e.message,'err');});
+    return;
+  }
+  const el=document.getElementById('frei-list');if(!el)return;
+  let p;
+  try{p=await tbPruefung(false);}catch(e){tbLadeFehler(document.getElementById('frei-list'),e);return;}
+  const el2=document.getElementById('frei-list');if(!el2)return;
+  const ma=(document.getElementById('frei-ma')?.value||'').trim();
+  const liste=tbSuchFilter(p.fehler,ma,'');
+  _freiIds=liste.map(function(e){return String(e.b.id);});
+  if(!liste.length){el2.innerHTML='<div style="color:var(--g);font-size:11px;padding:12px">Keine Berichte mit erkannten Fehlern &#x2713;</div>';return;}
+  el2.innerHTML='<div class="a-sec"><div class="a-sec-title">'+liste.length+' Bericht(e) mit Fehlern (neueste zuerst)</div>'+
+    liste.map(function(e){
+      return '<div style="background:var(--rg);border:1px solid var(--r);border-radius:var(--rad);padding:8px 10px;margin-bottom:-4px;font-size:11.5px;line-height:1.45;color:var(--r)"><b>Fehler:</b> '+e.fehler.map(_dfEsc).join('<br>')+
+        (e.hinweise.length?'<div style="color:var(--o)">'+e.hinweise.map(_dfEsc).join('<br>')+'</div>':'')+'</div>'+freiBerichtCard(e.b);
+    }).join('')+
+    '<div style="font-size:10.5px;color:var(--m);line-height:1.5;margin-top:6px">Weg zur Korrektur: <b>Rueckfrage</b> an den Mitarbeiter schicken, den Fehler in den Stammdaten beheben (Projekt, Mitarbeiternummer) oder - wenn es so stimmt - trotzdem freigeben (die App fragt dann noch einmal nach).</div>'+
+    '</div>';
+}
+
+// ---- Reiter Freigegeben ----
+var _fggDaten=[],_fggMark={};
+function renderAdminFgg(){
+  tbPanelsLeeren('fgg');
+  const el=document.getElementById('apanel-fgg');
+  const heute=new Date();
+  const monat=heute.getFullYear()+'-'+('0'+(heute.getMonth()+1)).slice(-2);
+  const projOpts='<option value="">Alle Projekte</option>'+PROJEKTE.slice().sort((a,b)=>(a.nr||'').localeCompare(b.nr||'','de')).map(p=>'<option value="'+p.id+'">'+_dfEsc((p.nr?p.nr+' - ':'')+p.name)+'</option>').join('');
+  el.innerHTML='<div class="a-sec"><div class="a-sec-title">Freigegebene Berichte</div>'+
+    '<div style="font-size:11px;color:var(--m);line-height:1.5;margin-bottom:10px">Nur von der Buchhaltung freigegebene Berichte. Falsch freigegeben? Einzeln oder markiert zuruecknehmen - der Bericht steht danach wieder unter Freigabe bzw. Korrektur. Markierte Berichte lassen sich gezielt exportieren (DATAflor), ohne den ganzen Monat.</div>'+
+    '<div class="row"><div class="fg w33"><label>Monat</label><input type="month" id="fgg-monat" value="'+monat+'" onchange="_fggMark={};fggLaden()"></div>'+
+    '<div class="fg w33"><label>Mitarbeiter suchen</label><input id="fgg-ma" placeholder="Name..." oninput="fggRender()"></div>'+
+    '<div class="fg w33"><label>Projekt</label><select id="fgg-proj" onchange="fggRender()">'+projOpts+'</select></div></div>'+
+    '<div id="fgg-aktion"></div></div>'+
+    '<div id="fgg-list"><div class="empty"><div class="spin"></div></div></div>';
+  _fggMark={};
+  fggLaden();
+}
+async function fggLaden(){
+  const el=document.getElementById('fgg-list');if(!el)return;
+  const g=expMonatsGrenzen((document.getElementById('fgg-monat')||{}).value||'');
+  if(!g){el.innerHTML='<div style="color:var(--m);font-size:11px;padding:12px">Bitte einen Monat waehlen</div>';return;}
+  el.innerHTML='<div class="empty"><div class="spin"></div></div>';
+  const alle=[];
+  try{
+    for(let start=0;;start+=1000){
+      const r=await sb.from(tblBerichte()).select('id,datum,rolle,projekt_id,projekt_nr,mitarbeiter_name,netto_gesamt_h,netto_arbeit_h,abgenommen,abgenommen_von,bh_freigegeben,bh_freigegeben_von,bh_freigegeben_am,rueckfrage_offen')
+        .eq('bh_freigegeben',true).gte('datum',g.von).lte('datum',g.bis).order('datum',{ascending:false}).order('id',{ascending:false}).range(start,start+999);
+      if(r.error)throw new Error(r.error.message);
+      const d=r.data||[];for(let i=0;i<d.length;i++)alle.push(d[i]);
+      if(d.length<1000)break;
+    }
+  }catch(e){tbLadeFehler(document.getElementById('fgg-list'),e);return;}
+  _fggDaten=alle;
+  // Markierungen nur fuer Berichte behalten, die noch freigegeben im Monat stehen
+  const neu={};alle.forEach(function(b){if(_fggMark[String(b.id)])neu[String(b.id)]=true;});_fggMark=neu;
+  fggRender();
+}
+// Reine Funktion: Filter fuer die Liste "Freigegeben"
+function fggFiltern(daten,ma,proj){
+  const s=(ma||'').toLowerCase();
+  return daten.filter(function(b){
+    if(s&&String(b.mitarbeiter_name||'').toLowerCase().indexOf(s)<0)return false;
+    if(proj&&String(b.projekt_id||'')!==String(proj))return false;
+    return true;
+  });
+}
+function fggSichtbar(){
+  return fggFiltern(_fggDaten,(document.getElementById('fgg-ma')||{}).value||'',(document.getElementById('fgg-proj')||{}).value||'');
+}
+function fggRender(){
+  const el=document.getElementById('fgg-list');if(!el)return;
+  const liste=fggSichtbar();
+  _freiIds=liste.map(function(b){return String(b.id);});
+  fggAktionRender();
+  if(!liste.length){el.innerHTML='<div style="color:var(--m);font-size:11px;padding:12px">Keine freigegebenen Berichte in diesem Monat mit diesen Filtern</div>';return;}
+  const mono='font-family:\'IBM Plex Mono\',monospace;';
+  el.innerHTML='<div class="a-sec"><div class="a-sec-title">'+liste.length+' freigegebene(r) Bericht(e)</div>'+
+    liste.map(function(b){
+      const id=String(b.id);const m=!!_fggMark[id];
+      return '<div style="background:var(--s3);border:1px solid '+(m?'var(--sky)':'var(--gd)')+';border-radius:var(--rad);padding:10px;margin-bottom:6px;display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap">'+
+        '<label style="display:flex;align-items:center;padding:4px;cursor:pointer"><input type="checkbox" '+(m?'checked ':'')+'style="width:22px;height:22px" onchange="fggMarkieren(\''+_dfEsc(id)+'\',this.checked)"></label>'+
+        '<div style="flex:1;min-width:150px">'+
+        '<div style="font-size:12px;font-weight:600;color:var(--c)">'+getProjektLabel(b.projekt_id||b.projekt_nr||'')+'</div>'+
+        '<div style="'+mono+'font-size:9px;color:var(--g)">'+_dfEsc(fmtD(b.datum))+' &middot; '+_dfEsc(b.mitarbeiter_name||'--')+' &middot; '+fmtStd(b.netto_gesamt_h||b.netto_arbeit_h)+' h &middot; '+(b.rolle==='va'?'VA':b.rolle==='ws'?'WS':'AR')+'</div>'+
+        '<div style="'+mono+'font-size:8px;color:var(--m);margin-top:3px">freigegeben von '+_dfEsc(b.bh_freigegeben_von||'--')+(b.bh_freigegeben_am?' am '+_dfEsc(fmtD(String(b.bh_freigegeben_am).substring(0,10))):'')+'</div>'+
+        '</div>'+
+        '<div style="display:flex;flex-direction:column;gap:5px;align-items:flex-end">'+
+        '<button class="btn" style="font-size:10px;padding:5px 9px" '+tsAttr('freigabeAnsehen(\''+_dfEsc(id)+'\')')+'>Ansehen (PDF)</button>'+
+        '<button class="btn btn-r" style="font-size:10px;padding:5px 9px" '+tsAttr('freigabeZurueck(\''+_dfEsc(id)+'\')')+'>Freigabe zurueck</button>'+
+        '</div></div>';
+    }).join('')+'</div>';
+}
+function fggMarkieren(id,an){if(an)_fggMark[String(id)]=true;else delete _fggMark[String(id)];fggAktionRender();
+  // Rahmen der Karte ohne Neuaufbau anpassen (Liste springt sonst nach oben)
+  const cb=document.activeElement;if(cb&&cb.closest){const k=cb.closest('div[style*="border-radius"]');if(k)k.style.borderColor=an?'var(--sky)':'var(--gd)';}
+}
+function fggAlle(an){
+  if(an)fggSichtbar().forEach(function(b){_fggMark[String(b.id)]=true;});else _fggMark={};
+  fggRender();
+}
+function fggAktionRender(){
+  const el=document.getElementById('fgg-aktion');if(!el)return;
+  const n=Object.keys(_fggMark).length;
+  el.innerHTML='<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">'+
+    '<button class="btn" style="font-size:11px" '+tsAttr('fggAlle(true)')+'>Alle (sichtbaren) markieren</button>'+
+    '<button class="btn" style="font-size:11px" '+tsAttr('fggAlle(false)')+'>Markierung aufheben</button>'+
+    '<button class="btn btn-sky" style="font-size:11px'+(n?'':';opacity:.5')+'" '+tsAttr('fggExportieren()')+'>Markierte exportieren ('+n+')</button>'+
+    '<button class="btn btn-r" style="font-size:11px'+(n?'':';opacity:.5')+'" '+tsAttr('fggZuruecknehmen()')+'>Freigabe zuruecknehmen ('+n+')</button>'+
+    '</div>';
+}
+async function fggZuruecknehmen(){
+  const ids=Object.keys(_fggMark);
+  if(!ids.length){toast('Bitte zuerst Berichte markieren','info');return;}
+  if(!confirm('Freigabe fuer '+ids.length+' Bericht'+(ids.length===1?'':'e')+' zuruecknehmen?\n\nDie Berichte stehen danach wieder offen unter Freigabe bzw. Korrektur und fehlen im Export mit "nur freigegebene".\n\nWurde schon nach DATAflor exportiert, bleibt die Buchung dort bestehen - das muss dort von Hand korrigiert werden.'))return;
+  try{
+    let geaendert=0;
+    for(let i=0;i<ids.length;i+=200){
+      const r=await sb.from(tblBerichte()).update({bh_freigegeben:false,bh_freigegeben_von:null,bh_freigegeben_am:null}).in('id',ids.slice(i,i+200)).select('id');
+      if(r.error)throw r.error;
+      geaendert+=(r.data||[]).length;
+    }
+    berichteZwischenstandLeeren();
+    _fggMark={};
+    if(geaendert<ids.length)toast('Nur '+geaendert+' von '+ids.length+' zurueckgenommen (Rest nicht gefunden oder keine Berechtigung)','err');
+    else toast('Freigabe fuer '+geaendert+' Bericht'+(geaendert===1?'':'e')+' zurueckgenommen','info');
+  }catch(e){
+    console.error('Freigabe zuruecknehmen (Freigegeben) fehlgeschlagen:',e);
+    toast('Freigabe zuruecknehmen fehlgeschlagen: '+(e.message||String(e)),'err');
+  }
+  fggLaden();
+}
+// Markierte Berichte im Export vorauswaehlen (Monat und "nur freigegebene" werden mit gesetzt)
+var _expVorauswahl=null;
+function fggExportieren(){
+  const ids=Object.keys(_fggMark);
+  if(!ids.length){toast('Bitte zuerst Berichte markieren','info');return;}
+  const m={};ids.forEach(function(i){m[i]=true;});
+  _expVorauswahl={ids:m,monat:(document.getElementById('fgg-monat')||{}).value||''};
+  showAdminTab('exp');
 }
 function freiMehr(){freiLimit+=10;ladeFreigabe();}
 
@@ -2457,7 +2740,7 @@ async function freigabeErteilen(id){
     console.error('Arbeitszeitpruefung fehlgeschlagen:',azErr);
     azTxt='\n\nHinweis: Die Arbeitszeitpruefung konnte nicht ausgefuehrt werden ('+(azErr.message||String(azErr))+').';
   }
-  if(!confirm('Diesen Bericht final fuer die Buchhaltung freigeben?'+azTxt))return;
+  if(!confirm('Diesen Bericht final fuer die Buchhaltung freigeben?'+tbFehlerHinweis(id)+azTxt))return;
   const upd={bh_freigegeben:true,bh_freigegeben_von:currentUser.name,bh_freigegeben_am:new Date().toISOString()};
   // Unterschrift fuers Bauleiter-Feld: hat schon jemand (Bauleiter) gezeichnet -> bleibt.
   // Sonst setzt der Freigebende (Buchhaltung/Admin) seine Unterschrift dort ein.
@@ -3754,35 +4037,99 @@ function azConfirmText(liste,datum){
   return t;
 }
 
+// Export (v30, 15.12.2026): Hauptweg = DATAflor NK-Import komplett (Lohn + Geraete, Vorlage vom 09.12.).
+// Die frueheren Dateien (CSV Buchhaltung, Dataflor CSV, erster NK-Import) stehen unter "Weitere Exporte".
+// Neu: Auswahl einzelner Berichte - es geht nur raus, was angehakt ist (auswahl = null: alle im Zeitraum).
+var _expAuswahl=null,_expAuswahlOffen=false;
 async function renderAdminExp(){
   berichteZwischenstandLeeren();
   const el=document.getElementById('apanel-exp');
   const heute=new Date();
-  const monat=heute.getFullYear()+'-'+('0'+(heute.getMonth()+1)).slice(-2);
+  let monat=heute.getFullYear()+'-'+('0'+(heute.getMonth()+1)).slice(-2);
+  _expAuswahl=null;_expAuswahlOffen=false;
+  const vor=_expVorauswahl;_expVorauswahl=null;
+  if(vor){if(vor.monat&&expMonatsGrenzen(vor.monat))monat=vor.monat;_expAuswahl=vor.ids;_expAuswahlOffen=true;}
   const mg=expMonatsGrenzen(monat);
-  el.innerHTML='<div class="a-sec"><div class="a-sec-title">Buchhaltungs-Export</div>'+
+  const klein='font-size:10px;color:var(--m);line-height:1.5;margin-top:6px';
+  const haken=function(id,txt,an,chg){return '<label style="display:flex;align-items:center;gap:8px;font-size:11px;color:var(--c);margin:0;cursor:pointer"><input type="checkbox" id="'+id+'"'+(an?' checked':'')+' style="width:16px;height:16px"'+(chg?' onchange="'+chg+'"':'')+'> '+txt+'</label>';};
+  el.innerHTML='<div class="a-sec"><div class="a-sec-title">Export - Zeitraum und Auswahl</div>'+
     '<div class="row"><div class="fg w33"><label>Monat</label><input type="month" id="exp-monat" value="'+monat+'" onchange="expMonatSetzen()"></div>'+
     '<div class="fg w33"><label>Von</label><input type="date" id="exp-von" value="'+mg.von+'" onchange="expZeitraumGeaendert()"></div>'+
     '<div class="fg w33"><label>Bis</label><input type="date" id="exp-bis" value="'+mg.bis+'" onchange="expZeitraumGeaendert()"></div></div>'+
-    '<div class="row"><div class="fg w50"><label>Projekt</label><select id="exp-f-proj" onchange="expAufstellungRender()"><option value="">Alle Projekte</option></select></div>'+
-    '<div class="fg w50"><label>Mitarbeiter</label><select id="exp-f-ma" onchange="expAufstellungRender()"><option value="">Alle Mitarbeiter</option></select></div></div>'+
-    '<label style="display:flex;align-items:center;gap:8px;font-size:11px;color:var(--c);margin-bottom:10px;cursor:pointer"><input type="checkbox" id="exp-nur-frei" checked style="width:16px;height:16px" onchange="expZeitraumGeaendert()"> Nur von der Buchhaltung freigegebene Berichte exportieren</label>'+
-    '<div style="display:flex;gap:6px;flex-wrap:wrap">'+
-    '<button class="btn btn-sky" ontouchstart="tsTap(event,this,function(){expBuchhaltungCSV()})" onclick="tsKlick(function(){expBuchhaltungCSV()})">CSV Buchhaltung</button>'+
-    '<button class="btn btn-e" ontouchstart="tsTap(event,this,function(){expDFCSVAdmin()})" onclick="tsKlick(function(){expDFCSVAdmin()})">Dataflor CSV</button>'+
-    '<button class="btn btn-sky" ontouchstart="tsTap(event,this,function(){expNKImport()})" onclick="tsKlick(function(){expNKImport()})">DATAflor NK-Import (XML)</button></div>'+
-    '<div style="font-size:10px;color:var(--m);line-height:1.5;margin-top:6px">CSV Buchhaltung: eine Zeile je Mitarbeiter, Tag und Projekt (aus den Zeiten der Vorarbeiter-Berichte plus eigene Berichte), mit Fahrzeit. Die Filter Projekt und Mitarbeiter gelten fuer die Aufstellung unten und fuer alle drei Dateien.</div>'+
-    '<div class="row" style="margin-top:8px"><div class="fg w50"><label>Fallback-Lohnart (DATAflor)</label><input id="exp-lohnart" inputmode="numeric" value="'+LOHNART_ARBEIT+'" placeholder="z.B. '+LOHNART_ARBEIT+'"></div>'+
-    '<div class="fg w50" style="display:flex;align-items:flex-end"><label style="display:flex;align-items:center;gap:8px;font-size:11px;color:var(--c);margin:0;cursor:pointer"><input type="checkbox" id="exp-nk-zeiten" checked style="width:16px;height:16px"> Von/Bis-Zeiten ausgeben</label></div></div>'+
-    '<div style="font-size:10px;color:var(--m);line-height:1.5;margin-top:6px">NK-Import erzeugt eine schema-valide XML (DFNKImport) fuer den Digitalen Posteingang - eine Buchung je Mitarbeiter, Tag, Projekt und Lohnart. Lohnart '+LOHNART_ARBEIT+' = Arbeitszeit inkl. Fahrtstunden, '+LOHNART_AZUBI+' = Azubi, '+LOHNART_NACHT+' = Nachtarbeit 22-5 Uhr (wird aus der Arbeitszeit herausgerechnet, kein Zuschlag). Bei geteilten Schichten werden keine Von/Bis-Zeiten uebergeben, nur die Stunden. Nur Zeilen mit LV-Nummer und Personalnummer werden verbucht; alles als Taglohn. Lohnarten und Personalnummern muessen im DATAflor BUSINESS existieren.</div></div>'+
-    '<div class="a-sec"><div class="a-sec-title">DATAflor NK komplett (Lohn + Geraete)</div>'+
-    '<div class="row"><div class="fg w50"><label>Lohnart Fahrzeit (leer = in der Arbeitszeit wie bisher)</label><input id="exp-fahrt-lohnart" inputmode="numeric" placeholder="leer"></div>'+
-    '<div class="fg w50" style="display:flex;align-items:flex-end"><label style="display:flex;align-items:center;gap:8px;font-size:11px;color:var(--c);margin:0;cursor:pointer"><input type="checkbox" id="exp-nk-geraete" checked style="width:16px;height:16px"> Maschinenstunden als Geraete-Buchungen</label></div></div>'+
-    '<button class="btn btn-sky" '+tsAttr('expNKKomplett()')+'>DATAflor NK komplett (XML)</button>'+
-    '<div style="font-size:10px;color:var(--m);line-height:1.5;margin-top:6px">Nach DATAflor-Schnittstellenbeschreibung NK-Import (Stand 27.04.2023): Lohn- und Geraetebuchungen in einer Datei, je Buchung eine Kennung (erscheint in DATAflor-Fehlermeldungen) und eine Bemerkung, Laengen geprueft, Buchungen mit 0 Stunden weggelassen. Zeitraum, Freigabe-Haken, Filter, Fallback-Lohnart und Von/Bis-Haken von oben gelten. Nach dem Export steht hier ein Pruefbericht.</div>'+
+    '<div class="row"><div class="fg w50"><label>Projekt</label><select id="exp-f-proj" onchange="expAufstellungRender();expAuswahlKopf()"><option value="">Alle Projekte</option></select></div>'+
+    '<div class="fg w50"><label>Mitarbeiter</label><select id="exp-f-ma" onchange="expAufstellungRender();expAuswahlKopf()"><option value="">Alle Mitarbeiter</option></select></div></div>'+
+    '<div style="margin-bottom:10px">'+haken('exp-nur-frei','Nur von der Buchhaltung freigegebene Berichte exportieren',true,'expZeitraumGeaendert()')+'</div>'+
+    '<div id="exp-auswahl-kopf"></div><div id="exp-auswahl-liste"></div></div>'+
+    '<div class="a-sec"><div class="a-sec-title">DATAflor NK-Import (Lohn + Geraete)</div>'+
+    '<div class="row"><div class="fg w50"><label>Fallback-Lohnart (DATAflor)</label><input id="exp-lohnart" inputmode="numeric" value="'+LOHNART_ARBEIT+'" placeholder="z.B. '+LOHNART_ARBEIT+'"></div>'+
+    '<div class="fg w50"><label>Lohnart Fahrzeit (leer = in der Arbeitszeit wie bisher)</label><input id="exp-fahrt-lohnart" inputmode="numeric" placeholder="leer"></div></div>'+
+    '<div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:10px">'+haken('exp-nk-zeiten','Von/Bis-Zeiten ausgeben',true,'')+haken('exp-nk-geraete','Maschinenstunden als Geraete-Buchungen',true,'')+'</div>'+
+    '<button class="btn btn-sky" style="width:100%;justify-content:center;font-size:13px;padding:12px" '+tsAttr('expNKKomplett()')+'>DATAflor NK-Import erstellen (XML)</button>'+
+    '<div style="'+klein+'">Nach DATAflor-Schnittstellenbeschreibung NK-Import (Stand 27.04.2023): Lohn- und Geraetebuchungen in einer Datei, je Buchung eine Kennung (erscheint in DATAflor-Fehlermeldungen) und eine Bemerkung, Laengen geprueft, Buchungen mit 0 Stunden weggelassen. Es gelten Zeitraum, Freigabe-Haken, Filter und die Berichtsauswahl von oben. Lohnart '+LOHNART_ARBEIT+' = Arbeitszeit, '+LOHNART_AZUBI+' = Azubi, '+LOHNART_NACHT+' = Nachtarbeit 22-5 Uhr. Nach dem Export steht hier ein Pruefbericht.</div>'+
     '<div id="exp-nk2-bericht" style="margin-top:8px"></div></div>'+
+    '<details class="a-sec" style="cursor:pointer"><summary class="a-sec-title" style="cursor:pointer">Weitere Exporte (CSV, erster NK-Import) &#9662;</summary>'+
+    '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">'+
+    '<button class="btn btn-sky" '+tsAttr('expBuchhaltungCSV()')+'>CSV Buchhaltung</button>'+
+    '<button class="btn btn-e" '+tsAttr('expDFCSVAdmin()')+'>Dataflor CSV</button>'+
+    '<button class="btn" '+tsAttr('expNKImport()')+'>DATAflor NK-Import (XML, erste Fassung)</button></div>'+
+    '<div style="'+klein+'">CSV Buchhaltung: eine Zeile je Mitarbeiter, Tag und Projekt (aus den Zeiten der Vorarbeiter-Berichte plus eigene Berichte), mit Fahrzeit. Dataflor CSV: dieselben Zeilen im bisherigen Spaltenformat. Erster NK-Import: nur Lohnbuchungen, eine je Mitarbeiter, Tag, Projekt und Lohnart (Fallback-Lohnart und Von/Bis-Haken von oben). Fuer alle gelten Zeitraum, Filter und Berichtsauswahl.</div></details>'+
     '<div class="a-sec"><div class="a-sec-title">Aufstellung Stunden je Monat, Mitarbeiter und Projekt</div><div id="exp-stats"><div class="empty"><div class="spin"></div></div></div></div>';
   expAufstellungLaden();
+}
+// Reine Funktion: Berichte fuer die Auswahlliste (nach Projekt-/Mitarbeiter-Filter: nur Berichte mit passenden Zeilen)
+function expAuswahlBerichte(berichte,zeilen){
+  const mitZeilen={};(zeilen||[]).forEach(function(z){mitZeilen[String(z.berichtId)]=(mitZeilen[String(z.berichtId)]||0)+(parseFloat(z.gesamtH)||0);});
+  return (berichte||[]).filter(function(b){return mitZeilen[String(b.id)]!==undefined;}).map(function(b){return {b:b,h:Math.round(mitZeilen[String(b.id)]*100)/100};})
+    .sort(function(x,y){return String(y.b.datum).localeCompare(String(x.b.datum))||String(x.b.mitarbeiter_name||'').localeCompare(String(y.b.mitarbeiter_name||''));});
+}
+function expAuswahlKandidaten(){
+  const pSel=document.getElementById('exp-f-proj'),mSel=document.getElementById('exp-f-ma');
+  return expAuswahlBerichte(_expBerichte,expFilterZeilen(_expZeilen||[],pSel?pSel.value:'',mSel?mSel.value:''));
+}
+function expAuswahlRender(){expAuswahlKopf();expAuswahlListe();}
+function expAuswahlKopf(){
+  const el=document.getElementById('exp-auswahl-kopf');if(!el)return;
+  if(!_expZeilen){el.innerHTML='';return;}
+  const k=expAuswahlKandidaten();
+  const n=_expAuswahl?k.filter(function(e){return !!_expAuswahl[String(e.b.id)];}).length:k.length;
+  el.innerHTML='<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">'+
+    '<button class="btn '+(!_expAuswahl?'btn-sky':'')+'" style="font-size:11px" '+tsAttr('expAuswahlModus(false)')+'>Alle Berichte ('+k.length+')</button>'+
+    '<button class="btn '+(_expAuswahl?'btn-sky':'')+'" style="font-size:11px" '+tsAttr('expAuswahlModus(true)')+'>Nur ausgewaehlte'+(_expAuswahl?' ('+n+')':'')+'</button>'+
+    (_expAuswahl?'<button class="btn" style="font-size:11px" '+tsAttr('expAuswahlListeAuf()')+'>'+(_expAuswahlOffen?'Liste zuklappen':'Auswahl bearbeiten')+'</button>':'')+
+    '</div>'+
+    '<div style="font-size:10px;color:var(--m);line-height:1.5;margin-top:4px">'+(_expAuswahl?'Exportiert werden nur die angehakten Berichte ('+n+' von '+k.length+').':'Exportiert werden alle Berichte im Zeitraum mit den Filtern oben.')+'</div>';
+}
+function expAuswahlModus(nurAusgewaehlt){
+  if(nurAusgewaehlt){if(!_expAuswahl){_expAuswahl={};}_expAuswahlOffen=true;}
+  else{_expAuswahl=null;_expAuswahlOffen=false;}
+  expAuswahlRender();expAufstellungRender();
+}
+function expAuswahlListeAuf(){_expAuswahlOffen=!_expAuswahlOffen;expAuswahlRender();}
+function expAuswahlListe(){
+  const el=document.getElementById('exp-auswahl-liste');if(!el)return;
+  if(!_expAuswahl||!_expAuswahlOffen||!_expZeilen){el.innerHTML='';return;}
+  const k=expAuswahlKandidaten();
+  if(!k.length){el.innerHTML='<div style="color:var(--m);font-size:11px;padding:8px">Keine Berichte im Zeitraum mit diesen Filtern</div>';return;}
+  const mono='font-family:\'IBM Plex Mono\',monospace;';
+  el.innerHTML='<div style="display:flex;gap:6px;margin:8px 0"><button class="btn" style="font-size:10px" '+tsAttr('expAuswahlAlle(true)')+'>Alle anhaken</button><button class="btn" style="font-size:10px" '+tsAttr('expAuswahlAlle(false)')+'>Alle abhaken</button></div>'+
+    '<div style="max-height:340px;overflow-y:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--b);border-radius:var(--rad)">'+
+    k.map(function(e){
+      const b=e.b,id=String(b.id),an=!!_expAuswahl[id];
+      return '<label style="display:flex;gap:10px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--b);cursor:pointer">'+
+        '<input type="checkbox" '+(an?'checked ':'')+'style="width:20px;height:20px;flex-shrink:0" onchange="expAuswahlSetze(\''+_dfEsc(id)+'\',this.checked)">'+
+        '<span style="flex:1;min-width:0"><span style="font-size:12px;color:var(--c)">'+_dfEsc(fmtD(b.datum))+' &middot; '+_dfEsc(b.mitarbeiter_name||'--')+'</span><br>'+
+        '<span style="'+mono+'font-size:9px;color:var(--m)">'+getProjektLabel(b.projekt_id||b.projekt_nr||'')+' &middot; '+expZahl(e.h)+' h &middot; '+(b.rolle==='va'?'VA':b.rolle==='ws'?'WS':'AR')+' &middot; '+(b.bh_freigegeben?'freigegeben':'<span style="color:var(--r)">nicht freigegeben</span>')+'</span></span></label>';
+    }).join('')+'</div>';
+}
+function expAuswahlSetze(id,an){
+  if(!_expAuswahl)_expAuswahl={};
+  if(an)_expAuswahl[String(id)]=true;else delete _expAuswahl[String(id)];
+  expAuswahlKopf();expAufstellungRender();
+}
+function expAuswahlAlle(an){
+  if(!_expAuswahl)_expAuswahl={};
+  expAuswahlKandidaten().forEach(function(e){if(an)_expAuswahl[String(e.b.id)]=true;else delete _expAuswahl[String(e.b.id)];});
+  expAuswahlRender();expAufstellungRender();
 }
 
 // ══════ BUCHHALTUNGS-EXPORT: Zeilen je Mitarbeiter (nicht je Bericht) ══════
@@ -3793,7 +4140,7 @@ let _expBusy=false;
 let _expLetzterExport=0;
 // Zwischenstand von Export und Zeiten verwerfen. Aufruf nach jeder Freigabe/Ruecknahme und beim
 // Oeffnen der Tabs Export und Zeiten - sonst zeigte der Export bis zum Neuladen der Seite den alten Stand.
-function berichteZwischenstandLeeren(){_expZeilen=null;_expKey='';_expBerichte=[];_bhZeilen=null;_bhKey='';}
+function berichteZwischenstandLeeren(){_expZeilen=null;_expKey='';_expBerichte=[];_bhZeilen=null;_bhKey='';_tbPruef=null;}
 function expNorm(s){return String(s==null?'':s).toLowerCase().replace(/\s+/g,' ').trim();}
 // Uhrzeit einheitlich als HH:MM (Datenbank-Zeitfelder liefern HH:MM:SS, die Zeiterfassung HH:MM)
 function expHHMM(s){
@@ -3966,6 +4313,7 @@ async function expHoleZeilen(){
   return _expZeilen;
 }
 function expMonatSetzen(){
+  _expAuswahl=null;
   const g=expMonatsGrenzen(document.getElementById('exp-monat').value);
   if(!g){toast('Bitte einen Monat waehlen (Format JJJJ-MM)','err');return;}
   document.getElementById('exp-von').value=g.von;
@@ -3973,6 +4321,7 @@ function expMonatSetzen(){
   expAufstellungLaden();
 }
 function expZeitraumGeaendert(){
+  _expAuswahl=null;
   // Von/Bis von Hand geaendert: Monatsfeld nur stehen lassen, wenn es noch genau passt
   const mEl=document.getElementById('exp-monat');
   const g=mEl?expMonatsGrenzen(mEl.value):null;
@@ -3989,6 +4338,7 @@ async function expAufstellungLaden(){
     await expHoleZeilen();
     expFilterOptionen();
     expAufstellungRender();
+    expAuswahlRender();
   }catch(e){
     console.error('Export-Aufstellung fehlgeschlagen:',e);
     const z2=document.getElementById('exp-stats')||ziel; // Panel kann inzwischen neu aufgebaut sein
@@ -4019,7 +4369,15 @@ function expFilterOptionen(){
 }
 function expAktFilter(){
   const pSel=document.getElementById('exp-f-proj'),mSel=document.getElementById('exp-f-ma');
-  return expFilterZeilen(_expZeilen||[],pSel?pSel.value:'',mSel?mSel.value:'');
+  return expAuswahlFiltern(expFilterZeilen(_expZeilen||[],pSel?pSel.value:'',mSel?mSel.value:''),_expAuswahl);
+}
+// Reine Funktion: nur Zeilen der ausgewaehlten Berichte (auswahl = null: alle)
+function expAuswahlFiltern(zeilen,auswahl){
+  if(!auswahl)return zeilen;
+  return zeilen.filter(function(z){return !!auswahl[String(z.berichtId)];});
+}
+function expAktBerichte(){
+  return (_expBerichte||[]).filter(function(b){return !_expAuswahl||!!_expAuswahl[String(b.id)];});
 }
 function expAufstellungRender(){
   const ziel=document.getElementById('exp-stats');
@@ -4211,7 +4569,7 @@ async function expNKKomplett(){
     expFilterOptionen();
     const pSel=document.getElementById('exp-f-proj'),mSel=document.getElementById('exp-f-ma');
     const z=expAktFilter();
-    const erg=nkKomplettBauen(z,_expBerichte,{fallback:fallback,fahrtLohnart:fahrtLohnart,
+    const erg=nkKomplettBauen(z,expAktBerichte(),{fallback:fallback,fahrtLohnart:fahrtLohnart,
       mitZeiten:(document.getElementById('exp-nk-zeiten')||{checked:true}).checked,
       mitGeraeten:(document.getElementById('exp-nk-geraete')||{checked:true}).checked,
       maIdx:bhMaIndex(),projekte:PROJEKTE_ALLE&&PROJEKTE_ALLE.length?PROJEKTE_ALLE:PROJEKTE,geraeteListe:GERAETE,
