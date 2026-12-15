@@ -888,8 +888,10 @@ body.bas-nach .content{padding-bottom:180px;}
   </div>
   <div class="ab-seg" id="admin-bereiche"></div>
   <div class="admin-tabs">
-    <div class="admin-tab" id="atab-bhz" ontouchstart="tsTap(event,this,function(){showAdminTab('bhz')})" onclick="tsKlick(function(){showAdminTab('bhz')})">Zeiten</div>
     <div class="admin-tab act" id="atab-frei" ontouchstart="tsTap(event,this,function(){showAdminTab('frei')})" onclick="tsKlick(function(){showAdminTab('frei')})">Freigabe</div>
+    <div class="admin-tab" id="atab-korr" ontouchstart="tsTap(event,this,function(){showAdminTab('korr')})" onclick="tsKlick(function(){showAdminTab('korr')})">Korrektur</div>
+    <div class="admin-tab" id="atab-fgg" ontouchstart="tsTap(event,this,function(){showAdminTab('fgg')})" onclick="tsKlick(function(){showAdminTab('fgg')})">Freigegeben</div>
+    <div class="admin-tab" id="atab-bhz" ontouchstart="tsTap(event,this,function(){showAdminTab('bhz')})" onclick="tsKlick(function(){showAdminTab('bhz')})">Zeiten</div>
     <div class="admin-tab" id="atab-arch" ontouchstart="tsTap(event,this,function(){showAdminTab('arch')})" onclick="tsKlick(function(){showAdminTab('arch')})">Ordner</div>
     <div class="admin-tab" id="atab-ma" ontouchstart="tsTap(event,this,function(){showAdminTab('ma')})" onclick="tsKlick(function(){showAdminTab('ma')})">Mitarbeiter</div>
     <div class="admin-tab" id="atab-proj" ontouchstart="tsTap(event,this,function(){showAdminTab('proj')})" onclick="tsKlick(function(){showAdminTab('proj')})">Projekte</div>
@@ -910,6 +912,8 @@ body.bas-nach .content{padding-bottom:180px;}
   <div class="admin-content">
     <div class="admin-panel" id="apanel-bhz"></div>
     <div class="admin-panel act" id="apanel-frei"></div>
+    <div class="admin-panel" id="apanel-korr"></div>
+    <div class="admin-panel" id="apanel-fgg"></div>
     <div class="admin-panel" id="apanel-arch"></div>
     <div class="admin-panel" id="apanel-ma"></div>
     <div class="admin-panel" id="apanel-proj"></div>
@@ -1074,14 +1078,15 @@ body.bas-nach .content{padding-bottom:180px;}
 
 <div id="mo-erst-login" style="position:fixed;inset:0;background:rgba(0,0,0,.9);z-index:700;display:none;align-items:center;justify-content:center;padding:16px;">
   <div style="background:var(--s1);border:2px solid var(--gd);border-radius:8px;padding:24px;width:min(540px,95vw);max-height:92vh;overflow-y:auto">
-    <div style="font-weight:700;font-size:18px;color:var(--c);margin-bottom:6px">Willkommen zur Testphase</div>
-    <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--m);margin-bottom:16px;letter-spacing:1px">KLEI TAGESBERICHTE - PILOTPHASE</div>
+    <div style="font-weight:700;font-size:18px;color:var(--c);margin-bottom:6px">Datenschutz-Information</div>
+    <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--m);margin-bottom:16px;letter-spacing:1px">BITTE EINMAL LESEN UND BESTAETIGEN</div>
     <div id="erst-login-content" style="font-size:13px;line-height:1.6;color:var(--t);margin-bottom:16px"></div>
     <div style="display:flex;gap:8px;align-items:center;margin-bottom:14px;background:var(--s3);padding:10px 12px;border-radius:6px;border:1px solid var(--b)">
       <input type="checkbox" id="dsg-cb" style="width:20px;height:20px;flex-shrink:0;accent-color:var(--g)">
-      <label for="dsg-cb" style="font-size:12px;color:var(--t);cursor:pointer;letter-spacing:0;text-transform:none;font-family:'IBM Plex Sans',sans-serif">Ich habe die Informationen zur Datenverarbeitung gelesen und nehme an der Testphase teil.</label>
+      <label for="dsg-cb" style="font-size:12px;color:var(--t);cursor:pointer;letter-spacing:0;text-transform:none;font-family:'IBM Plex Sans',sans-serif">Ich habe die Datenschutz-Information gelesen.</label>
     </div>
     <button class="btn btn-p" style="width:100%;padding:14px;font-size:14px" ontouchstart="tsTap(event,this,function(){bestaetigeDatenschutz()})" onclick="tsKlick(function(){bestaetigeDatenschutz()})">Bestaetigen und fortfahren</button>
+    <button class="btn" style="width:100%;margin-top:8px;font-size:12px" ontouchstart="tsTap(event,this,function(){document.getElementById('mo-erst-login').style.display='none';doLogout()})" onclick="tsKlick(function(){document.getElementById('mo-erst-login').style.display='none';doLogout()})">Abmelden</button>
   </div>
 </div>
 
@@ -1195,7 +1200,12 @@ const FIRMA_LOGO='https://www.klei-sportplatzbau.de/images/logos/KLEI_LOGO_FARBI
 const FIRMA_LOGO_DATA='data:image/png;base64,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';
 
 const{createClient}=supabase;
-const sb=createClient(SUPA_URL,SUPA_KEY);
+// Seit v22 (Auth + RLS): persoenliche Anmeldung ueber Supabase Auth. Die Sitzung bleibt im Browser gespeichert,
+// bis "Abmelden" getippt wird (Entscheidung E2, 14.12.2026) - fuer alle Rollen gleich, auch Werkstatt.
+const sb=createClient(SUPA_URL,SUPA_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false,storageKey:'klei-anmeldung'}});
+const ANMELDUNG_DOMAIN='@ma.klei-app.de';
+// Mitarbeiternummer -> Konto-Adresse. Muss genau intern.klei_mail() in der Datenbank entsprechen.
+function kleiMail(nr){return 'ma-'+String(nr==null?'':nr).trim().replace(/[^A-Za-z0-9]/g,'-').toLowerCase()+ANMELDUNG_DOMAIN;}
 
 const TAETIGKEITEN=['Vorbereitung','Baustelle allgemein','Abbruch','Erdarbeiten','Entwaesserung','Elektro','Unterbau','Einfassung','Wegebau','Treppen','Mauern','Vegetation','Rasen','Pflege'];
 const TAETIGKEITEN_WS=['Werkstatt allgemein','Oelwechsel','Reparatur','Wartung','Inspektion','Reifenwechsel','Reinigung','Reparaturfahrt','Sonstiges'];
@@ -1360,85 +1370,84 @@ applyTheme();
 const DSG_KONTAKT_NAME='Florian Klei';
 const DSG_KONTAKT_MAIL='f.klei@klei-galabau.de';
 
+// ══════ DATENSCHUTZ-INFORMATION (v24, 14.12.2026) ══════
+// Neue Fassung fuer den Start im Januar. ENTWURF von Claude aus dem technischen Stand - vor dem Rollout von
+// Geschaeftsfuehrung/Datenschutz pruefen lassen (keine Rechtsberatung). Solange DSG_ENTWURF=true:
+// Text ist im Profil sichtbar (mit Entwurf-Hinweis), aber niemand muss ihn bestaetigen.
+// Fertig: DSG_ENTWURF=false setzen. Neue Fassung spaeter: DSG_FASSUNG aendern -> alle bestaetigen einmal neu.
+const DSG_FASSUNG='2027-01';
+const DSG_ENTWURF=true;
+function dsgAbschnitt(nr,titel){return '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:10px;color:var(--gl);letter-spacing:1.5px;text-transform:uppercase;margin:14px 0 6px">'+nr+'. '+titel+'</div>';}
 function getDatenschutzHTML(){
   return ''+
   '<div style="font-size:13px;line-height:1.7;color:var(--t)">'+
-  '<div style="background:var(--s3);border:1px solid var(--b);border-radius:6px;padding:12px;margin-bottom:14px">'+
-  '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:9px;color:var(--m);letter-spacing:1.5px;margin-bottom:4px">TESTPHASE</div>'+
-  '<div style="font-size:12px;color:var(--c)">Diese App befindet sich in einer mehrwoechigen Pilotphase mit ausgewaehlten Mitarbeitern. Verbesserungen werden laufend in Ruecksprache mit den Nutzern umgesetzt.</div></div>'+
-
-  '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:10px;color:var(--gl);letter-spacing:1.5px;text-transform:uppercase;margin:14px 0 6px">1. Verantwortlich</div>'+
+  (DSG_ENTWURF?'<div style="background:var(--s3);border:1px solid var(--b);border-radius:6px;padding:10px 12px;margin-bottom:14px;font-size:12px"><b>ENTWURF</b> - Diese Fassung wird noch geprueft und gilt erst ab dem Start im Januar.</div>':'')+
+  dsgAbschnitt(1,'Verantwortlich')+
   '<div>Friedrich Klei GmbH, Stettiner Str. 14-16, 34225 Baunatal<br>Telefon: +49 (0) 5601 8056</div>'+
-
-  '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:10px;color:var(--gl);letter-spacing:1.5px;text-transform:uppercase;margin:14px 0 6px">2. Welche Daten werden erfasst</div>'+
-  '<ul style="margin-left:18px"><li>Name, Mitarbeiternummer, Qualifikation</li><li>Arbeitszeiten (Beginn, Ende, Pause, Fahrzeiten)</li><li>Eingesetzte Fahrzeuge, Maschinen und Geraete</li><li>Taetigkeitsbeschreibungen und Mengen</li><li>Unterschrift (digital, freiwillig im Profil hinterlegt)</li><li>Fotos der Baustelle (von Vorarbeitern erfasst)</li><li>Projekt- und Baustelleninformationen</li></ul>'+
-
-  '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:10px;color:var(--gl);letter-spacing:1.5px;text-transform:uppercase;margin:14px 0 6px">3. Sprachaufnahmen</div>'+
-  '<div>Die App enthaelt <b>keine Spracheingabe</b>. Es werden keine Sprachaufnahmen erstellt, gespeichert oder uebertragen.</div>'+
-
-  '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:10px;color:var(--gl);letter-spacing:1.5px;text-transform:uppercase;margin:14px 0 6px">4. Wo werden die Daten gespeichert</div>'+
-  '<ul style="margin-left:18px"><li><b>Supabase</b> (Datenbank, Server in Irland / EU)</li><li><b>Google Drive</b> (PDF-Archiv, Anbieter: Google LLC, USA)</li><li><b>Outlook / Gmail</b> (E-Mail-Versand der Tagesberichte)</li></ul>'+
-  '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:11px;color:var(--m);margin-top:6px;font-style:italic">Geplant: Migration zu einem firmeneigenen Server in Deutschland.</div>'+
-
-  '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:10px;color:var(--gl);letter-spacing:1.5px;text-transform:uppercase;margin:14px 0 6px">5. Wer hat Zugriff</div>'+
-  '<ul style="margin-left:18px"><li><b>Geschaeftsfuehrung / Verwaltung</b>: Vollzugriff auf alle Berichte</li><li><b>Vorarbeiter</b>: Eigene Berichte und Berichte der zugeordneten Arbeiter</li><li><b>Arbeiter</b>: Nur eigene Berichte</li><li><b>Werkstatt</b>: Nur eigene Werkstattberichte</li></ul>'+
-
-  '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:10px;color:var(--gl);letter-spacing:1.5px;text-transform:uppercase;margin:14px 0 6px">6. Zweck der Verarbeitung</div>'+
-  '<div>Erfassung von Arbeitszeiten, Dokumentation der Baustellenleistung, Materialnachweise, Lohnabrechnung sowie Erfuellung gesetzlicher Aufzeichnungspflichten (insbesondere Arbeitszeitgesetz und HGB).</div>'+
-
-  '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:10px;color:var(--gl);letter-spacing:1.5px;text-transform:uppercase;margin:14px 0 6px">7. Rechtsgrundlage</div>'+
-  '<div>Art. 6 Abs. 1 lit. b und c DSGVO (Vertragserfuellung und gesetzliche Pflichten), &sect; 26 BDSG (Beschaeftigtendatenschutz).</div>'+
-
-  '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:10px;color:var(--gl);letter-spacing:1.5px;text-transform:uppercase;margin:14px 0 6px">8. Speicherdauer</div>'+
-  '<div>Daten werden gemaess gesetzlicher Aufbewahrungsfristen gespeichert:<br>- Arbeitszeitnachweise: mindestens 2 Jahre<br>- Geschaeftsunterlagen / Buchungsbelege: 6 bis 10 Jahre (HGB / AO)<br>- Personalakten: nach Beendigung des Arbeitsverhaeltnisses + Aufbewahrungsfrist</div>'+
-
-  '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:10px;color:var(--gl);letter-spacing:1.5px;text-transform:uppercase;margin:14px 0 6px">9. Ihre Rechte</div>'+
+  dsgAbschnitt(2,'Wofuer die App da ist')+
+  '<div>Erfassung der Arbeitszeiten, Dokumentation der Baustellen und Werkstattarbeiten, Material- und Mengennachweise, Lohnabrechnung, Abrechnung mit Auftraggebern sowie Erfuellung gesetzlicher Aufzeichnungspflichten (insbesondere Arbeitszeitgesetz, HGB, AO).</div>'+
+  dsgAbschnitt(3,'Welche Daten')+
+  '<ul style="margin-left:18px">'+
+  '<li>Name, Mitarbeiternummer, Kuerzel, Qualifikation, Rolle in der App</li>'+
+  '<li>Arbeitszeiten: Beginn, Ende, Pause, Fahrzeit, Projekt/Baustelle</li>'+
+  '<li>Eingesetzte Fahrzeuge, Maschinen und Geraete; in der Werkstatt, welches Geraet an wen ausgegeben ist</li>'+
+  '<li>Taetigkeiten, Mengen, Lieferungen, Maengel, Bemerkungen</li>'+
+  '<li>Fotos der Baustelle (von Vorarbeitern aufgenommen)</li>'+
+  '<li>Unterschrift (freiwillig im Profil hinterlegt)</li>'+
+  '<li>Anmeldung: Mitarbeiternummer und Passwort - das Passwort nur verschluesselt, es kann von niemandem gelesen werden</li>'+
+  '<li>Korrekturen durch das Buero: wer wann welches Feld geaendert hat (steht auch im PDF des Berichts)</li>'+
+  '<li>Zeitpunkt deiner Bestaetigung dieser Information</li>'+
+  '</ul>'+
+  '<div style="margin-top:6px">Die App macht <b>keine Sprachaufnahmen</b>, verwendet <b>keine kuenstliche Intelligenz</b> und erfasst <b>keinen Standort</b>.</div>'+
+  dsgAbschnitt(4,'Wo die Daten liegen')+
+  '<ul style="margin-left:18px">'+
+  '<li><b>Eigener Server</b> der Firma bei Hetzner Online GmbH, Rechenzentrum Falkenstein (Deutschland): Datenbank mit allen Berichten und Stammdaten, taeglich verschluesselt gesichert</li>'+
+  '<li><b>Google</b> (Google Workspace bzw. Gmail/Drive): Versand der Berichte als PDF per E-Mail, PDF-Ablage und Uebersichtstabelle - bis zur Umstellung auf den eigenen Server</li>'+
+  '<li>Beim Oeffnen der App werden Schriftarten und Programmbibliotheken von Google Fonts, Cloudflare und jsDelivr geladen; dabei wird die IP-Adresse des Geraets an diese Anbieter uebertragen</li>'+
+  '</ul>'+
+  dsgAbschnitt(5,'Wer was sieht')+
+  '<ul style="margin-left:18px">'+
+  '<li><b>Vorarbeiter, Arbeiter, Werkstatt, Azubis</b>: nur die eigenen Berichte und die eigenen Daten; fuer Auswahlfelder die Liste der Kollegen (Nummer, Name, Kuerzel, Qualifikation)</li>'+
+  '<li><b>Projektleiter</b>: alle Berichte zur Abnahme</li>'+
+  '<li><b>Verwaltung / Buchhaltung</b>: alle Berichte zur Freigabe, Abrechnung und Korrektur kleiner Fehler (jede Korrektur wird protokolliert)</li>'+
+  '<li><b>Geschaeftsfuehrung (Admin)</b>: alles</li>'+
+  '<li><b>Werkstatt</b> zusaetzlich: Geraete und deren Ausgabe</li>'+
+  '</ul>'+
+  '<div style="margin-top:6px">Diese Rechte prueft die Datenbank selbst - ohne Anmeldung ist kein Zugriff moeglich. Es gibt keine Leistungsauswertung einzelner Mitarbeiter.</div>'+
+  dsgAbschnitt(6,'Rechtsgrundlage')+
+  '<div>&sect; 26 BDSG und Art. 6 Abs. 1 lit. b und c DSGVO (Durchfuehrung des Arbeitsverhaeltnisses, gesetzliche Pflichten). Unterschrift im Profil: freiwillig.</div>'+
+  dsgAbschnitt(7,'Speicherdauer')+
+  '<div>Nach den gesetzlichen Aufbewahrungsfristen:<br>- Arbeitszeitnachweise: mindestens 2 Jahre<br>- Geschaeftsunterlagen und Buchungsbelege: 6 bis 10 Jahre (HGB / AO)<br>- Danach werden die Daten geloescht.</div>'+
+  dsgAbschnitt(8,'Deine Rechte')+
   '<ul style="margin-left:18px"><li>Auskunft (Art. 15 DSGVO)</li><li>Berichtigung (Art. 16)</li><li>Loeschung (Art. 17)</li><li>Einschraenkung der Verarbeitung (Art. 18)</li><li>Datenuebertragbarkeit (Art. 20)</li><li>Widerspruch (Art. 21)</li><li>Beschwerde bei der Aufsichtsbehoerde (Hessischer Beauftragter fuer Datenschutz und Informationsfreiheit)</li></ul>'+
-
-  '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:10px;color:var(--gl);letter-spacing:1.5px;text-transform:uppercase;margin:14px 0 6px">10. Ansprechperson</div>'+
+  dsgAbschnitt(9,'Ansprechperson')+
   '<div style="background:var(--gg);border:1px solid var(--gd);border-radius:6px;padding:10px 12px"><b>'+DSG_KONTAKT_NAME+'</b><br><a href="mailto:'+DSG_KONTAKT_MAIL+'" style="color:var(--gl);text-decoration:none">'+DSG_KONTAKT_MAIL+'</a></div>'+
-
-  '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:9px;color:var(--m);margin-top:18px;padding-top:12px;border-top:1px solid var(--b);line-height:1.5">Stand: '+new Date().toLocaleDateString('de-DE')+' - Dieser Hinweistext wird laufend aktualisiert und kann jederzeit ueber das Profil eingesehen werden.</div>'+
+  '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:9px;color:var(--m);margin-top:18px;padding-top:12px;border-top:1px solid var(--b);line-height:1.5">Fassung '+DSG_FASSUNG+(DSG_ENTWURF?' (Entwurf)':'')+' - jederzeit im Profil unter &quot;Datenschutz&quot; einsehbar. Bei einer neuen Fassung wird sie einmal neu bestaetigt.</div>'+
   '</div>';
 }
 
 function openDatenschutz(){const el=document.getElementById('datenschutz-content');if(el)el.innerHTML=getDatenschutzHTML();openMo('mo-datenschutz');}
 
-function getErstLoginHTML(){
-  return''+
-  '<p>Du nimmst an der <b>Testphase</b> der neuen KLEI Tagesberichte-App teil. Vielen Dank fuer dein Mitwirken!</p>'+
-  '<p style="margin-top:10px">Mit dieser App erfasst du <b>Arbeitszeiten, Taetigkeiten und Berichte</b>. Die Daten werden zur Lohnabrechnung, Baustellendokumentation und Erfuellung gesetzlicher Pflichten verarbeitet.</p>'+
-  '<div style="background:var(--s3);border:1px solid var(--b);border-radius:6px;padding:10px 12px;margin:12px 0">'+
-  '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:9px;color:var(--m);letter-spacing:1.2px;margin-bottom:6px">KURZ-INFO</div>'+
-  '<div style="font-size:12px;line-height:1.6">'+
-  '- Erfasst werden Name, Stunden, Taetigkeiten, optional Unterschrift und Fotos<br>'+
-  '- Sprachaufnahmen werden <b>nicht</b> gespeichert<br>'+
-  '- Speicherorte: Supabase (EU), Google Drive, Outlook<br>'+
-  '- Speicherdauer gemaess gesetzlicher Aufbewahrungspflichten<br>'+
-  '- Vollzugriff: Geschaeftsfuehrung und Verwaltung'+
-  '</div></div>'+
-  '<p>Die vollstaendigen Informationen findest du jederzeit im <b>Profil</b> unter "Datenschutz".</p>'+
-  '<p style="margin-top:10px">Fragen, Hinweise oder Verbesserungsvorschlaege gerne an:<br><b>'+DSG_KONTAKT_NAME+'</b> - <a href="mailto:'+DSG_KONTAKT_MAIL+'" style="color:var(--gl)">'+DSG_KONTAKT_MAIL+'</a></p>';
+// Pflicht-Bestaetigung nach der Anmeldung (Florian 14.12.): einmal je Fassung, vorher keine Nutzung.
+// Gespeichert in datenschutz_bestaetigungen (SQL v24). Solange DSG_ENTWURF=true wird nichts verlangt.
+async function dsgPruefen(){
+  if(!currentUser||DSG_ENTWURF)return;
+  const r=await sb.from('datenschutz_bestaetigungen').select('id').eq('mitarbeiter_id',currentUser.id).eq('fassung',DSG_FASSUNG).limit(1);
+  if(r.error){console.error('Datenschutz-Bestaetigung nicht pruefbar:',r.error);}
+  else if(r.data&&r.data.length)return;
+  const el=document.getElementById('erst-login-content');
+  if(el)el.innerHTML=getDatenschutzHTML();
+  const cb=document.getElementById('dsg-cb');if(cb)cb.checked=false;
+  document.getElementById('mo-erst-login').style.display='flex';
 }
-
 async function bestaetigeDatenschutz(){
   const cb=document.getElementById('dsg-cb');
-  if(!cb?.checked){toast('Bitte Checkbox bestaetigen','err');return;}
-  if(!currentUser){toast('Fehler: nicht eingeloggt','err');return;}
-  try{
-    await sb.from('mitarbeiter').update({datenschutz_bestaetigt_am:new Date().toISOString()}).eq('id',currentUser.id);
-    currentUser.datenschutz_bestaetigt_am=new Date().toISOString();
-  }catch(e){/* Spalte evtl. noch nicht da - kein Showstopper */}
+  if(!cb||!cb.checked){toast('Bitte das Haekchen setzen','err');return;}
+  if(!currentUser){toast('Fehler: nicht angemeldet','err');return;}
+  const r=await sb.from('datenschutz_bestaetigungen').insert({mitarbeiter_id:currentUser.id,fassung:DSG_FASSUNG});
+  if(r.error&&String(r.error.code)!=='23505'){toast('Bestaetigung nicht gespeichert: '+r.error.message,'err');return;}
   document.getElementById('mo-erst-login').style.display='none';
-  toast('Danke! Viel Erfolg in der Testphase','ok');
-}
-
-function checkErstLogin(){
-  if(!currentUser)return;
-  if(currentUser.datenschutz_bestaetigt_am)return;
-  const el=document.getElementById('erst-login-content');
-  if(el)el.innerHTML=getErstLoginHTML();
-  document.getElementById('mo-erst-login').style.display='flex';
+  toast('Danke - bestaetigt','ok');
 }
 
 // ══════ LOGIN ══════
@@ -1451,11 +1460,39 @@ async function doLogin(){
   const btn=document.querySelector('.login-btn');
   btn.innerHTML='<div class="spin"></div>';btn.disabled=true;
   try{
-    // Anmeldung seit 10.12.2026 nur ueber die Datenbank-Funktion klei_login: Passwoerter liegen nur noch als
-    // bcrypt-Hash in einem Schema, das die App nicht lesen kann (SQL v18).
-    const{data,error}=await sb.rpc('klei_login',{p_nr:nr,p_pw:pw});
-    if(error){console.error('Anmeldung fehlgeschlagen:',error);errEl.textContent='Anmeldung nicht moeglich: '+(error.message||'Datenbankfehler');btn.innerHTML='Anmelden';btn.disabled=false;return;}
-    if(!data){errEl.textContent='Falsche Mitarbeiternummer oder Passwort';btn.innerHTML='Anmelden';btn.disabled=false;return;}
+    // Seit v22: Supabase Auth. Konto-Adresse aus der Mitarbeiternummer, Passwort wie bisher.
+    const an=await sb.auth.signInWithPassword({email:kleiMail(nr),password:pw});
+    if(an.error){
+      console.error('Anmeldung fehlgeschlagen:',an.error);
+      const falsch=an.error.status===400||/invalid login credentials/i.test(an.error.message||'');
+      const gesperrt=/banned/i.test(an.error.message||'');
+      errEl.textContent=falsch?'Falsche Mitarbeiternummer oder Passwort':(gesperrt?'Zugang gesperrt - bitte im Buero melden':'Anmeldung nicht moeglich: '+(an.error.message||'Serverfehler'));
+      btn.innerHTML='Anmelden';btn.disabled=false;return;
+    }
+    const data=await eigeneZeileLaden(an.data.user.id);
+    if(!data){errEl.textContent='Konto ist nicht (mehr) aktiv - bitte im Buero melden';btn.innerHTML='Anmelden';btn.disabled=false;return;}
+    await nachAnmeldung(data);
+  }catch(e){errEl.textContent='Verbindungsfehler: '+e.message;btn.innerHTML='Anmelden';btn.disabled=false;}
+}
+// Eigene Mitarbeiter-Zeile nach der Anmeldung laden. Fehlt sie oder ist sie inaktiv: Sitzung beenden.
+async function eigeneZeileLaden(uid){
+  const r=await sb.from('mitarbeiter').select('*').eq('id',uid).maybeSingle();
+  if(r.error){
+    console.error('Eigene Mitarbeiterdaten nicht ladbar:',r.error);
+    await sitzungBeenden();
+    throw new Error('Mitarbeiterdaten nicht ladbar ('+r.error.message+')');
+  }
+  if(!r.data||r.data.aktiv===false){await sitzungBeenden();return null;}
+  delete r.data.passwort_hash;
+  return r.data;
+}
+async function sitzungBeenden(){
+  const r=await sb.auth.signOut();
+  if(r&&r.error)console.error('Abmelden beim Server fehlgeschlagen (lokal trotzdem abgemeldet):',r.error);
+}
+// Alles, was nach einer erfolgreichen Anmeldung passiert (auch beim Wiederoeffnen mit gespeicherter Sitzung)
+async function nachAnmeldung(data){
+  {
     currentUser=data;
     masterPruefen(data);
     unterschriftData=data.unterschrift_data||null;
@@ -1467,13 +1504,17 @@ async function doLogin(){
     document.querySelectorAll('.menu-hbtn').forEach(b=>b.style.display=mitMenue?'':'none');
     if(mitMenue)openMenu();
     else await openModul(mods[0]);
-    setTimeout(()=>checkErstLogin(),400);
-  }catch(e){errEl.textContent='Verbindungsfehler: '+e.message;btn.innerHTML='Anmelden';btn.disabled=false;}
+    setTimeout(()=>dsgPruefen(),400);
+  }
 }
 document.getElementById('login-pw').addEventListener('keydown',e=>{if(e.key==='Enter')doLogin();});
 document.getElementById('login-nr').addEventListener('keydown',e=>{if(e.key==='Enter')document.getElementById('login-pw').focus();});
 
-function doLogout(){
+// Abmelden. nurLokal=true: Sitzung ist schon beendet (abgelaufen/gesperrt) - nur die Oberflaeche zuruecksetzen.
+let _abmeldungLaeuft=false;
+async function doLogout(nurLokal,hinweis){
+  _abmeldungLaeuft=true;
+  try{if(!nurLokal)await sitzungBeenden();}finally{_abmeldungLaeuft=false;}
   stopVAAutoSave();
   currentUser=null;reports=[];currentId=null;currentRole=null;unterschriftData=null;_inbox=[];_inboxAnzahl=0;_inboxGemeldet=false;inboxBadges();document.body.classList.remove('ar-ui');document.body.classList.remove('va-ui');bearbeitungAnzeigen();fabSetzen();
   istMasterUser=false;masterEchteRolle=null;
@@ -1482,7 +1523,7 @@ function doLogout(){
   ['admin-screen','pl-screen','menu-screen','ausb-screen','br-screen'].forEach(id=>document.getElementById(id).style.display='none');
   document.getElementById('login-screen').style.display='flex';
   document.getElementById('login-nr').value='';document.getElementById('login-pw').value='';
-  document.getElementById('login-err').textContent='';
+  document.getElementById('login-err').textContent=hinweis||'';
   document.querySelector('.login-btn').innerHTML='Anmelden';document.querySelector('.login-btn').disabled=false;
 }
 
@@ -1517,16 +1558,17 @@ function projDatumVorTagen(n,basis){
 async function loadProjektNutzung(){
   var neu={geladen:false,eigen:{},betrieb:{}};
   try{
+    // Seit v22 ueber die Funktion klei_projekt_nutzung: je Projekt nur letztes Datum (Betrieb/eigen), keine Personen
     var ab=projDatumVorTagen(90),start=0;
     while(true){
-      var r=await sb.from('berichte').select('id,projekt_id,datum,mitarbeiter_id').gte('datum',ab).order('id').range(start,start+999);
+      var r=await sb.rpc('klei_projekt_nutzung',{p_ab:ab}).range(start,start+999);
       if(r.error)throw new Error(r.error.message);
       var d=r.data||[];
       for(var i=0;i<d.length;i++){
-        var b=d[i];if(!b.projekt_id||!b.datum)continue;
-        var k=String(b.projekt_id),dt=String(b.datum).slice(0,10);
-        if(!neu.betrieb[k]||neu.betrieb[k]<dt)neu.betrieb[k]=dt;
-        if(currentUser&&String(b.mitarbeiter_id)===String(currentUser.id)&&(!neu.eigen[k]||neu.eigen[k]<dt))neu.eigen[k]=dt;
+        var b=d[i];if(!b.projekt_id)continue;
+        var k=String(b.projekt_id);
+        if(b.zuletzt){var dt=String(b.zuletzt).slice(0,10);if(!neu.betrieb[k]||neu.betrieb[k]<dt)neu.betrieb[k]=dt;}
+        if(b.eigen){var de=String(b.eigen).slice(0,10);if(!neu.eigen[k]||neu.eigen[k]<de)neu.eigen[k]=de;}
       }
       if(d.length<1000)break;
       start+=1000;
@@ -1567,13 +1609,16 @@ function projOptsGruppiert(list,sel,leerText,labelFn){
   return html;
 }
 async function loadFahrzeuge(){const{data}=await sb.from('fahrzeuge').select('*').eq('aktiv',true).order('kennzeichen');if(data)FAHRZEUGE=data;}
+// Unterschrift eines Mitarbeiters fuer ein PDF (eigene; fremde nur fuer Projektleiter/Verwaltung/Admin - E5)
+async function unterschriftVon(maId){
+  if(!maId)return null;
+  const r=await sb.rpc('klei_unterschrift',{p_ma:String(maId)});
+  if(r.error){console.error('Unterschrift des Erstellers konnte nicht geladen werden:',r.error);return null;}
+  return r.data||null;
+}
 async function loadMitarbeiterListe(){
-  var spalten='id,name,nachname,mitarbeiter_nr,kuerzel,qualifikation,rolle,aktiv';
-  var r=await sb.from('mitarbeiter').select(spalten+',in_auswahl');
-  if(r.error){
-    console.error('Mitarbeiter: Spalte in_auswahl fehlt (SQL vom 11.11. eingespielt?) - lade ohne:',r.error);
-    r=await sb.from('mitarbeiter').select(spalten);
-  }
+  // Seit v22 ueber die Ansicht mitarbeiter_auswahl (Nr, Name, Kuerzel, Qualifikation, Rolle, aktiv - E4)
+  var r=await sb.from('mitarbeiter_auswahl').select('*').range(0,999);
   if(r.error){toast('Mitarbeiter konnten nicht geladen werden: '+r.error.message,'err');return;}
   if(r.data)MALISTE=r.data;
 }
@@ -1659,24 +1704,32 @@ async function saveSig(){
   if(error){toast('Fehler: '+error.message,'err');return;}
   unterschriftData=dataUrl;currentUser.unterschrift_data=dataUrl;
   toast('Unterschrift gespeichert','ok');closeMo('mo-profil');setTimeout(()=>openProfil(),200);
+  sigFreigabeNeu();
 }
 async function clearSig(){
-  await sb.from('mitarbeiter').update({unterschrift_data:null}).eq('id',currentUser.id);
+  const{error}=await sb.from('mitarbeiter').update({unterschrift_data:null}).eq('id',currentUser.id);
+  if(error){toast('Fehler: '+error.message,'err');return;}
   unterschriftData=null;currentUser.unterschrift_data=null;
   toast('Geloescht','ok');closeMo('mo-profil');setTimeout(()=>openProfil(),200);
+  sigFreigabeNeu();
+}
+// Freigabe-Reiter zeigt den Unterschrift-Hinweis; nach Aenderung im Profil neu aufbauen, wenn er offen ist
+function sigFreigabeNeu(){
+  const fr=document.getElementById('apanel-frei');
+  if(fr&&fr.offsetParent!==null&&fr.innerHTML)renderAdminFreigabe();
 }
 
 // ══════ ADMIN ══════
 // Der Admin ist in drei Bereiche gegliedert. Die Tabs selbst (und ihre Render-Funktionen) sind unveraendert,
 // es wird nur gesteuert, welche Tabs im jeweiligen Bereich sichtbar sind.
 const ADMIN_BEREICHE=[
-  {key:'tb',name:'Tagesberichte',tabs:['frei','arch','bhz','ber','abg','eint','exp']},
+  {key:'tb',name:'Tagesberichte',tabs:['frei','korr','fgg','arch','bhz','ber','abg','eint','exp']},
   {key:'ctrl',name:'Controlling',tabs:['ausw','pfl','cock','ablauf','verg','ausl','kalk']},
   {key:'verw',name:'Verwaltung',tabs:['ma','proj','fz','email']}
 ];
 // Buchhaltung: Zeiten je Mitarbeiter (Einstieg), Freigabe je Bericht, Berichte-Ordner (seit 12.11.2026), Abgabe-Matrix und Export.
 // Der Export war bis 02.11.2026 nur im Admin erreichbar (Offene Punkte B, 29.10.).
-const ADMIN_TABS_BUCHHALTUNG=['bhz','frei','arch','abg','exp'];
+const ADMIN_TABS_BUCHHALTUNG=['bhz','frei','korr','fgg','arch','abg','exp'];
 let adminBereichAkt='tb';
 let _adminOpenTs=0;
 function adminBereichDef(key){
@@ -1746,6 +1799,8 @@ function showAdminTab(name){
   document.querySelectorAll('#admin-screen .admin-panel').forEach(p=>p.classList.remove('act'));
   document.getElementById('atab-'+name).classList.add('act');document.getElementById('apanel-'+name).classList.add('act');
   if(name==='frei')renderAdminFreigabe();
+  if(name==='korr')renderAdminKorr();
+  if(name==='fgg')renderAdminFgg();
   if(name==='arch')renderAdminArchiv();
   if(name==='ma')renderAdminMA();if(name==='proj')renderAdminProj();if(name==='fz')renderAdminFZ();
   if(name==='email')renderAdminEmail();if(name==='ber')renderAdminBer();if(name==='exp')renderAdminExp();
@@ -1778,9 +1833,7 @@ async function berichtPdfErzeugen(id){
   if(!data)throw new Error('Bericht nicht gefunden');
   let sigMA=data.unterschrift_mitarbeiter||null;
   if(!sigMA&&data.mitarbeiter_id){
-    const{data:ma,error:maErr}=await sb.from('mitarbeiter').select('unterschrift_data').eq('id',data.mitarbeiter_id).maybeSingle();
-    if(maErr)console.error('Unterschrift des Erstellers konnte nicht geladen werden:',maErr);
-    sigMA=ma?ma.unterschrift_data||null:null;
+    sigMA=await unterschriftVon(data.mitarbeiter_id);
   }
   const reportForPDF=Object.assign({},data,{role:data.rolle,name:data.mitarbeiter_name,projektNr:data.projekt_nr,zeitRows:data.zeit_rows,machRows:data.mach_rows,zusatzProjekte:data.zusatz_projekte,
     sig_mitarbeiter:sigMA,sig_bauleiter:data.abgenommen_sig||null,sigStrict:true});
@@ -1798,6 +1851,7 @@ function pdfvOverlay(){
     '<button class="btn" id="pdfv-weiter" '+tsAttr('pdfvBlaettern(1)')+'>Naechster &#8250;</button>'+
     '<button class="btn" id="pdfv-zoom" '+tsAttr('pdfvZoom()')+'>Groesser</button>'+
     '<button class="btn" id="pdfv-laden" '+tsAttr('pdfvHerunterladen()')+'>Herunterladen</button>'+
+    '<button class="btn" id="pdfv-korr" style="display:none" '+tsAttr('bkOeffnen()')+'>Korrigieren</button>'+
     '<button class="btn btn-p" '+tsAttr('pdfvSchliessen()')+'>Schliessen</button></div></div>'+
     '<div id="pdfv-seiten"></div>';
   document.body.appendChild(mo);
@@ -1820,6 +1874,8 @@ function pdfvKnoepfe(){
   if(w){w.disabled=_pdfv.idx>=n-1;w.style.display=n>1?'':'none';}
   if(zo)zo.textContent=_pdfv.zoom>=PDFV_ZOOM[PDFV_ZOOM.length-1]?'Kleiner':'Groesser';
   if(dl)dl.disabled=!_pdfv.doc;
+  const kb=document.getElementById('pdfv-korr');
+  if(kb)kb.style.display=(bkDarf()&&_pdfv.data)?'':'none';
 }
 function pdfvMeldung(txt,fehler){
   const s=document.getElementById('pdfv-seiten');
@@ -1985,6 +2041,7 @@ async function archLaden(){
   _arch.busy=true;
   ziel.innerHTML='<div class="empty"><div class="spin"></div></div>';
   try{
+    if(!MALISTE||!MALISTE.length)await loadMitarbeiterListe();
     const ber=await expLadeBerichte(von,bis,false);
     const proj=(typeof PROJEKTE_ALLE!=='undefined'&&PROJEKTE_ALLE&&PROJEKTE_ALLE.length)?PROJEKTE_ALLE:PROJEKTE;
     _arch.ber=ber;_arch.zeilen=expLohnZeilen(ber,MALISTE||[],proj);_arch.key=key;
@@ -2116,55 +2173,332 @@ function bhzPdf(gi,id){
 // ══════ BUCHHALTUNGS-FREIGABE (finale Instanz) ══════
 let freiAnsicht='liste'; // 'liste' | 'projekt'
 let freiLimit=10,_freiIds=[];
+// ══════ TAGESBERICHTE: FREIGABE / KORREKTUR / FREIGEGEBEN (v30, 15.12.2026) ══════
+// Freigabe    = offene Berichte ohne erkannten Fehler und ohne offene Rueckfrage (bereit zum Freigeben)
+// Korrektur   = (a) Fehler erkannt: die App findet etwas, das vor der Freigabe geklaert werden muss
+//               (b) Rueckfragen / zur Korrektur: Fragen und Korrekturen an Mitarbeiter (Tabelle rueckfragen)
+// Freigegeben = nur freigegebene Berichte je Monat, einzeln oder markiert zuruecknehmen oder exportieren
+// Die Fehlerpruefung nutzt dieselben Zeilen wie der Export (expLohnZeilen), damit beide dasselbe sehen.
+var _tbTab='frei';       // welcher der drei Reiter gerade aufgebaut ist (ladeFreigabe richtet sich danach)
+var _tbPruef=null;       // Ergebnis der Pruefung aller offenen Berichte (wird bei jeder Freigabe verworfen)
+var korrAnsicht='fehler';// 'fehler' | 'rueck'
+// Nur der aktive der drei Reiter behaelt seinen Inhalt - sonst gaebe es die Felder (frei-list, frei-ma ...) doppelt.
+function tbPanelsLeeren(aktiv){
+  ['frei','korr','fgg'].forEach(function(k){if(k!==aktiv){const p=document.getElementById('apanel-'+k);if(p)p.innerHTML='';}});
+  _tbTab=aktiv;
+}
+// Reine Funktion: Fehler und Hinweise eines offenen Berichts. zeilen = seine Zeilen aus expLohnZeilen,
+// projIds = {projektId:true} aus den Stammdaten (null = nicht pruefen).
+function tbFehlerListe(b,zeilen,projIds){
+  const fehler=[],hinweise=[];
+  function dazu(l,t){if(l.indexOf(t)<0)l.push(t);}
+  zeilen=zeilen||[];
+  if(!b.projekt_id&&!b.projekt_nr)dazu(fehler,'Kein Projekt angegeben');
+  else if(b.projekt_id&&projIds&&!projIds[String(b.projekt_id)])dazu(fehler,'Projekt nicht in den Stammdaten');
+  let h=0;
+  if(zeilen.length)zeilen.forEach(function(z){h+=parseFloat(z.gesamtH)||0;});
+  else h=parseFloat(b.netto_gesamt_h)||parseFloat(b.netto_arbeit_h)||0;
+  if(!(h>0))dazu(fehler,'Keine Stunden im Bericht');
+  zeilen.forEach(function(z){
+    const hw=String(z.hinweis||'');
+    if(hw.indexOf('MA-Nr fehlt')>=0)dazu(fehler,'Mitarbeiternummer fehlt: '+z.name);
+    if(hw.indexOf('Doppelzaehlung')>=0)dazu(fehler,'Doppelt erfasst (eigener Bericht und Vorarbeiter-Bericht am selben Tag): '+z.name);
+    if(z.fahrerFall){
+      if(z.fahrerBegr)dazu(hinweise,'Mehr Fahrer als Fahrzeuge - Begruendung: '+z.fahrerBegr);
+      else dazu(fehler,'Mehr Fahrer als Fahrzeuge, ohne Begruendung');
+    }
+    if(z.projektId&&projIds&&!projIds[String(z.projektId)])dazu(fehler,'Zeile mit unbekanntem Projekt: '+z.name);
+  });
+  return {fehler:fehler,hinweise:hinweise};
+}
+// Reine Funktion: offene Berichte einordnen. offen = offene Berichte, zeilen = expLohnZeilen ueber offene + Vergleichsberichte
+function tbEinordnen(offen,zeilen,projIds){
+  const jeBericht={};
+  (zeilen||[]).forEach(function(z){const k=String(z.berichtId);(jeBericht[k]=jeBericht[k]||[]).push(z);});
+  const erg={sauber:[],fehler:[],rueck:[],map:{}};
+  (offen||[]).forEach(function(b){
+    const f=tbFehlerListe(b,jeBericht[String(b.id)]||[],projIds);
+    const e={b:b,fehler:f.fehler,hinweise:f.hinweise};
+    erg.map[String(b.id)]=e;
+    if(b.rueckfrage_offen)erg.rueck.push(e);
+    else if(f.fehler.length)erg.fehler.push(e);
+    else erg.sauber.push(e);
+  });
+  return erg;
+}
+// Alle offenen Berichte laden und pruefen (ohne Unterschriften/Fotos - die laedt erst die Freigabe selbst). Fuer die Doppel-Pruefung werden die freigegebenen Berichte
+// derselben Tage mitgeladen (nur die Spalten des Exports, ohne Unterschriften).
+async function tbPruefung(neu){
+  if(_tbPruef&&!neu)return _tbPruef;
+  const offen=[];
+  for(let start=0;;start+=1000){
+    const r=await sb.from(tblBerichte()).select('id,datum,rolle,mitarbeiter_id,mitarbeiter_name,mitarbeiter_nr,projekt_id,projekt_nr,von,bis,pause_min,netto_arbeit_h,netto_gesamt_h,fahrzeit_min,fahrt_status,zeit_rows,mach_rows,wetter,taetigkeiten,fahrer_begruendung,abgenommen,abgenommen_von,bh_freigegeben,bh_freigegeben_von,rueckfrage_offen').eq('bh_freigegeben',false).order('datum',{ascending:false}).order('id',{ascending:false}).range(start,start+999);
+    if(r.error)throw new Error('Offene Berichte: '+r.error.message);
+    const d=r.data||[];for(let i=0;i<d.length;i++)offen.push(d[i]);
+    if(d.length<1000)break;
+  }
+  const tage=[];offen.forEach(function(b){if(b.datum&&tage.indexOf(b.datum)<0)tage.push(b.datum);});
+  const weitere=[];
+  for(let i=0;i<tage.length;i+=40){
+    const teil=tage.slice(i,i+40);
+    for(let start=0;;start+=1000){
+      const r=await sb.from(tblBerichte()).select('id,datum,rolle,mitarbeiter_name,mitarbeiter_nr,projekt_id,projekt_nr,von,bis,pause_min,netto_arbeit_h,netto_gesamt_h,fahrzeit_min,fahrt_status,zeit_rows,mach_rows,wetter,taetigkeiten,fahrer_begruendung,abgenommen,bh_freigegeben')
+        .eq('bh_freigegeben',true).in('datum',teil).order('id',{ascending:true}).range(start,start+999);
+      if(r.error)throw new Error('Vergleichsberichte: '+r.error.message);
+      const d=r.data||[];for(let k=0;k<d.length;k++)weitere.push(d[k]);
+      if(d.length<1000)break;
+    }
+  }
+  const mr=await sb.from('mitarbeiter_auswahl').select('name,mitarbeiter_nr').range(0,999);
+  if(mr.error)throw new Error('Mitarbeiternummern: '+mr.error.message);
+  const pl=(PROJEKTE_ALLE&&PROJEKTE_ALLE.length)?PROJEKTE_ALLE:PROJEKTE;
+  let projIds=null;
+  if(pl&&pl.length){projIds={};pl.forEach(function(p){projIds[String(p.id)]=true;});}
+  const zeilen=expLohnZeilen(offen.concat(weitere),mr.data||[],pl);
+  _tbPruef=tbEinordnen(offen,zeilen,projIds);
+  tbZaehlerSetzen(_tbPruef);
+  return _tbPruef;
+}
+function tbZaehlerSetzen(p){
+  function setz(id,txt,n,farbe){
+    const el=document.getElementById(id);if(!el)return;
+    el.innerHTML=txt+(n?' <span style="font-family:\'IBM Plex Mono\',monospace;font-size:9px;color:'+farbe+'">('+n+')</span>':'');
+  }
+  if(!p)return;
+  setz('atab-frei','Freigabe',p.sauber.length,'var(--g)');
+  setz('atab-korr','Korrektur',p.fehler.length+p.rueck.length,'var(--r)');
+  setz('korr-n-fehler','Fehler erkannt',p.fehler.length,'var(--r)');
+}
+// Text fuer den Bestaetigungsdialog der Freigabe, falls der Bericht als fehlerhaft erkannt ist
+function tbFehlerHinweis(id){
+  const e=_tbPruef&&_tbPruef.map?_tbPruef.map[String(id)]:null;
+  if(!e||!e.fehler.length)return '';
+  return '\n\nACHTUNG - die App hat Fehler erkannt:\n- '+e.fehler.join('\n- ')+'\n\nTrotzdem freigeben?';
+}
+function tbLadeFehler(el,e){
+  console.error('Tagesberichte: Laden fehlgeschlagen',e);
+  toast('Berichte konnten nicht geladen werden: '+(e.message||String(e)),'err');
+  if(el)el.innerHTML='<div style="color:var(--r);font-size:11px;padding:12px">Laden fehlgeschlagen: '+_dfEsc(e.message||String(e))+'</div>';
+}
+function tbSuchFilter(liste,ma,proj){
+  const s=(ma||'').toLowerCase();
+  return liste.filter(function(e){
+    if(s&&String(e.b.mitarbeiter_name||'').toLowerCase().indexOf(s)<0)return false;
+    if(proj&&String(e.b.projekt_id||'')!==String(proj))return false;
+    return true;
+  });
+}
+
+// ---- Reiter Freigabe ----
 function renderAdminFreigabe(){
+  tbPanelsLeeren('frei');
   const el=document.getElementById('apanel-frei');
   const projOpts='<option value="">Alle Projekte</option>'+PROJEKTE.slice().sort((a,b)=>(a.nr||'').localeCompare(b.nr||'','de')).map(p=>'<option value="'+p.id+'">'+_dfEsc((p.nr?p.nr+' - ':'')+p.name)+'</option>').join('');
   el.innerHTML='<div class="a-sec"><div class="a-sec-title">Berichte freigeben (Buchhaltung)</div>'+
-    '<div style="font-size:11px;color:var(--m);line-height:1.5;margin-bottom:10px">Final freigeben = bereit fuer DATAflor. Bauleiter-Abnahme ist optional und wird separat angezeigt.</div>'+
-    (unterschriftData?'<div style="font-size:10px;color:var(--g);margin-bottom:10px">Freigabe-Unterschrift hinterlegt &#x2713; <button class="btn" style="font-size:10px;padding:3px 8px;margin-left:6px" ontouchstart="tsTap(event,this,function(){openProfil()})" onclick="tsKlick(function(){openProfil()})">aendern</button></div>':'<div style="font-size:11px;color:var(--r);margin-bottom:10px">Noch keine Unterschrift hinterlegt. <button class="btn btn-p" style="font-size:10px;padding:3px 8px" ontouchstart="tsTap(event,this,function(){openProfil()})" onclick="tsKlick(function(){openProfil()})">Jetzt zeichnen</button></div>')+
-    // Ansicht-Umschalter
+    '<div style="font-size:11px;color:var(--m);line-height:1.5;margin-bottom:10px">Hier stehen nur offene Berichte ohne erkannte Fehler und ohne offene Rueckfrage. Final freigeben = bereit fuer DATAflor. Berichte mit Fehlern oder Rueckfrage: Reiter <b>Korrektur</b>. Schon freigegebene: Reiter <b>Freigegeben</b>.</div>'+
+    (unterschriftData?'<div style="font-size:10px;color:var(--g);margin-bottom:10px">Freigabe-Unterschrift hinterlegt &#x2713; <button class="btn" style="font-size:10px;padding:3px 8px;margin-left:6px" '+tsAttr('openProfil()')+'>aendern</button></div>':'<div style="font-size:11px;color:var(--r);margin-bottom:10px">Noch keine Unterschrift hinterlegt. <button class="btn btn-p" style="font-size:10px;padding:3px 8px" '+tsAttr('openProfil()')+'>Jetzt zeichnen</button></div>')+
     '<div style="display:flex;gap:6px;margin-bottom:10px">'+
-    '<button class="btn '+(freiAnsicht==='liste'?'btn-sky':'')+'" style="font-size:11px;flex:1;justify-content:center" ontouchstart="tsTap(event,this,function(){setFreiAnsicht(\'liste\')})" onclick="tsKlick(function(){setFreiAnsicht(\'liste\')})">Neueste Berichte</button>'+
-    '<button class="btn '+(freiAnsicht==='projekt'?'btn-sky':'')+'" style="font-size:11px;flex:1;justify-content:center" ontouchstart="tsTap(event,this,function(){setFreiAnsicht(\'projekt\')})" onclick="tsKlick(function(){setFreiAnsicht(\'projekt\')})">Nach Projekt</button>'+
-    '<button class="btn '+(freiAnsicht==='korrektur'?'btn-sky':'')+'" style="font-size:11px;flex:1;justify-content:center" ontouchstart="tsTap(event,this,function(){setFreiAnsicht(\'korrektur\')})" onclick="tsKlick(function(){setFreiAnsicht(\'korrektur\')})">Zur Korrektur <span id="frei-korr-n" style="font-family:\'IBM Plex Mono\',monospace;font-size:10px;color:var(--o)"></span></button>'+
+    '<button class="btn '+(freiAnsicht==='liste'?'btn-sky':'')+'" style="font-size:11px;flex:1;justify-content:center" '+tsAttr('setFreiAnsicht(\'liste\')')+'>Neueste Berichte</button>'+
+    '<button class="btn '+(freiAnsicht==='projekt'?'btn-sky':'')+'" style="font-size:11px;flex:1;justify-content:center" '+tsAttr('setFreiAnsicht(\'projekt\')')+'>Nach Projekt</button>'+
     '</div>'+
-    // Filterzeile
     '<div class="row"><div class="fg w50"><label>Mitarbeiter suchen</label><input id="frei-ma" placeholder="Name..." oninput="ladeFreigabe()"></div>'+
-    (freiAnsicht==='korrektur'?
-      '<div class="fg w50"><label>Status</label><select id="frei-korr-status" onchange="ladeFreigabe()"><option value="unerledigt">Noch nicht erledigt</option><option value="wartet">Wartet auf Mitarbeiter</option><option value="pruefen">Zurueck - bitte pruefen</option><option value="alle">Alle (60 Tage)</option></select></div></div>':
-      '<div class="fg w50"><label>Status</label><select id="frei-status" onchange="ladeFreigabe()"><option value="offen">Noch offen</option><option value="frei">Freigegeben</option><option value="">Alle</option></select></div></div>')+
-    '<div class="row" id="frei-projrow" style="'+(freiAnsicht==='projekt'?'':'display:none')+'"><div class="fg w100"><label>Projekt</label><select id="frei-proj" onchange="ladeFreigabe()">'+projOpts+'</select></div></div>'+
+    '<div class="fg w50" id="frei-projrow" style="'+(freiAnsicht==='projekt'?'':'display:none')+'"><label>Projekt</label><select id="frei-proj" onchange="ladeFreigabe()">'+projOpts+'</select></div></div>'+
     '</div>'+
-    '<div id="frei-list"><div style="color:var(--m);font-size:10px;padding:8px">Lade...</div></div>';
+    '<div id="frei-list"><div class="empty"><div class="spin"></div></div></div>';
   freiLimit=10;
+  _tbPruef=null;
   ladeFreigabe();
-  if(freiAnsicht!=='korrektur')korrZaehlerLaden();
 }
-function setFreiAnsicht(a){freiAnsicht=a;freiLimit=10;renderAdminFreigabe();}
+function setFreiAnsicht(a){if(a==='korrektur'){showAdminTab('korr');return;}freiAnsicht=a;freiLimit=10;renderAdminFreigabe();}
 
 async function ladeFreigabe(){
-  if(freiAnsicht==='korrektur'){await ladeKorrektur();return;}
-  const ma=(document.getElementById('frei-ma')?.value||'').trim();
-  const status=document.getElementById('frei-status')?.value;
-  const proj=document.getElementById('frei-proj')?.value||'';
-  let q=sb.from(tblBerichte()).select('*').order('datum',{ascending:false}).order('id',{ascending:false});
-  if(status==='offen')q=q.eq('bh_freigegeben',false);
-  if(status==='frei')q=q.eq('bh_freigegeben',true);
-  if(ma)q=q.ilike('mitarbeiter_name','%'+ma+'%');
-  if(freiAnsicht==='projekt'&&proj)q=q.eq('projekt_id',proj);
-  // In Listenansicht serverseitig begrenzen; in Projektansicht mehr holen zum Gruppieren
-  q=q.limit(freiAnsicht==='liste'?freiLimit:500);
-  const{data,error}=await q;
-  if(error){console.error('Freigabe: Berichte konnten nicht geladen werden',error);toast('Berichte konnten nicht geladen werden: '+error.message,'err');}
-  _freiIds=(data||[]).map(b=>String(b.id));
+  if(_tbTab==='korr'){await ladeKorrTab();return;}
+  if(_tbTab==='fgg'){await fggLaden();return;}
   const el=document.getElementById('frei-list');if(!el)return;
-  if(!data?.length){el.innerHTML='<div style="color:var(--m);font-size:11px;padding:12px">Keine Berichte</div>';return;}
-  if(freiAnsicht==='projekt'){el.innerHTML=renderFreiProjekt(data);return;}
-  // Listenansicht: neueste zuerst, "mehr laden"-Button
-  el.innerHTML='<div class="a-sec"><div class="a-sec-title">'+data.length+' Bericht(e) (neueste zuerst)</div>'+
-    data.map(b=>freiBerichtCard(b)).join('')+
-    (data.length>=freiLimit?'<button class="btn" style="width:100%;justify-content:center;font-size:11px;margin-top:6px" ontouchstart="tsTap(event,this,function(){freiMehr()})" onclick="tsKlick(function(){freiMehr()})">Mehr laden</button>':'')+
+  let p;
+  try{p=await tbPruefung(false);}catch(e){tbLadeFehler(document.getElementById('frei-list'),e);return;}
+  const el2=document.getElementById('frei-list');if(!el2)return;
+  const ma=(document.getElementById('frei-ma')?.value||'').trim();
+  const proj=freiAnsicht==='projekt'?(document.getElementById('frei-proj')?.value||''):'';
+  const liste=tbSuchFilter(p.sauber,ma,proj);
+  _freiIds=liste.map(function(e){return String(e.b.id);});
+  const hinweisKorr=(p.fehler.length+p.rueck.length)?'<div style="font-size:11px;color:var(--r);margin-bottom:8px">'+(p.fehler.length+p.rueck.length)+' weitere offene Bericht(e) unter <span style="text-decoration:underline;cursor:pointer" '+tsAttr('showAdminTab(\'korr\')')+'>Korrektur</span>.</div>':'';
+  if(!liste.length){el2.innerHTML=hinweisKorr+'<div style="color:var(--m);font-size:11px;padding:12px">Keine Berichte zum Freigeben</div>';return;}
+  const daten=liste.map(function(e){return e.b;});
+  if(freiAnsicht==='projekt'){el2.innerHTML=hinweisKorr+renderFreiProjekt(daten);return;}
+  const zeig=daten.slice(0,freiLimit);
+  el2.innerHTML=hinweisKorr+'<div class="a-sec"><div class="a-sec-title">'+daten.length+' Bericht(e) zum Freigeben (neueste zuerst)</div>'+
+    zeig.map(function(b){return tbHinweisBox(p.map[String(b.id)])+freiBerichtCard(b);}).join('')+
+    (daten.length>zeig.length?'<button class="btn" style="width:100%;justify-content:center;font-size:11px;margin-top:6px" '+tsAttr('freiMehr()')+'>Mehr laden ('+(daten.length-zeig.length)+' weitere)</button>':'')+
     '</div>';
+}
+function tbHinweisBox(e){
+  if(!e||!e.hinweise.length)return '';
+  return '<div style="font-size:11px;color:var(--o);line-height:1.45;margin:0 0 -2px 2px">'+e.hinweise.map(_dfEsc).join('<br>')+'</div>';
+}
+
+// ---- Reiter Korrektur ----
+function renderAdminKorr(){
+  tbPanelsLeeren('korr');
+  const el=document.getElementById('apanel-korr');
+  el.innerHTML='<div class="a-sec"><div class="a-sec-title">Korrektur</div>'+
+    '<div style="font-size:11px;color:var(--m);line-height:1.5;margin-bottom:10px">Offene Berichte, die vor der Freigabe noch geklaert werden muessen. <b>Fehler erkannt:</b> die App hat etwas gefunden (Projekt, Mitarbeiternummer, Doppelerfassung, Fahrer, keine Stunden). <b>Rueckfragen:</b> Fragen und Korrekturen, die bei Mitarbeitern liegen oder zurueckgekommen sind.</div>'+
+    '<div style="display:flex;gap:6px;margin-bottom:10px">'+
+    '<button class="btn '+(korrAnsicht==='fehler'?'btn-sky':'')+'" style="font-size:11px;flex:1;justify-content:center" '+tsAttr('setKorrAnsicht(\'fehler\')')+'><span id="korr-n-fehler">Fehler erkannt</span></button>'+
+    '<button class="btn '+(korrAnsicht==='rueck'?'btn-sky':'')+'" style="font-size:11px;flex:1;justify-content:center" '+tsAttr('setKorrAnsicht(\'rueck\')')+'>Rueckfragen / zur Korrektur <span id="frei-korr-n" style="font-family:\'IBM Plex Mono\',monospace;font-size:9px;color:var(--o)"></span></button>'+
+    '</div>'+
+    '<div class="row"><div class="fg w50"><label>Mitarbeiter suchen</label><input id="frei-ma" placeholder="Name..." oninput="ladeFreigabe()"></div>'+
+    (korrAnsicht==='rueck'?'<div class="fg w50"><label>Status</label><select id="frei-korr-status" onchange="ladeFreigabe()"><option value="unerledigt">Noch nicht erledigt</option><option value="wartet">Wartet auf Mitarbeiter</option><option value="pruefen">Zurueck - bitte pruefen</option><option value="alle">Alle (60 Tage)</option></select></div>':'')+
+    '</div></div>'+
+    '<div id="frei-list"><div class="empty"><div class="spin"></div></div></div>';
+  _tbPruef=null;
+  ladeFreigabe();
+  if(korrAnsicht==='fehler')korrZaehlerLaden();
+}
+function setKorrAnsicht(a){korrAnsicht=a;renderAdminKorr();}
+async function ladeKorrTab(){
+  if(korrAnsicht==='rueck'){
+    await ladeKorrektur();
+    tbPruefung(false).catch(function(e){console.error('Korrektur: Zaehler Fehler erkannt',e);toast('Zaehler "Fehler erkannt" konnte nicht geladen werden: '+e.message,'err');});
+    return;
+  }
+  const el=document.getElementById('frei-list');if(!el)return;
+  let p;
+  try{p=await tbPruefung(false);}catch(e){tbLadeFehler(document.getElementById('frei-list'),e);return;}
+  const el2=document.getElementById('frei-list');if(!el2)return;
+  const ma=(document.getElementById('frei-ma')?.value||'').trim();
+  const liste=tbSuchFilter(p.fehler,ma,'');
+  _freiIds=liste.map(function(e){return String(e.b.id);});
+  if(!liste.length){el2.innerHTML='<div style="color:var(--g);font-size:11px;padding:12px">Keine Berichte mit erkannten Fehlern &#x2713;</div>';return;}
+  el2.innerHTML='<div class="a-sec"><div class="a-sec-title">'+liste.length+' Bericht(e) mit Fehlern (neueste zuerst)</div>'+
+    liste.map(function(e){
+      return '<div style="background:var(--rg);border:1px solid var(--r);border-radius:var(--rad);padding:8px 10px;margin-bottom:-4px;font-size:11.5px;line-height:1.45;color:var(--r)"><b>Fehler:</b> '+e.fehler.map(_dfEsc).join('<br>')+
+        (e.hinweise.length?'<div style="color:var(--o)">'+e.hinweise.map(_dfEsc).join('<br>')+'</div>':'')+'</div>'+freiBerichtCard(e.b);
+    }).join('')+
+    '<div style="font-size:10.5px;color:var(--m);line-height:1.5;margin-top:6px">Weg zur Korrektur: <b>Rueckfrage</b> an den Mitarbeiter schicken, den Fehler in den Stammdaten beheben (Projekt, Mitarbeiternummer) oder - wenn es so stimmt - trotzdem freigeben (die App fragt dann noch einmal nach).</div>'+
+    '</div>';
+}
+
+// ---- Reiter Freigegeben ----
+var _fggDaten=[],_fggMark={};
+function renderAdminFgg(){
+  tbPanelsLeeren('fgg');
+  const el=document.getElementById('apanel-fgg');
+  const heute=new Date();
+  const monat=heute.getFullYear()+'-'+('0'+(heute.getMonth()+1)).slice(-2);
+  const projOpts='<option value="">Alle Projekte</option>'+PROJEKTE.slice().sort((a,b)=>(a.nr||'').localeCompare(b.nr||'','de')).map(p=>'<option value="'+p.id+'">'+_dfEsc((p.nr?p.nr+' - ':'')+p.name)+'</option>').join('');
+  el.innerHTML='<div class="a-sec"><div class="a-sec-title">Freigegebene Berichte</div>'+
+    '<div style="font-size:11px;color:var(--m);line-height:1.5;margin-bottom:10px">Nur von der Buchhaltung freigegebene Berichte. Falsch freigegeben? Einzeln oder markiert zuruecknehmen - der Bericht steht danach wieder unter Freigabe bzw. Korrektur. Markierte Berichte lassen sich gezielt exportieren (DATAflor), ohne den ganzen Monat.</div>'+
+    '<div class="row"><div class="fg w33"><label>Monat</label><input type="month" id="fgg-monat" value="'+monat+'" onchange="_fggMark={};fggLaden()"></div>'+
+    '<div class="fg w33"><label>Mitarbeiter suchen</label><input id="fgg-ma" placeholder="Name..." oninput="fggRender()"></div>'+
+    '<div class="fg w33"><label>Projekt</label><select id="fgg-proj" onchange="fggRender()">'+projOpts+'</select></div></div>'+
+    '<div id="fgg-aktion"></div></div>'+
+    '<div id="fgg-list"><div class="empty"><div class="spin"></div></div></div>';
+  _fggMark={};
+  fggLaden();
+}
+async function fggLaden(){
+  const el=document.getElementById('fgg-list');if(!el)return;
+  const g=expMonatsGrenzen((document.getElementById('fgg-monat')||{}).value||'');
+  if(!g){el.innerHTML='<div style="color:var(--m);font-size:11px;padding:12px">Bitte einen Monat waehlen</div>';return;}
+  el.innerHTML='<div class="empty"><div class="spin"></div></div>';
+  const alle=[];
+  try{
+    for(let start=0;;start+=1000){
+      const r=await sb.from(tblBerichte()).select('id,datum,rolle,projekt_id,projekt_nr,mitarbeiter_name,netto_gesamt_h,netto_arbeit_h,abgenommen,abgenommen_von,bh_freigegeben,bh_freigegeben_von,bh_freigegeben_am,rueckfrage_offen')
+        .eq('bh_freigegeben',true).gte('datum',g.von).lte('datum',g.bis).order('datum',{ascending:false}).order('id',{ascending:false}).range(start,start+999);
+      if(r.error)throw new Error(r.error.message);
+      const d=r.data||[];for(let i=0;i<d.length;i++)alle.push(d[i]);
+      if(d.length<1000)break;
+    }
+  }catch(e){tbLadeFehler(document.getElementById('fgg-list'),e);return;}
+  _fggDaten=alle;
+  // Markierungen nur fuer Berichte behalten, die noch freigegeben im Monat stehen
+  const neu={};alle.forEach(function(b){if(_fggMark[String(b.id)])neu[String(b.id)]=true;});_fggMark=neu;
+  fggRender();
+}
+// Reine Funktion: Filter fuer die Liste "Freigegeben"
+function fggFiltern(daten,ma,proj){
+  const s=(ma||'').toLowerCase();
+  return daten.filter(function(b){
+    if(s&&String(b.mitarbeiter_name||'').toLowerCase().indexOf(s)<0)return false;
+    if(proj&&String(b.projekt_id||'')!==String(proj))return false;
+    return true;
+  });
+}
+function fggSichtbar(){
+  return fggFiltern(_fggDaten,(document.getElementById('fgg-ma')||{}).value||'',(document.getElementById('fgg-proj')||{}).value||'');
+}
+function fggRender(){
+  const el=document.getElementById('fgg-list');if(!el)return;
+  const liste=fggSichtbar();
+  _freiIds=liste.map(function(b){return String(b.id);});
+  fggAktionRender();
+  if(!liste.length){el.innerHTML='<div style="color:var(--m);font-size:11px;padding:12px">Keine freigegebenen Berichte in diesem Monat mit diesen Filtern</div>';return;}
+  const mono='font-family:\'IBM Plex Mono\',monospace;';
+  el.innerHTML='<div class="a-sec"><div class="a-sec-title">'+liste.length+' freigegebene(r) Bericht(e)</div>'+
+    liste.map(function(b){
+      const id=String(b.id);const m=!!_fggMark[id];
+      return '<div style="background:var(--s3);border:1px solid '+(m?'var(--sky)':'var(--gd)')+';border-radius:var(--rad);padding:10px;margin-bottom:6px;display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap">'+
+        '<label style="display:flex;align-items:center;padding:4px;cursor:pointer"><input type="checkbox" '+(m?'checked ':'')+'style="width:22px;height:22px" onchange="fggMarkieren(\''+_dfEsc(id)+'\',this.checked)"></label>'+
+        '<div style="flex:1;min-width:150px">'+
+        '<div style="font-size:12px;font-weight:600;color:var(--c)">'+getProjektLabel(b.projekt_id||b.projekt_nr||'')+'</div>'+
+        '<div style="'+mono+'font-size:9px;color:var(--g)">'+_dfEsc(fmtD(b.datum))+' &middot; '+_dfEsc(b.mitarbeiter_name||'--')+' &middot; '+fmtStd(b.netto_gesamt_h||b.netto_arbeit_h)+' h &middot; '+(b.rolle==='va'?'VA':b.rolle==='ws'?'WS':'AR')+'</div>'+
+        '<div style="'+mono+'font-size:8px;color:var(--m);margin-top:3px">freigegeben von '+_dfEsc(b.bh_freigegeben_von||'--')+(b.bh_freigegeben_am?' am '+_dfEsc(fmtD(String(b.bh_freigegeben_am).substring(0,10))):'')+'</div>'+
+        '</div>'+
+        '<div style="display:flex;flex-direction:column;gap:5px;align-items:flex-end">'+
+        '<button class="btn" style="font-size:10px;padding:5px 9px" '+tsAttr('freigabeAnsehen(\''+_dfEsc(id)+'\')')+'>Ansehen (PDF)</button>'+
+        '<button class="btn btn-r" style="font-size:10px;padding:5px 9px" '+tsAttr('freigabeZurueck(\''+_dfEsc(id)+'\')')+'>Freigabe zurueck</button>'+
+        '</div></div>';
+    }).join('')+'</div>';
+}
+function fggMarkieren(id,an){if(an)_fggMark[String(id)]=true;else delete _fggMark[String(id)];fggAktionRender();
+  // Rahmen der Karte ohne Neuaufbau anpassen (Liste springt sonst nach oben)
+  const cb=document.activeElement;if(cb&&cb.closest){const k=cb.closest('div[style*="border-radius"]');if(k)k.style.borderColor=an?'var(--sky)':'var(--gd)';}
+}
+function fggAlle(an){
+  if(an)fggSichtbar().forEach(function(b){_fggMark[String(b.id)]=true;});else _fggMark={};
+  fggRender();
+}
+function fggAktionRender(){
+  const el=document.getElementById('fgg-aktion');if(!el)return;
+  const n=Object.keys(_fggMark).length;
+  el.innerHTML='<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">'+
+    '<button class="btn" style="font-size:11px" '+tsAttr('fggAlle(true)')+'>Alle (sichtbaren) markieren</button>'+
+    '<button class="btn" style="font-size:11px" '+tsAttr('fggAlle(false)')+'>Markierung aufheben</button>'+
+    '<button class="btn btn-sky" style="font-size:11px'+(n?'':';opacity:.5')+'" '+tsAttr('fggExportieren()')+'>Markierte exportieren ('+n+')</button>'+
+    '<button class="btn btn-r" style="font-size:11px'+(n?'':';opacity:.5')+'" '+tsAttr('fggZuruecknehmen()')+'>Freigabe zuruecknehmen ('+n+')</button>'+
+    '</div>';
+}
+async function fggZuruecknehmen(){
+  const ids=Object.keys(_fggMark);
+  if(!ids.length){toast('Bitte zuerst Berichte markieren','info');return;}
+  if(!confirm('Freigabe fuer '+ids.length+' Bericht'+(ids.length===1?'':'e')+' zuruecknehmen?\n\nDie Berichte stehen danach wieder offen unter Freigabe bzw. Korrektur und fehlen im Export mit "nur freigegebene".\n\nWurde schon nach DATAflor exportiert, bleibt die Buchung dort bestehen - das muss dort von Hand korrigiert werden.'))return;
+  try{
+    let geaendert=0;
+    for(let i=0;i<ids.length;i+=200){
+      const r=await sb.from(tblBerichte()).update({bh_freigegeben:false,bh_freigegeben_von:null,bh_freigegeben_am:null}).in('id',ids.slice(i,i+200)).select('id');
+      if(r.error)throw r.error;
+      geaendert+=(r.data||[]).length;
+    }
+    berichteZwischenstandLeeren();
+    _fggMark={};
+    if(geaendert<ids.length)toast('Nur '+geaendert+' von '+ids.length+' zurueckgenommen (Rest nicht gefunden oder keine Berechtigung)','err');
+    else toast('Freigabe fuer '+geaendert+' Bericht'+(geaendert===1?'':'e')+' zurueckgenommen','info');
+  }catch(e){
+    console.error('Freigabe zuruecknehmen (Freigegeben) fehlgeschlagen:',e);
+    toast('Freigabe zuruecknehmen fehlgeschlagen: '+(e.message||String(e)),'err');
+  }
+  fggLaden();
+}
+// Markierte Berichte im Export vorauswaehlen (Monat und "nur freigegebene" werden mit gesetzt)
+var _expVorauswahl=null;
+function fggExportieren(){
+  const ids=Object.keys(_fggMark);
+  if(!ids.length){toast('Bitte zuerst Berichte markieren','info');return;}
+  const m={};ids.forEach(function(i){m[i]=true;});
+  _expVorauswahl={ids:m,monat:(document.getElementById('fgg-monat')||{}).value||''};
+  showAdminTab('exp');
 }
 function freiMehr(){freiLimit+=10;ladeFreigabe();}
 
@@ -2406,7 +2740,7 @@ async function freigabeErteilen(id){
     console.error('Arbeitszeitpruefung fehlgeschlagen:',azErr);
     azTxt='\n\nHinweis: Die Arbeitszeitpruefung konnte nicht ausgefuehrt werden ('+(azErr.message||String(azErr))+').';
   }
-  if(!confirm('Diesen Bericht final fuer die Buchhaltung freigeben?'+azTxt))return;
+  if(!confirm('Diesen Bericht final fuer die Buchhaltung freigeben?'+tbFehlerHinweis(id)+azTxt))return;
   const upd={bh_freigegeben:true,bh_freigegeben_von:currentUser.name,bh_freigegeben_am:new Date().toISOString()};
   // Unterschrift fuers Bauleiter-Feld: hat schon jemand (Bauleiter) gezeichnet -> bleibt.
   // Sonst setzt der Freigebende (Buchhaltung/Admin) seine Unterschrift dort ein.
@@ -2421,7 +2755,7 @@ async function freigabeErteilen(id){
   try{
     // Mitarbeiter-Unterschrift: bevorzugt die am Bericht gespeicherte, sonst aus dem Profil (Altbestand)
     let sigMA=data.unterschrift_mitarbeiter||null;
-    if(!sigMA&&data.mitarbeiter_id){const{data:ma}=await sb.from('mitarbeiter').select('unterschrift_data').eq('id',data.mitarbeiter_id).single();sigMA=ma?.unterschrift_data||null;}
+    if(!sigMA&&data.mitarbeiter_id)sigMA=await unterschriftVon(data.mitarbeiter_id);
     const merged={...data,...upd};
     const reportForPDF={...merged,role:merged.rolle,name:merged.mitarbeiter_name,projektNr:merged.projekt_nr,zeitRows:merged.zeit_rows,machRows:merged.mach_rows,zusatzProjekte:merged.zusatz_projekte,
       sig_mitarbeiter:sigMA, sig_bauleiter:merged.abgenommen_sig||null, sigStrict:true};
@@ -2453,8 +2787,8 @@ async function renderAdminMA(){
     '<div class="row"><div class="fg w25"><label>MA-Nummer</label><input id="new-ma-nr" placeholder="0042" inputmode="numeric"></div>'+
     '<div class="fg w50"><label>Name</label><input id="new-ma-name" placeholder="Max Mustermann"></div>'+
     '<div class="fg w25"><label>Kuerzel</label><input id="new-ma-kuerzel" placeholder="MM"></div></div>'+
-    '<div class="row"><div class="fg w50"><label>Qualifikation</label><select id="new-ma-qual"><option>Facharbeiter GaLa</option><option>Helfer</option><option>Azubi</option><option>Subunternehmer</option><option>VA</option><option>Werkstatt</option></select></div>'+
-    '<div class="fg w50"><label>Rolle</label><select id="new-ma-rolle"><option value="arbeiter">Arbeiter</option><option value="vorarbeiter">Vorarbeiter</option><option value="werkstatt">Werkstatt</option><option value="azubi">Azubi</option><option value="projektleiter">Projektleiter</option><option value="admin">Admin</option></select></div></div>'+
+    '<div class="row"><div class="fg w50"><label>Qualifikation</label><select id="new-ma-qual">'+maQualiOptionen('Facharbeiter GaLa')+'</select></div>'+
+    '<div class="fg w50"><label>Rolle</label><select id="new-ma-rolle">'+maRolleOptionen('arbeiter')+'</select></div></div>'+
     '<div class="row"><div class="fg w100"><label>Modul-Freigaben</label><div style="display:flex;gap:14px;flex-wrap:wrap;padding:6px 0">'+modCheckboxHTML('new-ma-mod',['tagesberichte'])+'</div></div></div>'+
     '<div class="row"><div class="fg w50"><label>Passwort</label><input id="new-ma-pw" placeholder="Initiales Passwort" type="text"></div></div>'+
     '<button class="btn btn-sky" ontouchstart="tsTap(event,this,function(){adminAddMA()})" onclick="tsKlick(function(){adminAddMA()})">+ Mitarbeiter anlegen</button></div>'+
@@ -2475,6 +2809,23 @@ async function renderAdminMA(){
     '<button class="btn '+(ma.aktiv?'btn-r':'btn-sky')+'" style="font-size:10px;padding:5px 8px" ontouchstart="tsTap(event,this,function(){toggleMAaktiv(\''+ma.id+'\','+ma.aktiv+')})" onclick="tsKlick(function(){toggleMAaktiv(\''+ma.id+'\','+ma.aktiv+')})">'+
     (ma.aktiv?'Deakt.':'Aktiv.')+'</button></div>'
   ).join('');
+  await dsgUebersichtRender(el,data);
+}
+// Nachweis fuer den Rollout: wer hat die aktuelle Datenschutz-Fassung bestaetigt (nur aktive Mitarbeiter)
+async function dsgUebersichtRender(el,maListe){
+  const alt=document.getElementById('dsg-uebersicht');if(alt)alt.remove();
+  const box=document.createElement('div');box.className='a-sec';box.id='dsg-uebersicht';
+  el.appendChild(box);
+  const r=await sb.from('datenschutz_bestaetigungen').select('mitarbeiter_id,bestaetigt_am').eq('fassung',DSG_FASSUNG).range(0,999);
+  if(r.error){box.innerHTML='<div class="a-sec-title">Datenschutz-Bestaetigung</div><div style="font-size:11px;color:var(--r)">Nicht ladbar: '+_dfEsc(r.error.message)+'</div>';console.error('Datenschutz-Uebersicht:',r.error);return;}
+  const best={};(r.data||[]).forEach(function(b){best[String(b.mitarbeiter_id)]=b.bestaetigt_am;});
+  const aktive=(maListe||[]).filter(function(m){return m.aktiv!==false;});
+  const ja=aktive.filter(function(m){return best[String(m.id)];}),nein=aktive.filter(function(m){return !best[String(m.id)];});
+  const zeile=function(m,d){return '<div style="display:flex;justify-content:space-between;gap:8px;font-size:12px;padding:3px 0;border-bottom:1px solid var(--b)"><span>'+_dfEsc((m.mitarbeiter_nr||'')+' '+(m.name||''))+'</span><span style="color:var(--m)">'+(d?_dfEsc(new Date(d).toLocaleDateString('de-DE')):'offen')+'</span></div>';};
+  box.innerHTML='<div class="a-sec-title">Datenschutz-Bestaetigung (Fassung '+DSG_FASSUNG+(DSG_ENTWURF?', Entwurf - noch nicht verlangt':'')+')</div>'+
+    '<div style="font-size:13px;margin-bottom:8px"><b>'+ja.length+'</b> bestaetigt &middot; <b>'+nein.length+'</b> offen</div>'+
+    (nein.length?'<div style="font-size:11px;color:var(--m);margin:6px 0 2px">Offen</div>'+nein.map(function(m){return zeile(m,null);}).join(''):'')+
+    (ja.length?'<details style="margin-top:8px"><summary style="font-size:11px;color:var(--m);cursor:pointer">Bestaetigt anzeigen</summary>'+ja.map(function(m){return zeile(m,best[String(m.id)]);}).join('')+'</details>':'');
 }
 
 async function adminAddMA(){
@@ -2488,18 +2839,35 @@ async function adminAddMA(){
   toast('Mitarbeiter angelegt','ok');['new-ma-nr','new-ma-name','new-ma-kuerzel','new-ma-pw'].forEach(id=>document.getElementById(id).value='');renderAdminMA();
 }
 
+// Rollen und Qualifikationen fuer die Mitarbeiter-Formulare (14.12.2026: 'verwaltung' fehlte -> beim Speichern
+// ueber "Bearb." wurde die Buchhaltung zu 'arbeiter'). Ein Wert, der nicht in der Liste steht, bleibt beim
+// Bearbeiten als eigene Option erhalten statt still ersetzt zu werden.
+const MA_ROLLEN=[['arbeiter','Arbeiter'],['vorarbeiter','Vorarbeiter'],['werkstatt','Werkstatt'],['azubi','Azubi'],['projektleiter','Projektleiter'],['verwaltung','Verwaltung (Buchhaltung)'],['admin','Admin']];
+const MA_QUALIS=['Facharbeiter GaLa','Helfer','Azubi','Subunternehmer','VA','Werkstatt'];
+function maRolleOptionen(akt){
+  let h=MA_ROLLEN.map(r=>'<option value="'+r[0]+'" '+(akt===r[0]?'selected':'')+'>'+r[1]+'</option>').join('');
+  if(akt&&!MA_ROLLEN.some(r=>r[0]===akt))h='<option value="'+_dfEsc(akt)+'" selected>'+_dfEsc(akt)+' (bisher)</option>'+h;
+  return h;
+}
+function maQualiOptionen(akt){
+  let h=MA_QUALIS.map(q=>'<option value="'+q+'" '+(akt===q?'selected':'')+'>'+q+'</option>').join('');
+  if(akt&&MA_QUALIS.indexOf(akt)<0)h='<option value="'+_dfEsc(akt)+'" selected>'+_dfEsc(akt)+' (bisher)</option>'+h;
+  return h;
+}
 async function editMA(id){
-  const{data}=await sb.from('mitarbeiter').select('*').eq('id',id).single();if(!data)return;
+  const{data,error:maErr}=await sb.from('mitarbeiter').select('*').eq('id',id).single();
+  if(maErr){toast('Mitarbeiter nicht ladbar: '+maErr.message,'err');return;}
+  if(!data)return;
   const el=document.getElementById('ma-item-'+id);
   el.innerHTML='<div style="width:100%"><div class="row">'+
     '<div class="fg w25"><label>MA-Nr.</label><input id="edit-nr-'+id+'" value="'+_dfEsc(data.mitarbeiter_nr)+'"></div>'+
     '<div class="fg w50"><label>Name</label><input id="edit-name-'+id+'" value="'+_dfEsc(data.name)+'"></div>'+
     '<div class="fg w25"><label>Kuerzel</label><input id="edit-kuerzel-'+id+'" value="'+_dfEsc(data.kuerzel||'')+'"></div></div>'+
     '<div class="row"><div class="fg w33"><label>Qualifikation</label><select id="edit-qual-'+id+'">'+
-    ['Facharbeiter GaLa','Helfer','Azubi','Subunternehmer','VA','Werkstatt'].map(q=>'<option '+(data.qualifikation===q?'selected':'')+'>'+q+'</option>').join('')+'</select></div>'+
+    maQualiOptionen(data.qualifikation)+'</select></div>'+
     '<div class="fg w50"><label>Nachname (nur fuer die Sortierung)</label><input id="edit-nachname-'+id+'" value="'+_dfEsc(data.nachname||'')+'" placeholder="leer = letztes Wort des Namens"></div>'+
     '<div class="fg w33"><label>Rolle</label><select id="edit-rolle-'+id+'">'+
-    ['arbeiter','vorarbeiter','werkstatt','azubi','projektleiter','admin'].map(r=>'<option value="'+r+'" '+(data.rolle===r?'selected':'')+'>'+r+'</option>').join('')+'</select></div>'+
+    maRolleOptionen(data.rolle)+'</select></div>'+
     '<div class="fg w33"><label>Neues Passwort</label><input id="edit-pw-'+id+'" placeholder="Leer = unveraendert" type="text"></div></div>'+
     '<div class="row"><div class="fg w100"><label>Modul-Freigaben</label><div style="display:flex;gap:14px;flex-wrap:wrap;padding:6px 0">'+modCheckboxHTML('edit-mod-'+id,userModule(data))+'</div></div></div>'+
     '<div style="display:flex;gap:6px"><button class="btn btn-sky" ontouchstart="tsTap(event,this,function(){saveEditMA(\''+id+'\')})" onclick="tsKlick(function(){saveEditMA(\''+id+'\')})">Speichern</button>'+
@@ -2527,7 +2895,12 @@ async function toggleMAassistent(id,ohne){
   toast(ohne?'Assistent startet wieder automatisch (ab der naechsten Anmeldung)':'Ab der naechsten Anmeldung direkt ins Formular, ohne Assistent','ok');
   renderAdminMA();
 }
-async function toggleMAaktiv(id,aktiv){await sb.from('mitarbeiter').update({aktiv:!aktiv}).eq('id',id);toast(aktiv?'Deaktiviert':'Aktiviert','ok');renderAdminMA();}
+async function toggleMAaktiv(id,aktiv){
+  if(aktiv&&!confirm('Mitarbeiter deaktivieren? Die Anmeldung ist danach sofort gesperrt. (Wieder aktivieren geht jederzeit.)'))return;
+  const{error}=await sb.from('mitarbeiter').update({aktiv:!aktiv}).eq('id',id);
+  if(error){toast('Konnte nicht umschalten: '+error.message,'err');return;}
+  toast(aktiv?'Deaktiviert':'Aktiviert','ok');renderAdminMA();
+}
 
 async function renderAdminProj(){
   const el=document.getElementById('apanel-proj');
@@ -3664,35 +4037,99 @@ function azConfirmText(liste,datum){
   return t;
 }
 
+// Export (v30, 15.12.2026): Hauptweg = DATAflor NK-Import komplett (Lohn + Geraete, Vorlage vom 09.12.).
+// Die frueheren Dateien (CSV Buchhaltung, Dataflor CSV, erster NK-Import) stehen unter "Weitere Exporte".
+// Neu: Auswahl einzelner Berichte - es geht nur raus, was angehakt ist (auswahl = null: alle im Zeitraum).
+var _expAuswahl=null,_expAuswahlOffen=false;
 async function renderAdminExp(){
   berichteZwischenstandLeeren();
   const el=document.getElementById('apanel-exp');
   const heute=new Date();
-  const monat=heute.getFullYear()+'-'+('0'+(heute.getMonth()+1)).slice(-2);
+  let monat=heute.getFullYear()+'-'+('0'+(heute.getMonth()+1)).slice(-2);
+  _expAuswahl=null;_expAuswahlOffen=false;
+  const vor=_expVorauswahl;_expVorauswahl=null;
+  if(vor){if(vor.monat&&expMonatsGrenzen(vor.monat))monat=vor.monat;_expAuswahl=vor.ids;_expAuswahlOffen=true;}
   const mg=expMonatsGrenzen(monat);
-  el.innerHTML='<div class="a-sec"><div class="a-sec-title">Buchhaltungs-Export</div>'+
+  const klein='font-size:10px;color:var(--m);line-height:1.5;margin-top:6px';
+  const haken=function(id,txt,an,chg){return '<label style="display:flex;align-items:center;gap:8px;font-size:11px;color:var(--c);margin:0;cursor:pointer"><input type="checkbox" id="'+id+'"'+(an?' checked':'')+' style="width:16px;height:16px"'+(chg?' onchange="'+chg+'"':'')+'> '+txt+'</label>';};
+  el.innerHTML='<div class="a-sec"><div class="a-sec-title">Export - Zeitraum und Auswahl</div>'+
     '<div class="row"><div class="fg w33"><label>Monat</label><input type="month" id="exp-monat" value="'+monat+'" onchange="expMonatSetzen()"></div>'+
     '<div class="fg w33"><label>Von</label><input type="date" id="exp-von" value="'+mg.von+'" onchange="expZeitraumGeaendert()"></div>'+
     '<div class="fg w33"><label>Bis</label><input type="date" id="exp-bis" value="'+mg.bis+'" onchange="expZeitraumGeaendert()"></div></div>'+
-    '<div class="row"><div class="fg w50"><label>Projekt</label><select id="exp-f-proj" onchange="expAufstellungRender()"><option value="">Alle Projekte</option></select></div>'+
-    '<div class="fg w50"><label>Mitarbeiter</label><select id="exp-f-ma" onchange="expAufstellungRender()"><option value="">Alle Mitarbeiter</option></select></div></div>'+
-    '<label style="display:flex;align-items:center;gap:8px;font-size:11px;color:var(--c);margin-bottom:10px;cursor:pointer"><input type="checkbox" id="exp-nur-frei" checked style="width:16px;height:16px" onchange="expZeitraumGeaendert()"> Nur von der Buchhaltung freigegebene Berichte exportieren</label>'+
-    '<div style="display:flex;gap:6px;flex-wrap:wrap">'+
-    '<button class="btn btn-sky" ontouchstart="tsTap(event,this,function(){expBuchhaltungCSV()})" onclick="tsKlick(function(){expBuchhaltungCSV()})">CSV Buchhaltung</button>'+
-    '<button class="btn btn-e" ontouchstart="tsTap(event,this,function(){expDFCSVAdmin()})" onclick="tsKlick(function(){expDFCSVAdmin()})">Dataflor CSV</button>'+
-    '<button class="btn btn-sky" ontouchstart="tsTap(event,this,function(){expNKImport()})" onclick="tsKlick(function(){expNKImport()})">DATAflor NK-Import (XML)</button></div>'+
-    '<div style="font-size:10px;color:var(--m);line-height:1.5;margin-top:6px">CSV Buchhaltung: eine Zeile je Mitarbeiter, Tag und Projekt (aus den Zeiten der Vorarbeiter-Berichte plus eigene Berichte), mit Fahrzeit. Die Filter Projekt und Mitarbeiter gelten fuer die Aufstellung unten und fuer alle drei Dateien.</div>'+
-    '<div class="row" style="margin-top:8px"><div class="fg w50"><label>Fallback-Lohnart (DATAflor)</label><input id="exp-lohnart" inputmode="numeric" value="'+LOHNART_ARBEIT+'" placeholder="z.B. '+LOHNART_ARBEIT+'"></div>'+
-    '<div class="fg w50" style="display:flex;align-items:flex-end"><label style="display:flex;align-items:center;gap:8px;font-size:11px;color:var(--c);margin:0;cursor:pointer"><input type="checkbox" id="exp-nk-zeiten" checked style="width:16px;height:16px"> Von/Bis-Zeiten ausgeben</label></div></div>'+
-    '<div style="font-size:10px;color:var(--m);line-height:1.5;margin-top:6px">NK-Import erzeugt eine schema-valide XML (DFNKImport) fuer den Digitalen Posteingang - eine Buchung je Mitarbeiter, Tag, Projekt und Lohnart. Lohnart '+LOHNART_ARBEIT+' = Arbeitszeit inkl. Fahrtstunden, '+LOHNART_AZUBI+' = Azubi, '+LOHNART_NACHT+' = Nachtarbeit 22-5 Uhr (wird aus der Arbeitszeit herausgerechnet, kein Zuschlag). Bei geteilten Schichten werden keine Von/Bis-Zeiten uebergeben, nur die Stunden. Nur Zeilen mit LV-Nummer und Personalnummer werden verbucht; alles als Taglohn. Lohnarten und Personalnummern muessen im DATAflor BUSINESS existieren.</div></div>'+
-    '<div class="a-sec"><div class="a-sec-title">DATAflor NK komplett (Lohn + Geraete)</div>'+
-    '<div class="row"><div class="fg w50"><label>Lohnart Fahrzeit (leer = in der Arbeitszeit wie bisher)</label><input id="exp-fahrt-lohnart" inputmode="numeric" placeholder="leer"></div>'+
-    '<div class="fg w50" style="display:flex;align-items:flex-end"><label style="display:flex;align-items:center;gap:8px;font-size:11px;color:var(--c);margin:0;cursor:pointer"><input type="checkbox" id="exp-nk-geraete" checked style="width:16px;height:16px"> Maschinenstunden als Geraete-Buchungen</label></div></div>'+
-    '<button class="btn btn-sky" '+tsAttr('expNKKomplett()')+'>DATAflor NK komplett (XML)</button>'+
-    '<div style="font-size:10px;color:var(--m);line-height:1.5;margin-top:6px">Nach DATAflor-Schnittstellenbeschreibung NK-Import (Stand 27.04.2023): Lohn- und Geraetebuchungen in einer Datei, je Buchung eine Kennung (erscheint in DATAflor-Fehlermeldungen) und eine Bemerkung, Laengen geprueft, Buchungen mit 0 Stunden weggelassen. Zeitraum, Freigabe-Haken, Filter, Fallback-Lohnart und Von/Bis-Haken von oben gelten. Nach dem Export steht hier ein Pruefbericht.</div>'+
+    '<div class="row"><div class="fg w50"><label>Projekt</label><select id="exp-f-proj" onchange="expAufstellungRender();expAuswahlKopf()"><option value="">Alle Projekte</option></select></div>'+
+    '<div class="fg w50"><label>Mitarbeiter</label><select id="exp-f-ma" onchange="expAufstellungRender();expAuswahlKopf()"><option value="">Alle Mitarbeiter</option></select></div></div>'+
+    '<div style="margin-bottom:10px">'+haken('exp-nur-frei','Nur von der Buchhaltung freigegebene Berichte exportieren',true,'expZeitraumGeaendert()')+'</div>'+
+    '<div id="exp-auswahl-kopf"></div><div id="exp-auswahl-liste"></div></div>'+
+    '<div class="a-sec"><div class="a-sec-title">DATAflor NK-Import (Lohn + Geraete)</div>'+
+    '<div class="row"><div class="fg w50"><label>Fallback-Lohnart (DATAflor)</label><input id="exp-lohnart" inputmode="numeric" value="'+LOHNART_ARBEIT+'" placeholder="z.B. '+LOHNART_ARBEIT+'"></div>'+
+    '<div class="fg w50"><label>Lohnart Fahrzeit (leer = in der Arbeitszeit wie bisher)</label><input id="exp-fahrt-lohnart" inputmode="numeric" placeholder="leer"></div></div>'+
+    '<div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:10px">'+haken('exp-nk-zeiten','Von/Bis-Zeiten ausgeben',true,'')+haken('exp-nk-geraete','Maschinenstunden als Geraete-Buchungen',true,'')+'</div>'+
+    '<button class="btn btn-sky" style="width:100%;justify-content:center;font-size:13px;padding:12px" '+tsAttr('expNKKomplett()')+'>DATAflor NK-Import erstellen (XML)</button>'+
+    '<div style="'+klein+'">Nach DATAflor-Schnittstellenbeschreibung NK-Import (Stand 27.04.2023): Lohn- und Geraetebuchungen in einer Datei, je Buchung eine Kennung (erscheint in DATAflor-Fehlermeldungen) und eine Bemerkung, Laengen geprueft, Buchungen mit 0 Stunden weggelassen. Es gelten Zeitraum, Freigabe-Haken, Filter und die Berichtsauswahl von oben. Lohnart '+LOHNART_ARBEIT+' = Arbeitszeit, '+LOHNART_AZUBI+' = Azubi, '+LOHNART_NACHT+' = Nachtarbeit 22-5 Uhr. Nach dem Export steht hier ein Pruefbericht.</div>'+
     '<div id="exp-nk2-bericht" style="margin-top:8px"></div></div>'+
+    '<details class="a-sec" style="cursor:pointer"><summary class="a-sec-title" style="cursor:pointer">Weitere Exporte (CSV, erster NK-Import) &#9662;</summary>'+
+    '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">'+
+    '<button class="btn btn-sky" '+tsAttr('expBuchhaltungCSV()')+'>CSV Buchhaltung</button>'+
+    '<button class="btn btn-e" '+tsAttr('expDFCSVAdmin()')+'>Dataflor CSV</button>'+
+    '<button class="btn" '+tsAttr('expNKImport()')+'>DATAflor NK-Import (XML, erste Fassung)</button></div>'+
+    '<div style="'+klein+'">CSV Buchhaltung: eine Zeile je Mitarbeiter, Tag und Projekt (aus den Zeiten der Vorarbeiter-Berichte plus eigene Berichte), mit Fahrzeit. Dataflor CSV: dieselben Zeilen im bisherigen Spaltenformat. Erster NK-Import: nur Lohnbuchungen, eine je Mitarbeiter, Tag, Projekt und Lohnart (Fallback-Lohnart und Von/Bis-Haken von oben). Fuer alle gelten Zeitraum, Filter und Berichtsauswahl.</div></details>'+
     '<div class="a-sec"><div class="a-sec-title">Aufstellung Stunden je Monat, Mitarbeiter und Projekt</div><div id="exp-stats"><div class="empty"><div class="spin"></div></div></div></div>';
   expAufstellungLaden();
+}
+// Reine Funktion: Berichte fuer die Auswahlliste (nach Projekt-/Mitarbeiter-Filter: nur Berichte mit passenden Zeilen)
+function expAuswahlBerichte(berichte,zeilen){
+  const mitZeilen={};(zeilen||[]).forEach(function(z){mitZeilen[String(z.berichtId)]=(mitZeilen[String(z.berichtId)]||0)+(parseFloat(z.gesamtH)||0);});
+  return (berichte||[]).filter(function(b){return mitZeilen[String(b.id)]!==undefined;}).map(function(b){return {b:b,h:Math.round(mitZeilen[String(b.id)]*100)/100};})
+    .sort(function(x,y){return String(y.b.datum).localeCompare(String(x.b.datum))||String(x.b.mitarbeiter_name||'').localeCompare(String(y.b.mitarbeiter_name||''));});
+}
+function expAuswahlKandidaten(){
+  const pSel=document.getElementById('exp-f-proj'),mSel=document.getElementById('exp-f-ma');
+  return expAuswahlBerichte(_expBerichte,expFilterZeilen(_expZeilen||[],pSel?pSel.value:'',mSel?mSel.value:''));
+}
+function expAuswahlRender(){expAuswahlKopf();expAuswahlListe();}
+function expAuswahlKopf(){
+  const el=document.getElementById('exp-auswahl-kopf');if(!el)return;
+  if(!_expZeilen){el.innerHTML='';return;}
+  const k=expAuswahlKandidaten();
+  const n=_expAuswahl?k.filter(function(e){return !!_expAuswahl[String(e.b.id)];}).length:k.length;
+  el.innerHTML='<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">'+
+    '<button class="btn '+(!_expAuswahl?'btn-sky':'')+'" style="font-size:11px" '+tsAttr('expAuswahlModus(false)')+'>Alle Berichte ('+k.length+')</button>'+
+    '<button class="btn '+(_expAuswahl?'btn-sky':'')+'" style="font-size:11px" '+tsAttr('expAuswahlModus(true)')+'>Nur ausgewaehlte'+(_expAuswahl?' ('+n+')':'')+'</button>'+
+    (_expAuswahl?'<button class="btn" style="font-size:11px" '+tsAttr('expAuswahlListeAuf()')+'>'+(_expAuswahlOffen?'Liste zuklappen':'Auswahl bearbeiten')+'</button>':'')+
+    '</div>'+
+    '<div style="font-size:10px;color:var(--m);line-height:1.5;margin-top:4px">'+(_expAuswahl?'Exportiert werden nur die angehakten Berichte ('+n+' von '+k.length+').':'Exportiert werden alle Berichte im Zeitraum mit den Filtern oben.')+'</div>';
+}
+function expAuswahlModus(nurAusgewaehlt){
+  if(nurAusgewaehlt){if(!_expAuswahl){_expAuswahl={};}_expAuswahlOffen=true;}
+  else{_expAuswahl=null;_expAuswahlOffen=false;}
+  expAuswahlRender();expAufstellungRender();
+}
+function expAuswahlListeAuf(){_expAuswahlOffen=!_expAuswahlOffen;expAuswahlRender();}
+function expAuswahlListe(){
+  const el=document.getElementById('exp-auswahl-liste');if(!el)return;
+  if(!_expAuswahl||!_expAuswahlOffen||!_expZeilen){el.innerHTML='';return;}
+  const k=expAuswahlKandidaten();
+  if(!k.length){el.innerHTML='<div style="color:var(--m);font-size:11px;padding:8px">Keine Berichte im Zeitraum mit diesen Filtern</div>';return;}
+  const mono='font-family:\'IBM Plex Mono\',monospace;';
+  el.innerHTML='<div style="display:flex;gap:6px;margin:8px 0"><button class="btn" style="font-size:10px" '+tsAttr('expAuswahlAlle(true)')+'>Alle anhaken</button><button class="btn" style="font-size:10px" '+tsAttr('expAuswahlAlle(false)')+'>Alle abhaken</button></div>'+
+    '<div style="max-height:340px;overflow-y:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--b);border-radius:var(--rad)">'+
+    k.map(function(e){
+      const b=e.b,id=String(b.id),an=!!_expAuswahl[id];
+      return '<label style="display:flex;gap:10px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--b);cursor:pointer">'+
+        '<input type="checkbox" '+(an?'checked ':'')+'style="width:20px;height:20px;flex-shrink:0" onchange="expAuswahlSetze(\''+_dfEsc(id)+'\',this.checked)">'+
+        '<span style="flex:1;min-width:0"><span style="font-size:12px;color:var(--c)">'+_dfEsc(fmtD(b.datum))+' &middot; '+_dfEsc(b.mitarbeiter_name||'--')+'</span><br>'+
+        '<span style="'+mono+'font-size:9px;color:var(--m)">'+getProjektLabel(b.projekt_id||b.projekt_nr||'')+' &middot; '+expZahl(e.h)+' h &middot; '+(b.rolle==='va'?'VA':b.rolle==='ws'?'WS':'AR')+' &middot; '+(b.bh_freigegeben?'freigegeben':'<span style="color:var(--r)">nicht freigegeben</span>')+'</span></span></label>';
+    }).join('')+'</div>';
+}
+function expAuswahlSetze(id,an){
+  if(!_expAuswahl)_expAuswahl={};
+  if(an)_expAuswahl[String(id)]=true;else delete _expAuswahl[String(id)];
+  expAuswahlKopf();expAufstellungRender();
+}
+function expAuswahlAlle(an){
+  if(!_expAuswahl)_expAuswahl={};
+  expAuswahlKandidaten().forEach(function(e){if(an)_expAuswahl[String(e.b.id)]=true;else delete _expAuswahl[String(e.b.id)];});
+  expAuswahlRender();expAufstellungRender();
 }
 
 // ══════ BUCHHALTUNGS-EXPORT: Zeilen je Mitarbeiter (nicht je Bericht) ══════
@@ -3703,7 +4140,7 @@ let _expBusy=false;
 let _expLetzterExport=0;
 // Zwischenstand von Export und Zeiten verwerfen. Aufruf nach jeder Freigabe/Ruecknahme und beim
 // Oeffnen der Tabs Export und Zeiten - sonst zeigte der Export bis zum Neuladen der Seite den alten Stand.
-function berichteZwischenstandLeeren(){_expZeilen=null;_expKey='';_expBerichte=[];_bhZeilen=null;_bhKey='';}
+function berichteZwischenstandLeeren(){_expZeilen=null;_expKey='';_expBerichte=[];_bhZeilen=null;_bhKey='';_tbPruef=null;}
 function expNorm(s){return String(s==null?'':s).toLowerCase().replace(/\s+/g,' ').trim();}
 // Uhrzeit einheitlich als HH:MM (Datenbank-Zeitfelder liefern HH:MM:SS, die Zeiterfassung HH:MM)
 function expHHMM(s){
@@ -3868,7 +4305,7 @@ async function expHoleZeilen(){
   const key=von+'|'+bis+'|'+(nurFrei?1:0)+'|'+(TESTMODUS?1:0);
   if(_expZeilen&&_expKey===key)return _expZeilen;
   const ber=await expLadeBerichte(von,bis,nurFrei);
-  const mr=await sb.from('mitarbeiter').select('name,mitarbeiter_nr');
+  const mr=await sb.from('mitarbeiter_auswahl').select('name,mitarbeiter_nr').range(0,999);
   if(mr.error){console.error('Export: Mitarbeiter-Stammdaten nicht ladbar:',mr.error);toast('Mitarbeiternummern konnten nicht geladen werden: '+(mr.error.message||''),'err');}
   _expZeilen=expLohnZeilen(ber,mr.data||[],PROJEKTE);
   _expBerichte=ber;
@@ -3876,6 +4313,7 @@ async function expHoleZeilen(){
   return _expZeilen;
 }
 function expMonatSetzen(){
+  _expAuswahl=null;
   const g=expMonatsGrenzen(document.getElementById('exp-monat').value);
   if(!g){toast('Bitte einen Monat waehlen (Format JJJJ-MM)','err');return;}
   document.getElementById('exp-von').value=g.von;
@@ -3883,6 +4321,7 @@ function expMonatSetzen(){
   expAufstellungLaden();
 }
 function expZeitraumGeaendert(){
+  _expAuswahl=null;
   // Von/Bis von Hand geaendert: Monatsfeld nur stehen lassen, wenn es noch genau passt
   const mEl=document.getElementById('exp-monat');
   const g=mEl?expMonatsGrenzen(mEl.value):null;
@@ -3899,6 +4338,7 @@ async function expAufstellungLaden(){
     await expHoleZeilen();
     expFilterOptionen();
     expAufstellungRender();
+    expAuswahlRender();
   }catch(e){
     console.error('Export-Aufstellung fehlgeschlagen:',e);
     const z2=document.getElementById('exp-stats')||ziel; // Panel kann inzwischen neu aufgebaut sein
@@ -3929,7 +4369,15 @@ function expFilterOptionen(){
 }
 function expAktFilter(){
   const pSel=document.getElementById('exp-f-proj'),mSel=document.getElementById('exp-f-ma');
-  return expFilterZeilen(_expZeilen||[],pSel?pSel.value:'',mSel?mSel.value:'');
+  return expAuswahlFiltern(expFilterZeilen(_expZeilen||[],pSel?pSel.value:'',mSel?mSel.value:''),_expAuswahl);
+}
+// Reine Funktion: nur Zeilen der ausgewaehlten Berichte (auswahl = null: alle)
+function expAuswahlFiltern(zeilen,auswahl){
+  if(!auswahl)return zeilen;
+  return zeilen.filter(function(z){return !!auswahl[String(z.berichtId)];});
+}
+function expAktBerichte(){
+  return (_expBerichte||[]).filter(function(b){return !_expAuswahl||!!_expAuswahl[String(b.id)];});
 }
 function expAufstellungRender(){
   const ziel=document.getElementById('exp-stats');
@@ -4121,7 +4569,7 @@ async function expNKKomplett(){
     expFilterOptionen();
     const pSel=document.getElementById('exp-f-proj'),mSel=document.getElementById('exp-f-ma');
     const z=expAktFilter();
-    const erg=nkKomplettBauen(z,_expBerichte,{fallback:fallback,fahrtLohnart:fahrtLohnart,
+    const erg=nkKomplettBauen(z,expAktBerichte(),{fallback:fallback,fahrtLohnart:fahrtLohnart,
       mitZeiten:(document.getElementById('exp-nk-zeiten')||{checked:true}).checked,
       mitGeraeten:(document.getElementById('exp-nk-geraete')||{checked:true}).checked,
       maIdx:bhMaIndex(),projekte:PROJEKTE_ALLE&&PROJEKTE_ALLE.length?PROJEKTE_ALLE:PROJEKTE,geraeteListe:GERAETE,
@@ -4389,6 +4837,7 @@ async function bhzHoleZeilen(){
   if(von&&bis&&von>bis)throw new Error('"Von" liegt nach "Bis"');
   const key=von+'|'+bis+'|'+(TESTMODUS?1:0);
   if(_bhZeilen&&_bhKey===key)return _bhZeilen;
+  if(!MALISTE||!MALISTE.length)await loadMitarbeiterListe();
   const ber=await expLadeBerichte(von,bis,false);
   _bhZeilen=expLohnZeilen(ber,MALISTE||[],PROJEKTE);
   _bhKey=key;
@@ -8112,6 +8561,7 @@ async function eintSpeichern(){
   var el=document.getElementById('eint-vorschau');if(el)el.innerHTML='';
   var tagEl=document.getElementById('eint-tag');if(tagEl)tagEl.value=datum;
   eintZeigeTag();
+  ewLade();
   if(datum===todayStr())await ladeEinteilungHeute();
 }
 
@@ -8164,6 +8614,7 @@ async function eintTagLoeschen(){
   if(res.error){toast('FEHLER: '+res.error.message,'err');return;}
   toast('Einteilung geloescht','ok');
   eintZeigeTag();
+  ewLade();
   if(tag===todayStr())await ladeEinteilungHeute();
 }
 
@@ -8375,7 +8826,7 @@ async function filterPLBer(){
     '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:9px;color:var(--g)">'+fmtD(b.datum)+' · '+b.projekt_nr+'</div>'+
     '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:9px;color:var(--m)">'+fmtStd(b.netto_gesamt_h||b.netto_arbeit_h)+' h · '+(b.rolle==='va'?'VA':b.rolle==='ws'?'WS':'AR')+'</div></div>'+
     '<div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">'+
-    '<div class="pl-check '+(b.abgenommen?'done':'')+'" ontouchstart="event.stopPropagation();plToggleAbnahme(\''+b.id+'\','+b.abgenommen+')" onclick="event.stopPropagation();plToggleAbnahme(\''+b.id+'\','+b.abgenommen+')">'+(b.abgenommen?'&#x2713;':'')+'</div>'+
+    '<div class="pl-check '+(b.abgenommen?'done':'')+'" '+plCheckAttr('plToggleAbnahme(\''+b.id+'\','+b.abgenommen+')')+'>'+(b.abgenommen?'&#x2713;':'')+'</div>'+
     (b.abgenommen?'<div style="font-family:\'IBM Plex Mono\',monospace;font-size:8px;color:var(--g)">'+b.abgenommen_von+'</div>':'')+
     (b.bh_freigegeben?'<div style="font-family:\'IBM Plex Mono\',monospace;font-size:8px;padding:1px 6px;border-radius:7px;background:var(--gg);color:var(--gl)">BH frei ✓</div>':'')+
     (b.rueckfrage_offen?'<div style="font-family:\'IBM Plex Mono\',monospace;font-size:8px;padding:1px 6px;border-radius:7px;background:rgba(212,120,42,.15);color:var(--o)">Rueckfrage offen</div>':'')+
@@ -8386,12 +8837,24 @@ async function filterPLBer(){
   ).join('');
 }
 
+// Abnahme-Kreis liegt in einer antippbaren Karte: wie tsAttr, aber ohne die Karte mit auszuloesen.
+// Vorher loeste ontouchstart sofort aus und das iPad schickte zusaetzlich den Klick -> zwei Sicherheitsfragen.
+function plCheckAttr(aufruf){
+  return 'ontouchstart="event.stopPropagation();tsTap(event,this,function(){'+aufruf+'})" onclick="event.stopPropagation();tsKlick(function(){'+aufruf+'})"';
+}
+// Nach Abnahme/Ruecknahme beide Listen aktualisieren (Reiter "Berichte" und "Offen")
+function plListenNeu(){
+  if(document.getElementById('pl-ber-list'))filterPLBer();
+  const off=document.getElementById('appanel-offen');
+  if(off&&off.offsetParent!==null)renderPLOffen();
+}
 async function plToggleAbnahme(id,aktuell){
   if(aktuell){
     // Abnahme zuruecknehmen
     if(!confirm('Abnahme zuruecknehmen?'))return;
-    await sb.from(tblBerichte()).update({abgenommen:false,abgenommen_von:null,abgenommen_am:null,abgenommen_sig:null}).eq('id',id);
-    toast('Abnahme zurueckgenommen','info');filterPLBer();return;
+    const{error:rErr}=await sb.from(tblBerichte()).update({abgenommen:false,abgenommen_von:null,abgenommen_am:null,abgenommen_sig:null}).eq('id',id);
+    if(rErr){toast('Fehler: '+rErr.message,'err');return;}
+    toast('Abnahme zurueckgenommen','info');plListenNeu();return;
   }
   // Abnehmen: eigene Unterschrift noetig
   if(!unterschriftData){toast('Bitte zuerst Ihre Unterschrift im Profil zeichnen','err');openProfil();return;}
@@ -8402,7 +8865,7 @@ async function plToggleAbnahme(id,aktuell){
   // KEINE E-Mail beim Bauleiter — Bericht wird nur fuer die Buchhaltung aktualisiert.
   // Die Buchhaltung versendet beim finalen Freigeben das neue PDF.
   toast('Abgenommen ✓ — geht weiter an die Buchhaltung','ok');
-  filterPLBer();
+  plListenNeu();
 }
 
 async function plOpenBericht(id){
@@ -8419,9 +8882,7 @@ async function plOpenBericht(id){
     // unterschriftData schreiben (sonst unterschreibt der Admin/Projektleiter danach mit fremder Unterschrift).
     let sigMA=data.unterschrift_mitarbeiter||null;
     if(!sigMA&&data.mitarbeiter_id){
-      const{data:ma,error:maErr}=await sb.from('mitarbeiter').select('unterschrift_data').eq('id',data.mitarbeiter_id).maybeSingle();
-      if(maErr)console.error('Unterschrift des Erstellers konnte nicht geladen werden:',maErr);
-      sigMA=ma?.unterschrift_data||null;
+      sigMA=await unterschriftVon(data.mitarbeiter_id);
     }
     const reportForPDF={...data,role:data.rolle,name:data.mitarbeiter_name,projektNr:data.projekt_nr,zeitRows:data.zeit_rows,machRows:data.mach_rows,zusatzProjekte:data.zusatz_projekte,
       sig_mitarbeiter:sigMA,sig_bauleiter:data.abgenommen_sig||null,sigStrict:true};
@@ -8468,7 +8929,7 @@ async function renderPLOffen(){
       '<div class="pl-bericht-header"><div>'+
       '<div style="font-size:12px;font-weight:600;color:var(--c)">'+b.mitarbeiter_name+'</div>'+
       '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:9px;color:var(--g)">'+fmtD(b.datum)+' · '+b.projekt_nr+'</div></div>'+
-      '<div class="pl-check" ontouchstart="event.stopPropagation();plToggleAbnahme(\''+b.id+'\',false)" onclick="event.stopPropagation();plToggleAbnahme(\''+b.id+'\',false)"></div>'+
+      '<div class="pl-check" '+plCheckAttr('plToggleAbnahme(\''+b.id+'\',false)')+'></div>'+
       '</div></div>'
     ).join('')+'</div>';
 }
@@ -10183,6 +10644,22 @@ async function generatePDF(report){
     }
   }
 
+  // AENDERUNGEN NACH ABGABE (Buero-Korrektur, E8): eigene Seite am Ende, aus dem Protokoll der Datenbank
+  const aendListe=await aenderungenLaden(report);
+  if(aendListe.length){
+    doc.addPage();y=M;
+    T('AENDERUNGEN NACH ABGABE',M,y+4,10,true,hCol);y+=8;
+    T('Nachtraeglich im Buero geaendert. Die Werte oben im Bericht sind bereits die korrigierten.',M,y+2,8,false,C.grau);y+=8;
+    LINE(M,y,W-M,y,hCol,0.5);y+=6;
+    aendListe.forEach(function(a){
+      needPage(14);
+      T(aendKopf(a),M,y,9,true,C.dunkel);y+=5;
+      if(a.grund){WP('Grund: '+a.grund,M+3,cw-3,8.5,C.grau,4.5);}
+      aendZeilen(a.aenderungen).forEach(function(z){WP('- '+z,M+3,cw-3,8.5,C.dunkel,4.5);});
+      y+=3;
+    });
+  }
+
   // Unterschriftsblock (Bild ab 253 mm, Linie bei 270 mm) darf nie auf Inhalt liegen:
   // Reicht der Inhalt der letzten Seite in diesen Bereich, kommen die Unterschriften auf eine neue Seite.
   if(y>250){doc.addPage();y=M;T('UNTERSCHRIFTEN',M,y+4,10,true,hCol);T(typ+' vom '+fmtDWd(report.datum),M,y+10,8,false,C.grau);}
@@ -10798,6 +11275,44 @@ function ueVorlageAus(r,heute){
     zeit_rows:r.zeit_rows||[],mach_rows:r.mach_rows||[],steps:steps,
     lieferungen:[],mengen:[],lv_rows:[],maengel:[],naechstes:'',bemerkungen:'',zusatz_projekte:r.zusatz_projekte||[]};
 }
+// ══════ "WIE GESTERN" (v25, Entscheidung 14.12.2026) ══════
+// Ein Tipp im Zeiten-Tab: der letzte eigene Vorarbeiter-Bericht vor heute wird Vorlage fuer heute.
+// Uebernommen: Personen mit Beginn, Ende, Pause, Fahrt; Projekt/Baustelle (Haupt- und Zusatzprojekte);
+// Geraete. Alles andere (Taetigkeiten, Arbeitsschritte, Mengen, Lieferungen, Maengel, Wetter, Fotos) bleibt leer.
+// Reine Funktion (testbar)
+function wgVorlageAus(r,heute){
+  const zr=(Array.isArray(r.zeit_rows)?r.zeit_rows:[]).filter(function(t){return t&&t.name;}).map(function(t){
+    return {name:t.name,qual:t.qual||'',von:t.von||'',bis:t.bis||'',pause:t.pause==null?'':String(t.pause),fahrt:t.fahrt||'fahrer',
+      fahrzeitMin:t.fahrzeitMin==null?'0':String(t.fahrzeitMin),nettoArbeit:t.nettoArbeit||'',fahrtAnteil:t.fahrtAnteil||'',gesamt:t.gesamt||'',
+      projektId:t.projektId||'',projektNr:t.projektNr||'',tae:''};
+  });
+  const mr=(Array.isArray(r.mach_rows)?r.mach_rows:[]).filter(function(m){return m&&m.geraetNr;}).map(function(m){
+    return {geraetNr:m.geraetNr,geraetBez:m.geraetBez||'',fahrzeugnr:m.fahrzeugnr||'',netto:m.netto==null?'':String(m.netto),projektId:m.projektId||''};
+  });
+  return {datum:heute,projekt_id:r.projekt_id||'',projektnr_intern:r.projektnr_intern||'',bauleiter:r.bauleiter||'',bauherr:r.bauherr||'',baustelle:r.baustelle||'',
+    temperatur:'',nied_mm:'',besucher:'',boden:'',wetter:'Sonnig',taetigkeiten:[],
+    zeit_rows:zr,mach_rows:mr,steps:[],lieferungen:[],mengen:[],lv_rows:[],maengel:[],naechstes:'',bemerkungen:'',
+    zusatz_projekte:Array.isArray(r.zusatz_projekte)?r.zusatz_projekte:[]};
+}
+// Hat das Formular schon Eingaben, die beim Uebernehmen verloren gingen?
+function wgFormHatEingaben(){
+  const namen=[...document.querySelectorAll('#zeit-body .zeit-name')].some(function(e){return e.value;});
+  const proj=document.getElementById('v-projekt');
+  return namen||!!(proj&&proj.value);
+}
+async function wieGestern(){
+  if(!currentUser)return;
+  const heute=ueHeuteIso();
+  const q=await sb.from(tblBerichte()).select('*').eq('mitarbeiter_id',currentUser.id).eq('rolle','va').lt('datum',heute).order('datum',{ascending:false}).limit(1);
+  if(q.error){toast('Letzter Bericht nicht ladbar: '+q.error.message,'err');return;}
+  const r=q.data&&q.data[0];
+  if(!r){toast('Kein frueherer Vorarbeiter-Bericht gefunden','info');return;}
+  if(wgFormHatEingaben()&&!confirm('Formular mit dem Bericht vom '+fmtD(r.datum)+' fuellen?\n\nUebernommen werden Personen mit Zeiten, Projekt und Geraete. Was schon eingetragen ist, wird ersetzt.'))return;
+  currentId=null;
+  loadVAForm(wgVorlageAus(r,heute));
+  toast('Wie am '+fmtD(r.datum)+' uebernommen - bitte Zeiten pruefen','ok');
+}
+
 async function ueAlsVorlage(id){
   const r=await ueHoleBericht(id);if(!r)return;
   if(r.rolle!=='va'){toast('Vorlagen gibt es im Moment nur fuer Vorarbeiter-Berichte','info');return;}
@@ -11546,7 +12061,9 @@ function buildVAZeit(){
   return'<div id="eint-banner"></div>'+
     '<div class="sec"><div class="sh">Personal-Zeiterfassung <span id="zeit-total" style="margin-left:auto;color:var(--gl);font-family:\'IBM Plex Mono\',monospace;font-size:10px">0,0h gesamt</span></div>'+
     '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:9px;color:var(--m);margin-bottom:8px">Beginn = ab Bauhof, Ende = Ende Baustelle. Fahrzeit (aus dem Projekt) = Rueckfahrt, nur Fahrer bekommt sie dazu. Beifahrer: halbe Fahrt wird ausgewiesen, liegt in der Zeit.</div>'+PFL_LEGENDE+
-    (BERICHT_ASSISTENT_AKTIV?'<button class="btn btn-p" style="margin-bottom:10px;padding:11px 14px" '+tsAttr('basOeffnen()')+'>Neuer Bericht mit Assistent</button>':'')+
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">'+
+    (BERICHT_ASSISTENT_AKTIV?'<button class="btn btn-p" style="padding:11px 14px" '+tsAttr('basOeffnen()')+'>Neuer Bericht mit Assistent</button>':'')+
+    '<button class="btn" style="padding:11px 14px" '+tsAttr('wieGestern()')+'>Wie gestern</button></div>'+
     // MEHRERE BAUSTELLEN HINWEIS
     '<div style="background:var(--earthg);border:1px solid var(--earth);border-radius:var(--rad);padding:8px 10px;margin-bottom:8px">'+
     '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:9px;color:var(--earth);letter-spacing:1px;margin-bottom:3px">MEHRERE BAUSTELLEN AN EINEM TAG?</div>'+
@@ -14332,6 +14849,325 @@ function gqEtikettenPdf(liste){
   });
   return doc;
 }
+
+// ══════ BUERO-KORREKTUR (v23, Entscheidung E8 vom 14.12.2026) ══════
+// Verwaltung und Admin korrigieren kleine Fehler in fremden Berichten selbst (statt Rueckfrage).
+// Die Datenbank (Trigger berichte_schutz, SQL v22) schreibt jede Aenderung mit: wer, wann, Feld alt -> neu,
+// freiwilliger Grund. Das PDF bekommt dafuer eine Seite "Aenderungen nach Abgabe". Der Mitarbeiter wird nicht
+// benachrichtigt; Abnahme und Freigabe bleiben bestehen.
+var _bk={orig:null};
+function bkDarf(){const r=masterEchteRolle||(currentUser&&currentUser.rolle);return r==='verwaltung'||r==='admin';}
+function bkZahl(v){const n=parseFloat(String(v==null?'':v).replace(',','.'));return isNaN(n)?0:n;}
+function bkKomma(n){return (Math.round(n*100)/100).toFixed(2).replace('.',',');}
+// Reine Funktion: Arbeitszeit in Stunden aus Beginn, Ende, Pause (ueber Mitternacht +24 h), wie im Formular
+function bkArbeitH(von,bis,pause){
+  if(!von||!bis)return null;
+  const a=String(von).split(':').map(Number),b=String(bis).split(':').map(Number);
+  if(a.length<2||b.length<2||isNaN(a[0])||isNaN(b[0]))return null;
+  let m=(b[0]*60+b[1])-(a[0]*60+a[1])-(parseInt(pause,10)||0);if(m<0)m+=1440;
+  return m/60;
+}
+const BK_SATZ={fahrer:1,beifahrer:0,privat:0}; // Regel 15.12.
+// Reine Funktion: eine Zeile "Zeiten" neu rechnen (gleiche Rechnung wie calcZR im Vorarbeiter-Formular)
+function bkZeileRechnen(r){
+  const arb=bkArbeitH(r.von,r.bis,r.pause);
+  if(arb===null)return r;
+  const satz=BK_SATZ[r.fahrt||'fahrer'];const fahrtH=(bkZahl(r.fahrzeitMin)/60)*(satz===undefined?1:satz);
+  const aus=r.fahrt==='beifahrer'?Math.min(arb,bkZahl(r.fahrzeitMin)/60*0.5):0; // Beifahrer: ausgewiesen, liegt in der Zeit
+  r.nettoArbeit=bkKomma(arb-aus);r.fahrtAnteil=bkKomma(fahrtH+aus);r.gesamt=bkKomma(arb+fahrtH);
+  return r;
+}
+// Reine Funktion: Summen im Kopf des Berichts nach der Korrektur (wie beim Senden je Rolle)
+function bkSummen(b){
+  if(b.rolle==='va'){
+    const t=Math.round((b.zeit_rows||[]).reduce(function(s,w){return s+bkZahl(w.gesamt);},0)*100)/100;
+    b.netto_gesamt_h=t;b.netto_arbeit_h=t;
+  }else{
+    const arb=bkArbeitH(b.von,b.bis,b.pause_min);
+    if(arb!==null){
+      const satz=b.rolle==='ar'?(BK_SATZ[b.fahrt_status||'fahrer']===undefined?1:BK_SATZ[b.fahrt_status||'fahrer']):0;
+      const fahrt=b.rolle==='ar'?(bkZahl(b.fahrzeit_min)/60)*satz:0;
+      const aus=(b.rolle==='ar'&&b.fahrt_status==='beifahrer')?Math.min(arb,bkZahl(b.fahrzeit_min)/60*0.5):0;
+      b.netto_arbeit_h=Math.round((arb-aus)*100)/100;b.netto_gesamt_h=Math.round((arb+fahrt)*100)/100;
+    }
+  }
+  return b;
+}
+// Reine Funktion: nur die geaenderten Felder (fuer das Update und damit das Protokoll klein bleibt)
+function bkDiff(orig,neu){
+  const d={};
+  Object.keys(neu).forEach(function(k){if(JSON.stringify(orig[k]===undefined?null:orig[k])!==JSON.stringify(neu[k]===undefined?null:neu[k]))d[k]=neu[k];});
+  return d;
+}
+function bkProjOpts(akt){
+  const l=(typeof PROJEKTE_ALLE!=='undefined'&&PROJEKTE_ALLE&&PROJEKTE_ALLE.length)?PROJEKTE_ALLE:PROJEKTE;
+  let h='<option value="">- ohne -</option>';
+  let drin=false;
+  l.forEach(function(p){if(String(p.id)===String(akt||''))drin=true;h+='<option value="'+_dfEsc(p.id)+'"'+(String(p.id)===String(akt||'')?' selected':'')+'>'+_dfEsc((p.nr?p.nr+' - ':'')+(p.name||''))+'</option>';});
+  if(akt&&!drin)h+='<option value="'+_dfEsc(akt)+'" selected>(bisheriges Projekt)</option>';
+  return h;
+}
+function bkFahrtOpts(akt){return ['fahrer','beifahrer','privat'].map(function(f){return '<option value="'+f+'"'+((akt||'fahrer')===f?' selected':'')+'>'+f+'</option>';}).join('');}
+function bkIn(id,wert,typ,breite){return '<input id="'+id+'" type="'+(typ||'text')+'" value="'+_dfEsc(wert==null?'':wert)+'"'+(breite?' style="width:'+breite+'"':'')+'>';}
+function bkTa(id,wert){return '<textarea id="'+id+'" style="min-height:60px">'+_dfEsc(wert==null?'':wert)+'</textarea>';}
+function bkOverlay(){
+  let mo=document.getElementById('mo-bk');
+  if(mo)return mo;
+  mo=document.createElement('div');mo.id='mo-bk';
+  mo.style.cssText='position:fixed;inset:0;z-index:10000;background:var(--bg);overflow:auto;display:none;padding:12px;padding-top:calc(12px + env(safe-area-inset-top))';
+  document.body.appendChild(mo);
+  return mo;
+}
+async function bkOeffnen(){
+  if(!bkDarf()){toast('Nur Verwaltung und Admin koennen Berichte korrigieren','err');return;}
+  const d=_pdfv.data;if(!d||!d.id){toast('Kein Bericht geladen','err');return;}
+  const r=await sb.from(tblBerichte()).select('*').eq('id',d.id).maybeSingle();
+  if(r.error){toast('Bericht nicht ladbar: '+r.error.message,'err');return;}
+  if(!r.data){toast('Bericht nicht mehr vorhanden','err');return;}
+  _bk.orig=r.data;
+  bkRender();
+}
+function bkRender(){
+  const b=_bk.orig,mo=bkOverlay(),rolle=b.rolle;
+  const titel=(rolle==='va'?'Vorarbeiter':rolle==='ws'?'Werkstatt':'Arbeiter')+'-Bericht '+_dfEsc(b.mitarbeiter_name||'')+' vom '+_dfEsc(fmtD(b.datum));
+  let h='<div style="max-width:980px;margin:0 auto">'+
+    '<div class="a-sec"><div class="a-sec-title">Bericht korrigieren</div>'+
+    '<div style="font-size:13px;font-weight:600;margin-bottom:4px">'+titel+'</div>'+
+    '<div style="font-size:11px;color:var(--m);line-height:1.5">Jede Aenderung wird mit deinem Namen und Zeitpunkt gespeichert und steht im PDF auf der Seite &quot;Aenderungen nach Abgabe&quot;. Der Mitarbeiter wird nicht benachrichtigt. Stunden werden wie im Formular neu gerechnet.</div></div>';
+  // Kopf
+  h+='<div class="a-sec"><div class="a-sec-title">Kopf</div><div class="row">'+
+    '<div class="fg w25"><label>Datum</label>'+bkIn('bk-datum',b.datum,'date')+'</div>'+
+    '<div class="fg w50"><label>Projekt</label><select id="bk-projekt">'+bkProjOpts(b.projekt_id)+'</select></div></div>';
+  if(rolle!=='va'){
+    h+='<div class="row">'+
+      '<div class="fg w25"><label>Beginn</label>'+bkIn('bk-von',b.von,'time')+'</div>'+
+      '<div class="fg w25"><label>Ende</label>'+bkIn('bk-bis',b.bis,'time')+'</div>'+
+      '<div class="fg w25"><label>Pause (min)</label>'+bkIn('bk-pause',b.pause_min,'number')+'</div>'+
+      (rolle==='ar'?'<div class="fg w25"><label>Fahrzeit (min)</label>'+bkIn('bk-fz',b.fahrzeit_min,'number')+'</div>':'')+
+      '</div>';
+    if(rolle==='ar')h+='<div class="row"><div class="fg w25"><label>Fahrt</label><select id="bk-fahrt">'+bkFahrtOpts(b.fahrt_status)+'</select></div></div>';
+    h+='<div class="fg"><label>Taetigkeit</label>'+bkTa('bk-tae',b.taetigkeit_text)+'</div>'+
+       '<div class="fg"><label>Besonderheiten / Maengel</label>'+bkTa('bk-bes',b.besonder)+'</div>';
+  }else{
+    h+='<div class="fg"><label>Bemerkungen</label>'+bkTa('bk-bem',b.bemerkungen)+'</div>'+
+       '<div class="fg"><label>Naechste Schritte</label>'+bkTa('bk-nae',b.naechstes)+'</div>';
+  }
+  h+='</div>';
+  // Zeiten je Person
+  const zr=Array.isArray(b.zeit_rows)?b.zeit_rows:[];
+  if(zr.length){
+    h+='<div class="a-sec"><div class="a-sec-title">Zeiten je Person</div><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12px"><tr style="text-align:left;color:var(--m)"><th>Name</th><th>Beginn</th><th>Ende</th><th>Pause</th><th>Fahrzeit</th><th>Fahrt</th>'+(rolle==='va'?'<th>Projekt</th>':'')+'<th>Gesamt</th></tr>';
+    zr.forEach(function(t,i){
+      h+='<tr><td style="padding:3px 6px 3px 0;white-space:nowrap">'+_dfEsc(t.name||'')+'</td>'+
+        '<td>'+bkIn('bk-zr-von-'+i,t.von,'time','92px')+'</td><td>'+bkIn('bk-zr-bis-'+i,t.bis,'time','92px')+'</td>'+
+        '<td>'+bkIn('bk-zr-pause-'+i,t.pause,'number','64px')+'</td><td>'+bkIn('bk-zr-fz-'+i,t.fahrzeitMin,'number','64px')+'</td>'+
+        '<td><select id="bk-zr-fahrt-'+i+'">'+bkFahrtOpts(t.fahrt)+'</select></td>'+
+        (rolle==='va'?'<td><select id="bk-zr-pr-'+i+'" style="max-width:220px">'+bkProjOpts(t.projektId)+'</select></td>':'')+
+        '<td style="font-family:\'IBM Plex Mono\',monospace;white-space:nowrap">'+_dfEsc(t.gesamt||'')+' h</td></tr>';
+    });
+    h+='</table></div><div style="font-size:10px;color:var(--m);margin-top:4px">Gesamt wird beim Speichern neu gerechnet. Projekt leer = Hauptprojekt.</div></div>';
+  }
+  // Geraete
+  const mr=Array.isArray(b.mach_rows)?b.mach_rows:[];
+  if(mr.length){
+    h+='<div class="a-sec"><div class="a-sec-title">Geraete</div>';
+    mr.forEach(function(m,i){
+      h+='<div class="row"><div class="fg w33"><label>'+_dfEsc((m.geraetNr||'')+' '+(m.geraetBez||''))+'</label>'+bkIn('bk-mr-std-'+i,m.netto,'text')+'</div>'+
+        '<div class="fg w25"><label>Kfz-Nr.</label>'+bkIn('bk-mr-kfz-'+i,m.fahrzeugnr,'text')+'</div>'+
+        (rolle==='va'?'<div class="fg w33"><label>Projekt</label><select id="bk-mr-pr-'+i+'">'+bkProjOpts(m.projektId)+'</select></div>':'')+'</div>';
+    });
+    h+='</div>';
+  }
+  // Arbeitsschritte / Leistungen
+  const st=Array.isArray(b.steps)?b.steps:[];
+  if(st.length){
+    h+='<div class="a-sec"><div class="a-sec-title">Arbeitsschritte</div>';
+    st.forEach(function(x,i){
+      h+='<div class="fg"><label>Schritt '+(i+1)+'</label>'+bkTa('bk-st-txt-'+i,x.txt)+'</div>'+
+        '<div class="row"><div class="fg w25"><label>Menge</label>'+bkIn('bk-st-mg-'+i,x.menge,'text')+'</div><div class="fg w25"><label>Einheit</label>'+bkIn('bk-st-eh-'+i,x.eh,'text')+'</div><div class="fg w25"><label>LV-Pos.</label>'+bkIn('bk-st-pos-'+i,x.pos,'text')+'</div></div>';
+    });
+    h+='<div style="font-size:10px;color:var(--m)">Stunden je Mitarbeiter im Schritt sind hier nicht aenderbar.</div></div>';
+  }
+  // Mengen
+  const mg=Array.isArray(b.mengen)?b.mengen:[];
+  if(mg.length){
+    h+='<div class="a-sec"><div class="a-sec-title">Mengennachweis</div>';
+    mg.forEach(function(x,i){
+      h+='<div class="row"><div class="fg w50"><label>Bezeichnung</label>'+bkIn('bk-mg-bez-'+i,x.bez,'text')+'</div><div class="fg w25"><label>Menge</label>'+bkIn('bk-mg-mg-'+i,x.menge,'text')+'</div><div class="fg w25"><label>Einheit</label>'+bkIn('bk-mg-eh-'+i,x.eh,'text')+'</div></div>';
+    });
+    h+='</div>';
+  }
+  // Lieferungen
+  const lf=Array.isArray(b.lieferungen)?b.lieferungen:[];
+  if(lf.length){
+    h+='<div class="a-sec"><div class="a-sec-title">Lieferungen</div>';
+    lf.forEach(function(x,i){
+      h+='<div class="row"><div class="fg w33"><label>Lieferant</label>'+bkIn('bk-lf-firma-'+i,x.firma,'text')+'</div><div class="fg w33"><label>Material</label>'+bkIn('bk-lf-mat-'+i,x.mat,'text')+'</div><div class="fg w25"><label>Menge</label>'+bkIn('bk-lf-mg-'+i,x.menge,'text')+'</div></div>';
+    });
+    h+='</div>';
+  }
+  h+='<div class="a-sec"><div class="fg"><label>Grund (freiwillig, steht im PDF)</label>'+bkIn('bk-grund','','text')+'</div>'+
+    '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-p" '+tsAttr('bkSpeichern()')+'>Korrektur speichern</button>'+
+    '<button class="btn" '+tsAttr('bkSchliessen()')+'>Abbrechen</button></div></div></div>';
+  mo.innerHTML=h;mo.style.display='block';mo.scrollTop=0;
+  // Nur Felder uebernehmen, die wirklich angefasst wurden (sonst koennte z.B. ein altes Zeitformat beim
+  // Speichern unbemerkt als "geaendert" gelten)
+  const merk=function(e){if(e.target&&e.target.id&&e.target.id.indexOf('bk-')===0)e.target.setAttribute('data-bk','1');};
+  mo.oninput=merk;mo.onchange=merk;
+}
+function bkSchliessen(){const mo=document.getElementById('mo-bk');if(mo){mo.style.display='none';mo.innerHTML='';}_bk.orig=null;}
+function bkWert(id){const el=document.getElementById(id);return (el&&el.getAttribute('data-bk')==='1')?el.value:undefined;}
+// Formular -> neuer Stand des Berichts (Kopie, Original bleibt unveraendert)
+function bkLesen(){
+  const o=_bk.orig,b=JSON.parse(JSON.stringify(o)),rolle=b.rolle;
+  const set=function(feld,id,zahl){const v=bkWert(id);if(v===undefined)return;b[feld]=zahl?(v===''?null:(parseInt(v,10)||0)):v;};
+  set('datum','bk-datum');
+  const pid=bkWert('bk-projekt');
+  if(pid!==undefined&&String(pid)!==String(o.projekt_id||'')){
+    b.projekt_id=pid||null;const p=projektFind(function(x){return String(x.id)===String(pid);})||((typeof PROJEKTE_ALLE!=='undefined'&&PROJEKTE_ALLE)||[]).find(function(x){return String(x.id)===String(pid);});
+    b.projekt_nr=p?(p.nr||''):'';
+  }
+  if(rolle!=='va'){
+    set('von','bk-von');set('bis','bk-bis');set('pause_min','bk-pause',true);
+    if(rolle==='ar'){set('fahrzeit_min','bk-fz',true);set('fahrt_status','bk-fahrt');}
+    set('taetigkeit_text','bk-tae');set('besonder','bk-bes');
+  }else{set('bemerkungen','bk-bem');set('naechstes','bk-nae');}
+  (b.zeit_rows||[]).forEach(function(t,i){
+    const w=function(k,id){const v=bkWert(id+i);if(v!==undefined)t[k]=v;};
+    const vorher=JSON.stringify(t);
+    w('von','bk-zr-von-');w('bis','bk-zr-bis-');w('pause','bk-zr-pause-');w('fahrzeitMin','bk-zr-fz-');w('fahrt','bk-zr-fahrt-');
+    const prv=bkWert('bk-zr-pr-'+i);
+    if(prv!==undefined&&String(prv)!==String(t.projektId||'')){t.projektId=prv;const p=projektFind(function(x){return String(x.id)===String(prv);});t.projektNr=p?(p.nr||''):'';}
+    if(JSON.stringify(t)!==vorher)bkZeileRechnen(t); // nur geaenderte Zeilen neu rechnen
+  });
+  (b.mach_rows||[]).forEach(function(m,i){
+    const v=bkWert('bk-mr-std-'+i);if(v!==undefined)m.netto=v;
+    const k=bkWert('bk-mr-kfz-'+i);if(k!==undefined)m.fahrzeugnr=k;
+    const pr=bkWert('bk-mr-pr-'+i);if(pr!==undefined)m.projektId=pr;
+  });
+  (b.steps||[]).forEach(function(x,i){
+    const t=bkWert('bk-st-txt-'+i);if(t!==undefined)x.txt=t;
+    const mg=bkWert('bk-st-mg-'+i);if(mg!==undefined)x.menge=mg;
+    const eh=bkWert('bk-st-eh-'+i);if(eh!==undefined)x.eh=eh;
+    const ps=bkWert('bk-st-pos-'+i);if(ps!==undefined)x.pos=ps;
+  });
+  (b.mengen||[]).forEach(function(x,i){
+    const a=bkWert('bk-mg-bez-'+i);if(a!==undefined)x.bez=a;
+    const m=bkWert('bk-mg-mg-'+i);if(m!==undefined)x.menge=m;
+    const e=bkWert('bk-mg-eh-'+i);if(e!==undefined)x.eh=e;
+  });
+  (b.lieferungen||[]).forEach(function(x,i){
+    const f=bkWert('bk-lf-firma-'+i);if(f!==undefined)x.firma=f;
+    const m=bkWert('bk-lf-mat-'+i);if(m!==undefined)x.mat=m;
+    const g=bkWert('bk-lf-mg-'+i);if(g!==undefined)x.menge=g;
+  });
+  // Summen im Kopf nur neu rechnen, wenn sich an den Zeiten etwas geaendert hat
+  const zeitFelder=['von','bis','pause_min','fahrzeit_min','fahrt_status','zeit_rows'];
+  if(zeitFelder.some(function(k){return JSON.stringify(o[k]===undefined?null:o[k])!==JSON.stringify(b[k]===undefined?null:b[k]);}))bkSummen(b);
+  return b;
+}
+async function bkSpeichern(){
+  if(!_bk.orig)return;
+  const neu=bkLesen();
+  const diff=bkDiff(_bk.orig,neu);
+  if(!Object.keys(diff).length){toast('Keine Aenderung','info');return;}
+  if(diff.datum!==undefined&&!diff.datum){toast('Datum darf nicht leer sein','err');return;}
+  const gEl=document.getElementById('bk-grund');
+  const grund=String(gEl?gEl.value:'').trim();
+  diff.korrektur_grund=grund||null;
+  const r=await sb.from(tblBerichte()).update(diff).eq('id',_bk.orig.id).select('id');
+  if(r.error){toast('Korrektur nicht gespeichert: '+r.error.message,'err');return;}
+  if(!r.data||!r.data.length){toast('Korrektur nicht gespeichert (keine Berechtigung oder Bericht geloescht)','err');return;}
+  const n=Object.keys(diff).length-1;
+  bkSchliessen();
+  toast('Korrektur gespeichert ('+n+' Feld'+(n===1?'':'er')+') - steht im PDF','ok');
+  if(document.getElementById('mo-pdfv')&&document.getElementById('mo-pdfv').style.display!=='none')pdfvLaden();
+}
+// ---- Protokoll fuer das PDF ----
+async function aenderungenLaden(report){
+  if(!report||!report.id)return [];
+  const r=await sb.from('bericht_aenderungen').select('*').eq('bericht_id',String(report.id)).order('geaendert_am',{ascending:true}).range(0,999);
+  if(r.error){console.error('Aenderungsprotokoll nicht ladbar (PDF ohne Extra-Seite):',r.error);return [];}
+  return r.data||[];
+}
+function aendKopf(a){
+  const d=new Date(a.geaendert_am);
+  const z=function(n){return (n<10?'0':'')+n;};
+  const wann=isNaN(d.getTime())?'':(z(d.getDate())+'.'+z(d.getMonth()+1)+'.'+d.getFullYear()+' '+z(d.getHours())+':'+z(d.getMinutes()));
+  const wer=(a.von_name||'?')+(a.von_rolle?' ('+(a.von_rolle==='verwaltung'?'Verwaltung':a.von_rolle==='admin'?'Admin':a.von_rolle)+')':'');
+  return wann+' - '+wer;
+}
+const AEND_FELD={datum:'Datum',projekt_nr:'Projekt',von:'Beginn',bis:'Ende',pause_min:'Pause (min)',fahrzeit_min:'Fahrzeit (min)',fahrt_status:'Fahrt',
+  netto_arbeit_h:'Arbeitszeit (h)',netto_gesamt_h:'Gesamt (h)',taetigkeit_text:'Taetigkeit',besonder:'Besonderheiten',bemerkungen:'Bemerkungen',naechstes:'Naechste Schritte',
+  zeit_rows:'Zeiten',mach_rows:'Geraete',steps:'Arbeitsschritte',mengen:'Mengen',lieferungen:'Lieferungen',taetigkeiten:'Taetigkeiten',maengel:'Maengel',wetter:'Wetter'};
+const AEND_SCHLUESSEL={von:'Beginn',bis:'Ende',pause:'Pause',fahrzeitMin:'Fahrzeit',fahrt:'Fahrt',nettoArbeit:'Arbeit',fahrtAnteil:'Fahrtanteil',gesamt:'Gesamt',
+  projektNr:'Projekt',netto:'Stunden',fahrzeugnr:'Kfz',txt:'Text',menge:'Menge',eh:'Einheit',pos:'LV-Pos.',bez:'Bezeichnung',mat:'Material',firma:'Lieferant',bem:'Bemerkung',ls:'Lieferschein',ok:'Status',leistung:'Leistung'};
+const AEND_OHNE=['projekt_id','projektId','lvId','mitarbeiter_nr','mitarbeiter_name','erstellt_am','mitarbeiter','qual','tae'];
+function aendWert(v){
+  if(v===null||v===undefined||v==='')return '(leer)';
+  if(typeof v==='object')return JSON.stringify(v).slice(0,80);
+  return String(v);
+}
+// Reine Funktion: Protokoll-Eintrag {feld:{alt,neu}} -> lesbare Zeilen
+function aendZeilen(aend){
+  const out=[];
+  Object.keys(aend||{}).forEach(function(f){
+    if(AEND_OHNE.indexOf(f)>=0)return;
+    const alt=aend[f]?aend[f].alt:null,neu=aend[f]?aend[f].neu:null,lab=AEND_FELD[f]||f;
+    if(Array.isArray(alt)||Array.isArray(neu)){
+      const a=Array.isArray(alt)?alt:[],n=Array.isArray(neu)?neu:[];
+      for(let i=0;i<Math.max(a.length,n.length);i++){
+        const x=a[i],y=n[i],r=y||x||{};
+        const name=(r&&typeof r==='object')?(r.name||r.geraetBez||r.bez||r.firma||r.txt||('Zeile '+(i+1))):('Zeile '+(i+1));
+        const kurz=String(name).length>40?String(name).slice(0,40)+'..':String(name);
+        if(x===undefined){out.push(lab+' - '+kurz+': neu');continue;}
+        if(y===undefined){out.push(lab+' - '+kurz+': entfernt');continue;}
+        if(typeof x!=='object'||typeof y!=='object'){if(JSON.stringify(x)!==JSON.stringify(y))out.push(lab+' - '+kurz+': '+aendWert(x)+' -> '+aendWert(y));continue;}
+        const teile=[];
+        Object.keys(Object.assign({},x,y)).forEach(function(k){
+          if(AEND_OHNE.indexOf(k)>=0)return;
+          if(JSON.stringify(x[k]===undefined?null:x[k])!==JSON.stringify(y[k]===undefined?null:y[k]))teile.push((AEND_SCHLUESSEL[k]||k)+' '+aendWert(x[k])+' -> '+aendWert(y[k]));
+        });
+        if(teile.length)out.push(lab+' - '+kurz+': '+teile.join('; '));
+      }
+      return;
+    }
+    out.push(lab+': '+aendWert(alt)+' -> '+aendWert(neu));
+  });
+  return out;
+}
+
+// ══════ SITZUNG (seit v22) ══════
+// Sitzung abgelaufen oder auf dem Server beendet -> zurueck zur Anmeldung. Entwuerfe liegen im Browser und bleiben.
+sb.auth.onAuthStateChange(function(ereignis){
+  if(ereignis==='SIGNED_OUT'&&currentUser&&!_abmeldungLaeuft){
+    setTimeout(function(){if(currentUser&&!_abmeldungLaeuft)doLogout(true,'Sitzung abgelaufen - bitte neu anmelden. Entwuerfe bleiben erhalten.');},0);
+  }
+});
+
+// Beim Oeffnen: gespeicherte Sitzung uebernehmen (E2)
+async function sitzungStart(){
+  const btn=document.querySelector('.login-btn');
+  const errEl=document.getElementById('login-err');
+  let ses=null;
+  try{
+    const r=await sb.auth.getSession();
+    if(r.error)console.error('Gespeicherte Sitzung nicht lesbar:',r.error);
+    ses=r.data&&r.data.session;
+  }catch(e){console.error('Gespeicherte Sitzung nicht lesbar:',e);}
+  if(!ses||!ses.user)return;
+  btn.innerHTML='<div class="spin"></div>';btn.disabled=true;
+  try{
+    const data=await eigeneZeileLaden(ses.user.id);
+    if(!data){errEl.textContent='Konto ist nicht (mehr) aktiv - bitte im Buero melden';btn.innerHTML='Anmelden';btn.disabled=false;return;}
+    await nachAnmeldung(data);
+  }catch(e){
+    console.error('Wiederanmeldung fehlgeschlagen:',e);
+    errEl.textContent='Bitte neu anmelden ('+e.message+')';
+    btn.innerHTML='Anmelden';btn.disabled=false;
+  }
+}
+sitzungStart();
 </script>
 </body>
 </html>
