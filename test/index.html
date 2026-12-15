@@ -2467,6 +2467,7 @@ async function freigabeErteilen(id){
   }
   const{error}=await sb.from(tblBerichte()).update(upd).eq('id',id);
   if(error){toast('Fehler: '+error.message,'err');return;}
+  berichteZwischenstandLeeren();
   toast('Freigegeben ✓ — PDF wird erzeugt...','ok');
   try{
     // Mitarbeiter-Unterschrift: bevorzugt die am Bericht gespeicherte, sonst aus dem Profil (Altbestand)
@@ -2490,7 +2491,10 @@ async function freigabeErteilen(id){
 
 async function freigabeZurueck(id){
   if(!confirm('Freigabe wirklich zuruecknehmen?'))return;
-  await sb.from(tblBerichte()).update({bh_freigegeben:false,bh_freigegeben_von:null,bh_freigegeben_am:null}).eq('id',id);
+  const r=await sb.from(tblBerichte()).update({bh_freigegeben:false,bh_freigegeben_von:null,bh_freigegeben_am:null}).eq('id',id).select('id');
+  if(r.error){console.error('Freigabe zuruecknehmen fehlgeschlagen:',r.error);toast('Freigabe konnte nicht zurueckgenommen werden: '+r.error.message,'err');return;}
+  if(!r.data||!r.data.length){toast('Freigabe wurde nicht zurueckgenommen (Bericht nicht gefunden oder keine Berechtigung)','err');return;}
+  berichteZwischenstandLeeren();
   toast('Freigabe zurueckgenommen','info');ladeFreigabe();
 }
 
@@ -3472,6 +3476,7 @@ async function abgSammelFreigabe(pid){
       }
     }
     toast(vorhanden.length+' Bericht'+(vorhanden.length===1?'':'e')+' freigegeben','ok');
+    berichteZwischenstandLeeren();
     ladeAbgabe();
   }catch(e){
     console.error('Sammelfreigabe fehlgeschlagen:',e);
@@ -3750,6 +3755,7 @@ function azConfirmText(liste,datum){
 }
 
 async function renderAdminExp(){
+  berichteZwischenstandLeeren();
   const el=document.getElementById('apanel-exp');
   const heute=new Date();
   const monat=heute.getFullYear()+'-'+('0'+(heute.getMonth()+1)).slice(-2);
@@ -3785,6 +3791,9 @@ let _expBerichte=[];   // die dazu geladenen Berichte (fuer Geraetebuchungen im 
 let _expKey='';        // Zeitraum/Freigabe/Testmodus, zu dem _expZeilen gehoert
 let _expBusy=false;
 let _expLetzterExport=0;
+// Zwischenstand von Export und Zeiten verwerfen. Aufruf nach jeder Freigabe/Ruecknahme und beim
+// Oeffnen der Tabs Export und Zeiten - sonst zeigte der Export bis zum Neuladen der Seite den alten Stand.
+function berichteZwischenstandLeeren(){_expZeilen=null;_expKey='';_expBerichte=[];_bhZeilen=null;_bhKey='';}
 function expNorm(s){return String(s==null?'':s).toLowerCase().replace(/\s+/g,' ').trim();}
 // Uhrzeit einheitlich als HH:MM (Datenbank-Zeitfelder liefern HH:MM:SS, die Zeiterfassung HH:MM)
 function expHHMM(s){
@@ -4432,6 +4441,7 @@ let _bhOffen={};      // aufgeklappte Mitarbeiter (normierter Name)
 let _bhGruppen=[];    // letzter Renderstand - Buttons arbeiten mit dem Index, nicht mit dem Namen
 
 function renderAdminBhZeiten(){
+  berichteZwischenstandLeeren();
   const el=document.getElementById('apanel-bhz');
   if(!el)return;
   const heute=new Date();
@@ -4536,7 +4546,7 @@ function bhzGruppen(zeilen,maIdx){
     let g=map[k];
     if(!g){
       g=map[k]={key:k,name:z.name,maNr:z.maNr,zeilen:[],tage:{},arbeitH:0,fahrtH:0,gesamtH:0,
-        lohnarten:{},offen:0,frei:0,berichte:{},offeneBerichte:{},ohneNr:0};
+        lohnarten:{},offen:0,frei:0,berichte:{},offeneBerichte:{},freieBerichte:{},ohneNr:0};
       liste.push(g);
     }
     if(!g.maNr&&z.maNr)g.maNr=z.maNr;
@@ -4548,6 +4558,7 @@ function bhzGruppen(zeilen,maIdx){
     if(z.berichtId){
       g.berichte[z.berichtId]=true;
       if(!z.freigegeben)g.offeneBerichte[z.berichtId]=true;
+      else g.freieBerichte[z.berichtId]=true;
     }
     bhBuchungen(z,maIdx).forEach(function(b){
       g.lohnarten[b.lohnart]=Math.round(((g.lohnarten[b.lohnart]||0)+b.stunden)*100)/100;
@@ -4560,6 +4571,7 @@ function bhzGruppen(zeilen,maIdx){
     g.gesamtH=Math.round(g.gesamtH*100)/100;
     g.anzBerichte=Object.keys(g.berichte).length;
     g.anzOffeneBerichte=Object.keys(g.offeneBerichte).length;
+    g.anzFreieBerichte=Object.keys(g.freieBerichte).length;
   });
   liste.sort(function(a,b){return maCmp(bhMaFuerKey(a.key)||{name:a.name},bhMaFuerKey(b.key)||{name:b.name});});
   return liste;
@@ -4612,6 +4624,10 @@ function bhzRender(){
       html+='<div style="margin-top:8px"><button class="btn btn-sky" '+tsAttr('bhzFreigabe('+gi+')')+'>'+
         g.anzOffeneBerichte+' Bericht'+(g.anzOffeneBerichte===1?'':'e')+' mit diesen Zeiten freigeben</button></div>';
     }
+    if(g.anzFreieBerichte&&abgDarfFreigeben()){
+      html+='<div style="margin-top:8px"><button class="btn btn-r" '+tsAttr('bhzFreigabeZurueck('+gi+',\'\')')+'>'+
+        'Freigabe zuruecknehmen ('+g.anzFreieBerichte+' Bericht'+(g.anzFreieBerichte===1?'':'e')+')</button></div>';
+    }
     html+='</div>';
   });
   ziel.innerHTML=html;
@@ -4639,7 +4655,8 @@ function bhzPositionen(g,maIdx){
       '<td style="'+td+mono+'font-size:10px;white-space:nowrap">'+_dfEsc(bhLohnartText(z,maIdx))+'</td>'+
       '<td style="'+td+'font-size:10px;white-space:nowrap;color:'+(z.freigegeben?'var(--g)':'var(--m)')+'">'+
       (z.freigegeben?'frei ✓':(z.abgenommen?'abgenommen':'offen'))+'</td>'+
-      '<td style="'+td+'">'+(z.berichtId&&gi>=0?'<button class="btn" style="font-size:10px;padding:4px 8px;min-height:30px" '+tsAttr('bhzPdf('+gi+',\''+z.berichtId+'\')')+'>PDF</button>':'')+'</td></tr>';
+      '<td style="'+td+'white-space:nowrap">'+(z.berichtId&&gi>=0?'<button class="btn" style="font-size:10px;padding:4px 8px;min-height:30px" '+tsAttr('bhzPdf('+gi+',\''+z.berichtId+'\')')+'>PDF</button>':'')+
+      (z.berichtId&&gi>=0&&z.freigegeben&&abgDarfFreigeben()?' <button class="btn btn-r" style="font-size:10px;padding:4px 8px;min-height:30px" '+tsAttr('bhzFreigabeZurueck('+gi+',\''+z.berichtId+'\')')+'>Freigabe zurueck</button>':'')+'</td></tr>';
   });
   h+='</table></div>';
   return h;
@@ -4693,11 +4710,58 @@ async function bhzFreigabe(gi){
       }
     }
     toast(vorhanden.length+' Bericht'+(vorhanden.length===1?'':'e')+' freigegeben','ok');
-    _bhZeilen=null;_bhKey='';_expZeilen=null;_expKey='';
+    berichteZwischenstandLeeren();
     bhzLaden();
   }catch(e){
     console.error('Freigabe aus der Zeitenliste fehlgeschlagen:',e);
     toast('Freigabe fehlgeschlagen: '+(e.message||String(e)),'err');
+  }
+}
+
+// Freigabe zuruecknehmen aus dem Tab Zeiten: alle freigegebenen Berichte dieses Mitarbeiters in der
+// aktuellen Auswahl (berichtId leer) oder nur einen Bericht. Setzt nur die drei Freigabe-Felder zurueck,
+// wie freigabeZurueck im Tab Freigabe. Keine Mail, kein PDF.
+async function bhzFreigabeZurueck(gi,berichtId){
+  if(!abgDarfFreigeben()){toast('Keine Berechtigung zur Freigabe','err');return;}
+  const g=_bhGruppen[gi];
+  if(!g){toast('Die Liste hat sich geaendert - bitte neu laden','err');return;}
+  let ids;
+  if(berichtId){
+    if(!g.freieBerichte[berichtId]){toast('Dieser Bericht ist nicht freigegeben','info');return;}
+    ids=[String(berichtId)];
+  }else{
+    ids=Object.keys(g.freieBerichte);
+  }
+  if(!ids.length){toast('Keine freigegebenen Berichte in dieser Auswahl','info');return;}
+  let txt;
+  if(berichtId){
+    const z0=g.zeilen.find(function(z){return String(z.berichtId)===String(berichtId);});
+    txt='Freigabe des Berichts vom '+(z0?fmtD(z0.datum):'?')+' ('+g.name+') zuruecknehmen?';
+  }else{
+    txt='Freigabe fuer '+ids.length+' Bericht'+(ids.length===1?'':'e')+' mit den Zeiten von '+g.name+' zuruecknehmen?';
+  }
+  txt+='\n\nDie Berichte stehen danach wieder als offen in Freigabe, Abgabe und Zeiten und fehlen im Export mit "nur freigegebene".'+
+    '\n\nHinweis: In einem Vorarbeiter-Bericht stehen auch die Zeiten der anderen Kolonnenmitglieder - fuer sie gilt die Ruecknahme mit.'+
+    '\n\nWurde schon nach DATAflor exportiert, bleibt die Buchung dort bestehen - das muss dort von Hand korrigiert werden.';
+  if(!confirm(txt))return;
+  try{
+    let geaendert=0;
+    for(let i=0;i<ids.length;i+=200){
+      const teil=ids.slice(i,i+200);
+      const r=await sb.from(tblBerichte()).update({bh_freigegeben:false,bh_freigegeben_von:null,bh_freigegeben_am:null}).in('id',teil).select('id');
+      if(r.error)throw r.error;
+      geaendert+=(r.data||[]).length;
+    }
+    berichteZwischenstandLeeren();
+    if(geaendert<ids.length){
+      toast('Nur '+geaendert+' von '+ids.length+' Bericht'+(ids.length===1?'':'en')+' zurueckgenommen (Rest nicht gefunden oder keine Berechtigung)','err');
+    }else{
+      toast('Freigabe fuer '+geaendert+' Bericht'+(geaendert===1?'':'e')+' zurueckgenommen','info');
+    }
+    bhzLaden();
+  }catch(e){
+    console.error('Freigabe zuruecknehmen (Zeiten) fehlgeschlagen:',e);
+    toast('Freigabe zuruecknehmen fehlgeschlagen: '+(e.message||String(e)),'err');
   }
 }
 
