@@ -742,6 +742,23 @@ body.ar-ui #main-content .panel{max-width:1040px;margin-left:auto;margin-right:a
 .ew-chip.unbekannt{background:var(--rg);border-color:var(--r);}
 .ew-chip-x{background:none;border:none;color:var(--m);font-size:13px;cursor:pointer;padding:3px 7px;line-height:1;}
 .ew-plus{width:auto;min-width:150px;border-radius:999px;padding:6px 10px;font-size:12.5px;}
+.ew-chip.fz{background:var(--s3);border-color:var(--sky);}
+.ew-chip.ger{background:var(--s3);border-color:var(--b);}
+.ew-chips-ger{margin-top:8px;padding-top:8px;border-top:1px dashed var(--b);}
+.ew-chips-l{font-family:'IBM Plex Mono',monospace;font-size:9px;letter-spacing:1px;text-transform:uppercase;color:var(--m);flex:0 0 100%;}
+.ew-art{width:auto;font-size:11px;padding:3px 6px;border-radius:999px;}
+.ew-karte.aktiv{box-shadow:0 0 0 2px var(--g);}
+.ew-karte-ziel{font-size:11px;margin-top:8px;}
+.ew-frei{background:var(--s3);border:1px solid var(--b);border-radius:10px;padding:10px 12px;margin-bottom:12px;}
+.ew-frei-t{font-size:12px;font-weight:700;color:var(--t);margin-bottom:6px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;}
+.ew-frei-t span{font-weight:400;color:var(--m);font-size:11px;}
+.ew-frei-z{display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin-top:6px;}
+.ew-frei-l{font-family:'IBM Plex Mono',monospace;font-size:9px;letter-spacing:1px;text-transform:uppercase;color:var(--m);flex:0 0 100%;}
+.ew-frei-c{background:var(--s1);border:1px solid var(--b);border-radius:999px;padding:5px 10px;font-size:12px;color:var(--t);cursor:pointer;font-family:'IBM Plex Sans',sans-serif;}
+.ew-frei-c.fz{border-color:var(--sky);}
+.ew-frei-c span{color:var(--m);font-size:10.5px;}
+.ew-frei-leer{font-size:11px;color:var(--m);}
+.ew-g-f{font-size:10px;color:var(--m);line-height:1.4;margin-top:2px;overflow-wrap:anywhere;}
 .ew-leiste{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px;padding-top:12px;border-top:1px solid var(--b);}
 @media(max-width:1100px){.ew-grid{grid-template-columns:repeat(3,minmax(0,1fr));}}
 @media(max-width:680px){
@@ -7462,6 +7479,62 @@ function eintGrundOeffentlich(g){
 }
 
 // ---- Parser: Array-of-Arrays aus dem Blatt in strukturierte Zeilen ----
+// ---- Fahrzeuge und Geraete in der Einteilung (v31, 16.12.2026) ----
+// Je Baustelle der Einteilung eine Liste [{nr, bez, kfz, fzId}]: nr/bez = Eintrag der Geraeteliste GERAETE
+// (wie mach_rows im Bericht), kfz = Kennzeichen bei Fahrzeugen, fzId = Fahrzeug aus den Stammdaten (falls erkannt).
+// Gespeichert in einteilungen.geraete (JSONB, je Zeile der Baustelle wiederholt wie die uebrigen Kopfangaben).
+function eintGeraetFinde(nr){
+  var s=String(nr==null?'':nr).trim(),i;
+  if(!s)return null;
+  for(i=0;i<GERAETE.length;i++){if(GERAETE[i].nr===s)return GERAETE[i];}
+  // Excel entfernt fuehrende Nullen (008003 -> 8003): Vergleich ohne fuehrende Nullen
+  if(/^\d+$/.test(s)){
+    var k=s.replace(/^0+/,'');
+    if(k){for(i=0;i<GERAETE.length;i++){if(GERAETE[i].nr.replace(/^0+/,'')===k)return GERAETE[i];}}
+  }
+  return null;
+}
+function eintKfzNorm(s){return String(s==null?'':s).toUpperCase().replace(/[^A-Z0-9]/g,'');}
+function eintFahrzeugFinde(kfz){
+  var q=eintKfzNorm(kfz);
+  if(!q)return null;
+  for(var i=0;i<(FAHRZEUGE||[]).length;i++){if(eintKfzNorm(FAHRZEUGE[i].kennzeichen)===q)return FAHRZEUGE[i];}
+  return null;
+}
+// Zelle "Geraete / Maschinen" der Einteilungsdatei zerlegen. Eintraege mit Komma, Semikolon oder Zeilenumbruch
+// getrennt; jeder beginnt mit der Geraete-Nr., bei Fahrzeugen folgt das Kennzeichen ("2000 KS-AB 123").
+// Ein reines Kennzeichen wird angenommen, wenn das Fahrzeug in den Stammdaten eine Geraete-Nr. hat.
+function eintGeraeteParse(txt){
+  var erg={liste:[],offen:[]};
+  String(txt==null?'':txt).split(/[,;\n\r]+/).forEach(function(roh){
+    var e=roh.replace(/\s+/g,' ').trim();
+    if(!e)return;
+    var m=/^(\S+)\s*(.*)$/.exec(e);
+    var g=m?eintGeraetFinde(m[1]):null;
+    if(g){
+      var kfz=String(m[2]||'').trim();
+      var fz=kfz?eintFahrzeugFinde(kfz):null;
+      erg.liste.push({nr:g.nr,bez:g.bez,kfz:fz?fz.kennzeichen:kfz,fzId:fz?fz.id:''});
+      return;
+    }
+    var f2=eintFahrzeugFinde(e);
+    var g2=f2?eintGeraetFinde(f2.geraet_nr):null;
+    if(f2&&g2){erg.liste.push({nr:g2.nr,bez:g2.bez,kfz:f2.kennzeichen,fzId:f2.id});return;}
+    erg.offen.push(e);
+  });
+  return erg;
+}
+function eintGerLabel(x){
+  if(!x)return '';
+  if(x.kfz)return x.kfz+(x.bez?' ('+x.bez+')':'');
+  return (x.nr?x.nr+' ':'')+(x.bez||'');
+}
+function eintGerKurz(liste){
+  return (liste||[]).map(function(x){return x.kfz?x.kfz:(x.bez||x.nr||'?');}).join(', ');
+}
+function eintGerKopie(liste){
+  return (Array.isArray(liste)?liste:[]).map(function(x){return {nr:String(x.nr||''),bez:String(x.bez||''),kfz:String(x.kfz||''),fzId:String(x.fzId||'')};});
+}
 function eintParseBlatt(aoa){
   var erg={datum:'',kopfZeile:-1,spalten:{},zeilen:[],warnungen:[]};
   var i,j,r,t,m;
@@ -7474,10 +7547,10 @@ function eintParseBlatt(aoa){
     }
   }
   // 2) Kopfzeile ueber die Spalte "Projekt-Nr." finden
-  var cProj=-1,cFz=-1,cFzg=-1,cTr=-1,cCrew=-1,cKz=-1;
+  var cProj=-1,cFz=-1,cFzg=-1,cTr=-1,cCrew=-1,cKz=-1,cGer=-1;
   for(i=0;i<Math.min(aoa.length,15);i++){
     r=aoa[i]||[];
-    var trefferHier=-1;
+    var trefferHier=-1,gerHier=-1;
     for(j=0;j<r.length;j++){
       t=_eintNorm(r[j]);
       if(!t)continue;
@@ -7486,8 +7559,9 @@ function eintParseBlatt(aoa){
       if(t.indexOf('fahrzeugnr')===0||t==='fahrzeug')cFzg=j;
       if(t.indexOf('transport')===0)cTr=j;
       if(/uhr$/.test(t)&&t.length<=12)cCrew=j;
+      if(t.indexOf('geraet')===0||t.indexOf('maschine')===0)gerHier=j;
     }
-    if(trefferHier>=0){erg.kopfZeile=trefferHier;break;}
+    if(trefferHier>=0){erg.kopfZeile=trefferHier;cGer=gerHier;break;}
   }
   if(erg.kopfZeile<0){
     erg.warnungen.push('Kopfzeile mit "Projekt-Nr." nicht gefunden. Bitte pruefen, ob das richtige Tabellenblatt gewaehlt ist.');
@@ -7501,7 +7575,7 @@ function eintParseBlatt(aoa){
   if(cCrew>0)cKz=cCrew-1;
   if(cProj<0)erg.warnungen.push('Spalte "Projekt-Nr." nicht gefunden - Zeilen werden ohne Projektbezug importiert.');
   if(cFz<0)erg.warnungen.push('Spalte "Fahrzeit" nicht gefunden.');
-  erg.spalten={proj:cProj,fahrzeit:cFz,fahrzeug:cFzg,transporte:cTr,crew:cCrew,kuerzel:cKz};
+  erg.spalten={proj:cProj,fahrzeit:cFz,fahrzeug:cFzg,transporte:cTr,crew:cCrew,kuerzel:cKz,geraete:cGer};
 
   // 3) Datenzeilen
   var reihenfolge=0;
@@ -7541,6 +7615,8 @@ function eintParseBlatt(aoa){
       });
     }
 
+    var gerErg=(cGer>=0&&typ!=='abwesenheit')?eintGeraeteParse(r[cGer]):{liste:[],offen:[]};
+
     reihenfolge++;
     erg.zeilen.push({
       idx:erg.zeilen.length,
@@ -7557,6 +7633,8 @@ function eintParseBlatt(aoa){
       transporte:cTr>=0?String(r[cTr]==null?'':r[cTr]).trim():'',
       verantwortlich:cKz>=0?String(r[cKz]==null?'':r[cKz]).trim():'',
       crewRoh:crew,
+      geraete:gerErg.liste,
+      geraeteOffen:gerErg.offen,
       personen:personen
     });
   }
@@ -7568,11 +7646,15 @@ function eintParseBlatt(aoa){
 function renderAdminEint(){
   var el=document.getElementById('apanel-eint');
   if(!el)return;
-  el.innerHTML='<div class="a-sec"><div class="a-sec-title">Wochenplan</div>'+
+  el.innerHTML='<div class="az-subnav">'+
+    '<button class="btn" id="eint-ub-plan" '+tsAttr('eintUnter(\'plan\')')+'>Planung in der App</button>'+
+    '<button class="btn" id="eint-ub-datei" '+tsAttr('eintUnter(\'datei\')')+'>Datei-Import mit Geraeten</button>'+
+    '<button class="btn" id="eint-ub-tage" '+tsAttr('eintUnter(\'tage\')')+'>Gespeicherte Tage</button></div>'+
+    '<div class="a-sec" id="eint-u-plan"><div class="a-sec-title">Wochenplan</div>'+
     '<div style="font-size:11px;color:var(--m);line-height:1.5;margin-bottom:10px">Tag antippen, um die Einteilung fuer diesen Tag zu planen oder zu aendern. Importierte Einteilungen erscheinen hier ebenfalls.'+(EINTEILUNG_AKTIV?'':' Die Mitarbeiter sehen die Einteilung noch nicht (nicht freigeschaltet).')+'</div>'+
     '<div id="eint-woche"><div style="color:var(--m);font-size:11px;padding:8px">Lade...</div></div></div>'+
-    '<div class="a-sec"><div class="a-sec-title">Tageseinteilung importieren</div>'+
-    '<div style="font-size:11px;color:var(--m);line-height:1.5;margin-bottom:10px">Die Einteilungsdatei (.xlsx, .csv oder .pdf) unveraendert hochladen. Zuerst erscheint eine Vorschau mit allen Zuordnungen, gespeichert wird erst nach Bestaetigung.</div>'+
+    '<div class="a-sec" id="eint-u-datei"><div class="a-sec-title">Tageseinteilung importieren</div>'+
+    '<div style="font-size:11px;color:var(--m);line-height:1.5;margin-bottom:10px">Die Einteilungsdatei (.xlsx, .csv oder .pdf) unveraendert hochladen. Zuerst erscheint eine Vorschau mit allen Zuordnungen, gespeichert wird erst nach Bestaetigung. Neu: eine Spalte "Geraete / Maschinen" wird mit uebernommen (je Eintrag Geraete-Nr., bei Fahrzeugen dahinter das Kennzeichen, mit Komma getrennt). Planung in der App und Datei-Import schreiben in dieselbe Einteilung: wer zuletzt speichert, bestimmt den Tag.</div>'+
     (EINTEILUNG_AKTIV?
       '<div style="background:var(--earthg);border:1px solid var(--earth);border-radius:var(--rad);padding:8px 10px;margin-bottom:10px;font-size:11px;color:var(--t)">Die Mitarbeiteransicht ist <b>aktiv</b>. Importierte Einteilungen sind fuer die Kollegen sichtbar.</div>':
       '<div style="background:var(--s3);border:1px solid var(--b);border-radius:var(--rad);padding:8px 10px;margin-bottom:10px;font-size:11px;color:var(--m)">Die Mitarbeiteransicht ist <b>noch nicht freigeschaltet</b> (EINTEILUNG_AKTIV = false). Import und Vorschau funktionieren, die Kollegen sehen aber nichts. Freischalten erst nach RLS und Passwort-Hashing.</div>')+
@@ -7581,9 +7663,10 @@ function renderAdminEint(){
     '<div id="eint-status" style="font-family:\'IBM Plex Mono\',monospace;font-size:10px;color:var(--m);min-height:16px;margin-bottom:8px"></div>'+
     '<div id="eint-vorschau"></div>'+
     '</div>'+
-    '<div class="a-sec"><div class="a-sec-title">Gespeicherte Einteilungen</div>'+
+    '<div class="a-sec" id="eint-u-tage"><div class="a-sec-title">Gespeicherte Einteilungen</div>'+
     '<div class="row"><div class="fg w50"><label>Datum</label><input type="date" id="eint-tag" value="'+todayStr()+'" onchange="eintZeigeTag()"></div></div>'+
     '<div id="eint-tagliste"><div style="color:var(--m);font-size:10px;padding:8px">Lade...</div></div></div>';
+  eintUnter(_eintUnter);
   eintZeigeTag();
   _ewEdit=null;
   ewLade();
@@ -7620,9 +7703,10 @@ function ewGruppen(zeilen){
     var k=String(e.reihenfolge)+'|'+(e.baustelle_text||'');
     if(!map[k]){
       map[k]={reihenfolge:parseInt(e.reihenfolge,10)||0,typ:e.typ||'baustelle',projektId:e.projekt_id||'',projektNr:e.projekt_nr||'',bez:e.baustelle_text||'',
-        basis:{verantwortlich:e.verantwortlich||'',fahrzeug_nr:e.fahrzeug_nr||'',transporte:e.transporte||'',fahrzeit_min:(e.fahrzeit_min==null?null:e.fahrzeit_min),startzeit:e.startzeit||''},pers:[]};
+        basis:{verantwortlich:e.verantwortlich||'',fahrzeug_nr:e.fahrzeug_nr||'',transporte:e.transporte||'',fahrzeit_min:(e.fahrzeit_min==null?null:e.fahrzeit_min),startzeit:e.startzeit||''},pers:[],ger:[]};
       liste.push(map[k]);
     }
+    if(!map[k].ger.length&&Array.isArray(e.geraete)&&e.geraete.length)map[k].ger=eintGerKopie(e.geraete);
     if(e.mitarbeiter_id||e.alias_roh)map[k].pers.push({id:e.mitarbeiter_id||'',roh:e.alias_roh||'',grund:e.grund||''});
   });
   liste.sort(function(a,b){return a.reihenfolge-b.reihenfolge;});
@@ -7639,6 +7723,7 @@ function ewSaetze(datum,gruppen,importId,projekte,nameVon){
       baustelle_text:bez,kolonne_roh:(g.pers||[]).map(function(x){return nameVon(x.id,x.roh);}).join(', '),
       verantwortlich:(g.basis&&g.basis.verantwortlich)||'',fahrzeug_nr:(g.basis&&g.basis.fahrzeug_nr)||'',transporte:(g.basis&&g.basis.transporte)||'',
       fahrzeit_min:(g.basis&&g.basis.fahrzeit_min!=null)?g.basis.fahrzeit_min:null,startzeit:(g.basis&&g.basis.startzeit)||'',import_id:importId};
+    if(g.typ!=='abwesenheit'&&g.ger&&g.ger.length)basis.geraete=eintGerKopie(g.ger);
     if(!(g.pers||[]).length){
       var leer=Object.assign({},basis);leer.mitarbeiter_id=null;leer.alias_roh='';leer.grund='';out.push(leer);return;
     }
@@ -7700,7 +7785,7 @@ function ewRender(){
     gruppen.filter(function(g){return g.pers.length;}).forEach(function(g){
       var namen=g.pers.map(function(x){return _dfEsc(x.id?ewKurzName(ewMaName(x.id,'')):((x.roh||'unbekannt')+' (?)'))+(g.typ==='abwesenheit'&&x.grund?' <span class="ew-grund">['+_dfEsc(x.grund)+']</span>':'');}).join(', ');
       var titel=g.typ==='abwesenheit'?('Abwesend'+(g.bez&&_eintNorm(g.bez)!=='abwesend'?': '+_dfEsc(g.bez):'')):((g.projektNr?'<span class="ct-pnr">'+_dfEsc(g.projektNr)+'</span> ':'')+_dfEsc(g.bez||'(ohne Bezeichnung)'));
-      h+='<div class="ew-g'+(g.typ==='abwesenheit'?' abw':(g.typ==='intern'?' intern':''))+'"><div class="ew-g-t">'+titel+'</div><div class="ew-g-p">'+(namen||'<span style="color:var(--m)">niemand eingeteilt</span>')+'</div></div>';
+      h+='<div class="ew-g'+(g.typ==='abwesenheit'?' abw':(g.typ==='intern'?' intern':''))+'"><div class="ew-g-t">'+titel+'</div><div class="ew-g-p">'+(namen||'<span style="color:var(--m)">niemand eingeteilt</span>')+'</div>'+((g.ger&&g.ger.length)?'<div class="ew-g-f">'+_dfEsc(eintGerKurz(g.ger))+'</div>':'')+'</div>';
     });
     if(ohnePers)h+='<div class="ew-leer">+ '+ohnePers+' Baustelle'+(ohnePers>1?'n':'')+' ohne Personen</div>';
     h+='</div>';
@@ -7728,10 +7813,14 @@ function ewEditHTML(){
     '<button class="btn" '+tsAttr('ewAbbrechen()')+'>&#8592; Zurueck zur Woche</button>'+
     '<div class="ew-titel">Einteilung '+wt+', '+fmtD(ed.datum)+'</div></div>';
   if(doppelt.length)h+='<div class="ew-hinweis">Mehrfach eingeteilt: '+doppelt.map(function(id){return _dfEsc(ewMaName(id,''));}).join(', ')+'. Das ist erlaubt (z.B. halber Tag), bitte nur pruefen.</div>';
+  var doppeltFz=ewDoppelteFz(ed.gruppen);
+  if(doppeltFz.length)h+='<div class="ew-hinweis">Fahrzeug mehrfach eingeteilt: '+_dfEsc(doppeltFz.join(', '))+'. Das ist erlaubt (z.B. zwei Baustellen nacheinander), bitte nur pruefen.</div>';
+  var aktivIdx=ewAktivIdx();
+  h+=ewFreiHTML(ed);
   if(!ed.gruppen.length)h+='<div class="ew-leer" style="padding:14px 4px">Fuer diesen Tag ist noch nichts geplant. Baustelle hinzufuegen oder den letzten geplanten Tag uebernehmen.</div>';
   ed.gruppen.forEach(function(g,i){
     var abw=(g.typ==='abwesenheit');
-    h+='<div class="ew-karte'+(abw?' abw':'')+'">'+
+    h+='<div class="ew-karte'+(abw?' abw':'')+(i===aktivIdx?' aktiv':'')+'">'+
       '<div class="ew-karte-kopf">'+
       '<div class="fg" style="flex:0 0 132px"><label>Art</label><select onchange="ewSetze('+i+',\'typ\',this.value)">'+
         '<option value="baustelle"'+(g.typ==='baustelle'?' selected':'')+'>Baustelle</option>'+
@@ -7748,7 +7837,9 @@ function ewEditHTML(){
         '<button class="ew-chip-x" '+tsAttr('ewPersonWeg('+i+','+j+')')+'>&#x2715;</button></span>';}).join('')+
       '<select class="ew-plus" onchange="ewPersonDazu('+i+',this.value)"><option value="">+ Person</option>'+
         maAktiv.filter(function(m){return !g.pers.some(function(x){return x.id===m.id;});}).map(function(m){return '<option value="'+_dfEsc(m.id)+'">'+_dfEsc(m.name)+'</option>';}).join('')+'</select>'+
-      '</div></div>';
+      '</div>'+(abw?'':ewGerHTML(g,i))+
+      (i===aktivIdx?'':'<div class="ew-karte-ziel"><button class="btn" '+tsAttr('ewAktiv('+i+')')+'>Hier zuteilen</button></div>')+
+      '</div>';
   });
   h+='<div class="ew-leiste">'+
     '<button class="btn" '+tsAttr('ewGruppeNeu(\'baustelle\')')+'>+ Baustelle</button>'+
@@ -7759,10 +7850,151 @@ function ewEditHTML(){
     '<button class="btn btn-p" '+tsAttr('ewSpeichern()')+'>Einteilung speichern</button></div>';
   return h;
 }
+// ---- Wochenplan: Fahrzeuge und Geraete je Baustelle, "noch frei"-Leiste (v31) ----
+function ewFzKey(x){return x.fzId?('id:'+x.fzId):(x.kfz?('kfz:'+eintKfzNorm(x.kfz)):'');}
+// Fahrzeuge, die am selben Tag in mehr als einer Baustelle stehen (Hinweis, kein Verbot)
+function ewDoppelteFz(gruppen){
+  var z={},name={},out=[];
+  (gruppen||[]).forEach(function(g){
+    var gesehen={};
+    (g.ger||[]).forEach(function(x){var k=ewFzKey(x);if(!k||gesehen[k])return;gesehen[k]=true;z[k]=(z[k]||0)+1;name[k]=x.kfz||'?';});
+  });
+  for(var k in z){if(Object.prototype.hasOwnProperty.call(z,k)&&z[k]>1)out.push(name[k]);}
+  return out;
+}
+// Personen und Fahrzeuge, die an diesem Tag noch in keiner Zeile stehen
+function ewFreie(gruppen){
+  var pBelegt={},fBelegt={};
+  (gruppen||[]).forEach(function(g){
+    (g.pers||[]).forEach(function(x){if(x.id)pBelegt[x.id]=true;});
+    (g.ger||[]).forEach(function(x){if(x.fzId)fBelegt[x.fzId]=true;});
+  });
+  return {
+    pers:MALISTE.filter(function(m){return maInAuswahl(m)&&!pBelegt[m.id];}).sort(maCmp),
+    fz:(FAHRZEUGE||[]).filter(function(f){return !fBelegt[f.id];})
+  };
+}
+function ewAktivIdx(){
+  var ed=_ewEdit;
+  if(!ed||!ed.gruppen.length)return -1;
+  if(ed.aktiv==null||ed.aktiv<0||ed.aktiv>=ed.gruppen.length)ed.aktiv=ed.gruppen.length-1;
+  return ed.aktiv;
+}
+function ewAktiv(i){if(!_ewEdit||!_ewEdit.gruppen[i])return;_ewEdit.aktiv=i;ewRender();}
+function ewGruppeTitel(g){
+  if(!g)return '';
+  if(g.typ==='abwesenheit')return 'Abwesenheit'+(g.bez?': '+g.bez:'');
+  var t=(g.projektNr?g.projektNr+' ':'')+(g.bez||'');
+  if(!t.trim()&&g.projektId){for(var j=0;j<PROJEKTE.length;j++){if(PROJEKTE[j].id===g.projektId){t=(PROJEKTE[j].nr||'')+' '+(PROJEKTE[j].name||'');break;}}}
+  return t.trim()||'(ohne Bezeichnung)';
+}
+function ewFreiTap(art,id){
+  var i=ewAktivIdx();
+  if(i<0){toast('Erst eine Baustelle anlegen','info');return;}
+  if(art==='p'){ewPersonDazu(i,id);return;}
+  if(_ewEdit.gruppen[i].typ==='abwesenheit'){toast('Fahrzeuge gehoeren zu einer Baustelle, nicht zu einer Abwesenheit','info');return;}
+  ewFzDazu(i,id);
+}
+function ewFzDazu(i,fzId){
+  var g=_ewEdit&&_ewEdit.gruppen[i];if(!g||!fzId)return;
+  if(!g.ger)g.ger=[];
+  if(g.ger.some(function(x){return x.fzId===fzId;})){ewRender();return;}
+  var fz=null;
+  for(var j=0;j<(FAHRZEUGE||[]).length;j++){if(FAHRZEUGE[j].id===fzId){fz=FAHRZEUGE[j];break;}}
+  if(!fz){toast('Fahrzeug nicht gefunden - bitte neu waehlen','err');return;}
+  var gn=eintGeraetFinde(fz.geraet_nr);
+  _ewEdit.geaendert=true;_ewEdit.aktiv=i;
+  g.ger.push({nr:gn?gn.nr:'',bez:gn?gn.bez:'',kfz:fz.kennzeichen||'',fzId:fz.id});
+  ewRender();
+}
+function ewGerDazu(i,nr){
+  var g=_ewEdit&&_ewEdit.gruppen[i];if(!g||!nr)return;
+  var gn=eintGeraetFinde(nr);
+  if(!gn){toast('Geraet nicht gefunden','err');return;}
+  if(!g.ger)g.ger=[];
+  _ewEdit.geaendert=true;_ewEdit.aktiv=i;
+  g.ger.push({nr:gn.nr,bez:gn.bez,kfz:'',fzId:''});
+  ewRender();
+}
+function ewGerWeg(i,j){
+  var g=_ewEdit&&_ewEdit.gruppen[i];if(!g||!g.ger||!g.ger[j])return;
+  _ewEdit.geaendert=true;_ewEdit.aktiv=i;g.ger.splice(j,1);ewRender();
+}
+// Fahrzeugart (Geraete-Nr.) eines Fahrzeugs festlegen: gilt fuer diese Einteilung und wird in den
+// Fahrzeug-Stammdaten gemerkt (fahrzeuge.geraet_nr), damit sie nur einmal je Fahrzeug gewaehlt werden muss.
+async function ewFzArt(i,j,nr){
+  var g=_ewEdit&&_ewEdit.gruppen[i];if(!g||!g.ger||!g.ger[j])return;
+  var gn=eintGeraetFinde(nr);
+  if(!gn)return;
+  var x=g.ger[j];
+  x.nr=gn.nr;x.bez=gn.bez;
+  _ewEdit.geaendert=true;_ewEdit.aktiv=i;
+  // dasselbe Fahrzeug in anderen Baustellen des Tages gleich mitziehen
+  _ewEdit.gruppen.forEach(function(h){(h.ger||[]).forEach(function(y){if(x.fzId&&y.fzId===x.fzId){y.nr=gn.nr;y.bez=gn.bez;}});});
+  ewRender();
+  if(!x.fzId)return;
+  var r=await sb.from('fahrzeuge').update({geraet_nr:gn.nr}).eq('id',x.fzId);
+  if(r.error){
+    console.error('Wochenplan: Fahrzeugart konnte nicht gemerkt werden:',r.error);
+    toast('Fahrzeugart gilt nur fuer diese Einteilung - Merken fehlgeschlagen: '+r.error.message,'err');
+    return;
+  }
+  for(var k=0;k<(FAHRZEUGE||[]).length;k++){if(FAHRZEUGE[k].id===x.fzId)FAHRZEUGE[k].geraet_nr=gn.nr;}
+}
+function ewFreiHTML(ed){
+  if(!ed.gruppen.length)return '';
+  var frei=ewFreie(ed.gruppen),ai=ewAktivIdx();
+  var ziel=ai>=0?ewGruppeTitel(ed.gruppen[ai]):'';
+  var h='<div class="ew-frei"><div class="ew-frei-t">Noch nicht eingeteilt <span>Antippen teilt zu: <b>'+_dfEsc(ziel)+'</b></span></div>';
+  h+='<div class="ew-frei-z"><span class="ew-frei-l">Personen ('+frei.pers.length+')</span>'+
+    (frei.pers.length?frei.pers.map(function(m){return '<button class="ew-frei-c" '+tsAttr('ewFreiTap(\'p\',\''+_dfEsc(m.id)+'\')')+'>'+_dfEsc(ewKurzName(m.name))+'</button>';}).join(''):'<span class="ew-frei-leer">alle eingeteilt</span>')+'</div>';
+  if((FAHRZEUGE||[]).length){
+    h+='<div class="ew-frei-z"><span class="ew-frei-l">Fahrzeuge ('+frei.fz.length+')</span>'+
+      (frei.fz.length?frei.fz.map(function(f){return '<button class="ew-frei-c fz" '+tsAttr('ewFreiTap(\'f\',\''+_dfEsc(f.id)+'\')')+'>'+_dfEsc(f.kennzeichen||'?')+(f.typ?' <span>'+_dfEsc(String(f.typ).substring(0,18))+'</span>':'')+'</button>';}).join(''):'<span class="ew-frei-leer">alle eingeteilt</span>')+'</div>';
+  }
+  return h+'</div>';
+}
+function ewGerHTML(g,i){
+  var ger=g.ger||[];
+  var h='<div class="ew-chips ew-chips-ger"><span class="ew-chips-l">Fahrzeuge / Geraete</span>';
+  ger.forEach(function(x,j){
+    var istFz=!!(x.kfz||x.fzId);
+    var txt;
+    if(istFz){
+      var fz=null;
+      for(var k=0;k<(FAHRZEUGE||[]).length;k++){if(FAHRZEUGE[k].id===x.fzId){fz=FAHRZEUGE[k];break;}}
+      txt=_dfEsc(x.kfz||'?')+(fz&&fz.typ?' <span class="ew-grund">'+_dfEsc(String(fz.typ).substring(0,20))+'</span>':'');
+      if(x.nr)txt+=' <span class="ew-grund">['+_dfEsc(x.nr)+']</span>';
+      else txt+=' <select class="ew-art" onchange="ewFzArt('+i+','+j+',this.value)"><option value="">Art waehlen</option>'+
+        GERAETE.map(function(gn){return '<option value="'+_dfEsc(gn.nr)+'">'+_dfEsc(gn.nr+' - '+gn.bez)+'</option>';}).join('')+'</select>';
+    }else{
+      txt=_dfEsc(x.bez||'?')+' <span class="ew-grund">['+_dfEsc(x.nr)+']</span>';
+    }
+    h+='<span class="ew-chip '+(istFz?'fz':'ger')+(istFz&&!x.nr?' unbekannt':'')+'">'+txt+'<button class="ew-chip-x" '+tsAttr('ewGerWeg('+i+','+j+')')+'>&#x2715;</button></span>';
+  });
+  if((FAHRZEUGE||[]).length){
+    h+='<select class="ew-plus" onchange="ewFzDazu('+i+',this.value)"><option value="">+ Fahrzeug</option>'+
+      FAHRZEUGE.filter(function(f){return !ger.some(function(x){return x.fzId===f.id;});}).map(function(f){return '<option value="'+_dfEsc(f.id)+'">'+_dfEsc((f.kennzeichen||'?')+(f.typ?' - '+f.typ:''))+'</option>';}).join('')+'</select>';
+  }
+  h+='<select class="ew-plus" onchange="ewGerDazu('+i+',this.value)"><option value="">+ Geraet</option>'+
+    GERAETE.map(function(gn){return '<option value="'+_dfEsc(gn.nr)+'">'+_dfEsc(gn.nr+' - '+gn.bez)+'</option>';}).join('')+'</select>';
+  return h+'</div>';
+}
+// ---- Unterbereiche des Tabs Einteilung (v31): Planung in der App / Datei-Import / Gespeicherte Tage ----
+var _eintUnter='plan';
+function eintUnter(name){
+  _eintUnter=name;
+  ['plan','datei','tage'].forEach(function(n){
+    var s=document.getElementById('eint-u-'+n),b=document.getElementById('eint-ub-'+n);
+    if(s)s.style.display=(n===name?'':'none');
+    if(b)b.className='btn'+(n===name?' btn-p':'');
+  });
+}
 function ewSetze(i,feld,wert){
   var g=_ewEdit&&_ewEdit.gruppen[i];if(!g)return;
   _ewEdit.geaendert=true;
-  if(feld==='bez'){g.bez=wert;return;} // kein Neuaufbau: das Eingabefeld behaelt den Fokus
+  if(feld==='bez'){g.bez=wert;_ewEdit.aktiv=i;return;} // kein Neuaufbau: das Eingabefeld behaelt den Fokus
+  _ewEdit.aktiv=i;
   if(feld==='typ'){g.typ=wert;if(wert==='abwesenheit'){g.projektId='';g.projektNr='';}}
   if(feld==='projekt'){
     g.projektId=wert||'';g.projektNr='';
@@ -7774,19 +8006,20 @@ function ewSetze(i,feld,wert){
 function ewGruppeNeu(typ){
   if(!_ewEdit)return;
   _ewEdit.geaendert=true;
-  _ewEdit.gruppen.push({reihenfolge:_ewEdit.gruppen.length+1,typ:typ,projektId:'',projektNr:'',bez:'',basis:{verantwortlich:'',fahrzeug_nr:'',transporte:'',fahrzeit_min:null,startzeit:''},pers:[]});
+  _ewEdit.gruppen.push({reihenfolge:_ewEdit.gruppen.length+1,typ:typ,projektId:'',projektNr:'',bez:'',basis:{verantwortlich:'',fahrzeug_nr:'',transporte:'',fahrzeit_min:null,startzeit:''},pers:[],ger:[]});
+  _ewEdit.aktiv=_ewEdit.gruppen.length-1;
   ewRender();
 }
 function ewGruppeWeg(i){
   if(!_ewEdit||!_ewEdit.gruppen[i])return;
   var g=_ewEdit.gruppen[i];
   if(g.pers.length&&!confirm('Diese Zeile mit '+g.pers.length+' Person(en) entfernen?'))return;
-  _ewEdit.geaendert=true;_ewEdit.gruppen.splice(i,1);ewRender();
+  _ewEdit.geaendert=true;_ewEdit.gruppen.splice(i,1);_ewEdit.aktiv=null;ewRender();
 }
 function ewPersonDazu(i,maId){
   var g=_ewEdit&&_ewEdit.gruppen[i];if(!g||!maId)return;
   if(g.pers.some(function(x){return x.id===maId;}))return;
-  _ewEdit.geaendert=true;
+  _ewEdit.geaendert=true;_ewEdit.aktiv=i;
   g.pers.push({id:maId,roh:'',grund:(g.typ==='abwesenheit'?String(g.bez||'').trim():'')});
   ewRender();
 }
@@ -7818,7 +8051,7 @@ async function ewSpeichern(){
   _ewBusy=true;
   try{
     var datum=ed.datum;
-    var gruppen=ed.gruppen.filter(function(g){return g.pers.length||g.projektId||String(g.bez||'').trim();});
+    var gruppen=ed.gruppen.filter(function(g){return g.pers.length||g.projektId||String(g.bez||'').trim()||(g.ger&&g.ger.length);});
     if(!gruppen.length){
       if(!ed.hatte){toast('Nichts eingetragen - es wurde nichts gespeichert','info');return;}
       if(!confirm('Es ist nichts mehr eingetragen. Die Einteilung fuer den '+fmtD(datum)+' vollstaendig loeschen?'))return;
@@ -8308,6 +8541,19 @@ function renderEintVorschau(){
       '</div>';
   }
 
+  // Fahrzeuge / Geraete aus der Spalte "Geraete / Maschinen"
+  var gerSpalte=!!(v.spalten&&v.spalten.geraete>=0);
+  var gerOffen=[],gerAnz=0;
+  v.zeilen.forEach(function(z){gerAnz+=(z.geraete||[]).length;(z.geraeteOffen||[]).forEach(function(o){gerOffen.push({roh:o,bez:z.bez});});});
+  if(!gerSpalte){
+    h+='<div style="background:var(--s3);border:1px solid var(--b);border-radius:var(--rad);padding:8px 10px;margin-bottom:10px;font-size:11px;color:var(--m);line-height:1.5">Die Datei hat keine Spalte "Geraete / Maschinen" - Fahrzeuge und Geraete werden nicht uebernommen. Personen und Projekte wie bisher.</div>';
+  }else if(gerOffen.length){
+    h+='<div style="background:#fdecea;border:1px solid var(--r);border-radius:var(--rad);padding:8px 10px;margin-bottom:10px">'+
+      '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:9px;color:var(--r);letter-spacing:1px;margin-bottom:4px">GERAETE NICHT ERKANNT ('+gerOffen.length+')</div>'+
+      gerOffen.slice(0,12).map(function(o){return '<div style="font-size:11px;color:var(--t);line-height:1.5"><b>'+_dfEsc(o.roh)+'</b> <span style="color:var(--m)">in: '+_dfEsc(String(o.bez).substring(0,40))+'</span></div>';}).join('')+
+      '<div style="font-size:10px;color:var(--m);margin-top:4px">Jeder Eintrag muss mit einer Geraete-Nr. der App beginnen (z.B. 1012), bei Fahrzeugen gefolgt vom Kennzeichen (2000 KS-AB 123). Nicht erkannte Eintraege werden NICHT gespeichert - in der Datei berichtigen und neu hochladen, oder nach dem Speichern im Wochenplan ergaenzen.</div></div>';
+  }
+
   // Fahrzeit-Gegenprobe
   if(fzAbw.length){
     h+='<div style="background:var(--earthg);border:1px solid var(--earth);border-radius:var(--rad);padding:8px 10px;margin-bottom:10px">'+
@@ -8319,8 +8565,10 @@ function renderEintVorschau(){
   }
 
   // Zeilenuebersicht
-  h+='<div class="tbl-wrap"><table class="tbl"><thead><tr><th>#</th><th>Baustelle / Aufgabe</th><th>Projekt-Nr.</th><th>Verantw.</th><th>Fahrzeug</th><th>Personen</th></tr></thead><tbody>';
+  h+='<div class="tbl-wrap"><table class="tbl"><thead><tr><th>#</th><th>Baustelle / Aufgabe</th><th>Projekt-Nr.</th><th>Verantw.</th><th>Fahrzeug</th><th>Fahrzeuge / Geraete</th><th>Personen</th></tr></thead><tbody>';
   v.zeilen.forEach(function(z){
+    var gerTxt=(z.geraete||[]).map(function(x){return '<span style="font-size:10px;color:var(--t)">'+_dfEsc(eintGerLabel(x))+'</span>';})
+      .concat((z.geraeteOffen||[]).map(function(o){return '<span style="font-size:10px;color:var(--r)">'+_dfEsc(o)+' (?)</span>';})).join('<span style="color:var(--m)"> &middot; </span>');
     var pers=z.personen.map(function(p){
       var ma=p.mitarbeiter_id?MALISTE.find(function(m){return m.id===p.mitarbeiter_id;}):null;
       var farbe=ma?'var(--g)':'var(--r)';
@@ -8333,6 +8581,7 @@ function renderEintVorschau(){
       '<td style="font-size:10px;color:'+(z.projektFehlt?'var(--r)':'var(--t)')+'">'+_dfEsc(z.projNr||'-')+(z.projektFehlt?' (unbekannt)':'')+'</td>'+
       '<td style="font-size:10px;color:var(--m)">'+_dfEsc(z.verantwortlich)+'</td>'+
       '<td style="font-size:10px;color:var(--m)">'+_dfEsc(z.fahrzeugNr)+'</td>'+
+      '<td>'+(gerTxt||'<span style="font-size:10px;color:var(--m)">-</span>')+'</td>'+
       '<td>'+(pers||'<span style="font-size:10px;color:var(--m)">-</span>')+'</td></tr>';
   });
   h+='</tbody></table></div>';
@@ -8522,6 +8771,8 @@ async function eintSpeichern(){
       startzeit:'',
       import_id:importId
     };
+    // nur mitschicken, wenn vorhanden: ohne Geraete bleibt der Import unabhaengig von der Spalte einteilungen.geraete
+    if(z.geraete&&z.geraete.length)basis.geraete=eintGerKopie(z.geraete);
     if(!z.personen.length){
       var leer=Object.assign({},basis);
       leer.mitarbeiter_id=null;leer.alias_roh='';leer.grund='';
@@ -8583,11 +8834,12 @@ async function eintZeigeTag(){
   var gruppen={};
   r.daten.forEach(function(e){
     var k=String(e.reihenfolge)+'|'+(e.baustelle_text||'');
-    if(!gruppen[k])gruppen[k]={z:e,pers:[]};
+    if(!gruppen[k])gruppen[k]={z:e,pers:[],ger:[]};
+    if(!gruppen[k].ger.length&&Array.isArray(e.geraete))gruppen[k].ger=e.geraete;
     if(e.mitarbeiter_id||e.alias_roh)gruppen[k].pers.push(e);
   });
   var keys=Object.keys(gruppen).sort(function(a,b){return parseInt(a)-parseInt(b);});
-  var h='<div class="tbl-wrap"><table class="tbl"><thead><tr><th>#</th><th>Baustelle / Aufgabe</th><th>Projekt-Nr.</th><th>Personen</th></tr></thead><tbody>';
+  var h='<div class="tbl-wrap"><table class="tbl"><thead><tr><th>#</th><th>Baustelle / Aufgabe</th><th>Projekt-Nr.</th><th>Fahrzeuge / Geraete</th><th>Personen</th></tr></thead><tbody>';
   keys.forEach(function(k){
     var g=gruppen[k];
     var pers=g.pers.map(function(e){
@@ -8598,6 +8850,7 @@ async function eintZeigeTag(){
     h+='<tr><td style="font-size:10px;color:var(--m)">'+g.z.reihenfolge+'</td>'+
       '<td style="font-size:10px">'+_dfEsc(String(g.z.baustelle_text||'').substring(0,46))+'</td>'+
       '<td style="font-size:10px;color:var(--m)">'+_dfEsc(g.z.projekt_nr||'-')+'</td>'+
+      '<td style="font-size:10px">'+(g.ger.length?_dfEsc(g.ger.map(eintGerLabel).join(' \u00B7 ')):'<span style="color:var(--m)">-</span>')+'</td>'+
       '<td>'+(pers||'<span style="font-size:10px;color:var(--m)">-</span>')+'</td></tr>';
   });
   h+='</tbody></table></div>'+
@@ -14363,7 +14616,8 @@ function gqListeRender(){
   el.innerHTML=l.map(function(g){
     var a=GQ_OFFEN[g.id];
     var status=a
-      ?'<span style="color:var(--ws);font-weight:700">bei: '+escH(gqZielText(a))+'</span>'
+      ?'<span style="color:var(--ws);font-weight:700">bei: '+escH(gqZielText(a))+'</span>'+
+        '<span style="color:var(--m)"> \u00B7 seit '+gqDatumZeit(a.ausgegeben_am)+'</span>'
       :'<span style="color:var(--m)">in der Werkstatt</span>';
     return '<div class="ri" '+tsAttr('gqOeffne(\''+g.id+'\')')+'>'+
       '<div style="display:flex;justify-content:space-between;gap:10px;align-items:baseline">'+
