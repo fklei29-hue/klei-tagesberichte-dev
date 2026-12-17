@@ -2165,6 +2165,7 @@ function archOrdnerHtml(o,oi,mono){
       (e.hinweis?'<div style="font-size:10px;color:var(--r)">'+_dfEsc(e.hinweis)+'</div>':'')+'</div>'+
       '<div style="text-align:right;flex:none"><div style="'+mono+'font-size:13px;font-weight:700;color:var(--t)">'+expZahl(e.h)+' h</div>'+
       '<div style="'+mono+'font-size:8px;padding:2px 6px;border-radius:8px;display:inline-block;margin-top:3px;'+(e.frei?'background:var(--gg);color:var(--gl)':'background:var(--rg);color:var(--r)')+'">'+(e.frei?'frei &#x2713;':(e.abg?'abgenommen':'offen'))+'</div></div>'+
+      (bkDarf()?'<button class="btn btn-e" style="font-size:10px;padding:5px 9px;flex:none" ontouchstart="event.stopPropagation();tsTap(event,this,function(){bkOeffnenId(\''+_dfEsc(e.id)+'\')})" onclick="event.stopPropagation();tsKlick(function(){bkOeffnenId(\''+_dfEsc(e.id)+'\')})">Bearbeiten</button>':'')+
       '<div class="arch-pdf">PDF</div></div>';
   });
   return h+'</div>';
@@ -3263,6 +3264,7 @@ async function filterBer(){
     '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:9px;color:var(--m)">'+b.projekt_nr+' · '+fmtStd(b.netto_gesamt_h||b.netto_arbeit_h)+' h</div></div>'+
     (b.pdf_url?'<a href="'+b.pdf_url+'" target="_blank" style="font-family:\'IBM Plex Mono\',monospace;font-size:9px;color:var(--sky);text-decoration:none;padding:3px 7px;border:1px solid rgba(61,143,168,.3);border-radius:4px" ontouchstart="event.stopPropagation()" onclick="event.stopPropagation()">Drive</a>':'')+
     (b.rueckfrage_offen?'<span style="font-family:\'IBM Plex Mono\',monospace;font-size:8px;padding:2px 7px;border-radius:8px;background:rgba(212,120,42,.15);color:var(--o)">Rueckfrage offen</span>':'')+
+    (bkDarf()?'<button class="btn btn-e" style="font-size:9px;padding:3px 7px" ontouchstart="event.stopPropagation();tsTap(event,this,function(){bkOeffnenId(\''+b.id+'\')})" onclick="event.stopPropagation();tsKlick(function(){bkOeffnenId(\''+b.id+'\')})">Bearbeiten</button>':'')+
     '<button class="btn" style="font-size:9px;padding:3px 7px" ontouchstart="event.stopPropagation();rueckfrageOeffnen(\''+b.id+'\')" onclick="event.stopPropagation();rueckfrageOeffnen(\''+b.id+'\')">Rueckfrage</button>'+
     '<span style="font-family:\'IBM Plex Mono\',monospace;font-size:9px;color:var(--sky)">PDF ansehen</span></div>'
   ).join('');
@@ -9116,6 +9118,7 @@ async function filterPLBer(){
     (b.abgenommen?'<div style="font-family:\'IBM Plex Mono\',monospace;font-size:8px;color:var(--g)">'+b.abgenommen_von+'</div>':'')+
     (b.bh_freigegeben?'<div style="font-family:\'IBM Plex Mono\',monospace;font-size:8px;padding:1px 6px;border-radius:7px;background:var(--gg);color:var(--gl)">BH frei ✓</div>':'')+
     (b.rueckfrage_offen?'<div style="font-family:\'IBM Plex Mono\',monospace;font-size:8px;padding:1px 6px;border-radius:7px;background:rgba(212,120,42,.15);color:var(--o)">Rueckfrage offen</div>':'')+
+    (bkDarf()?'<button class="btn btn-e" style="font-size:9px;padding:3px 7px" ontouchstart="event.stopPropagation();tsTap(event,this,function(){bkOeffnenId(\''+b.id+'\')})" onclick="event.stopPropagation();tsKlick(function(){bkOeffnenId(\''+b.id+'\')})">Bearbeiten</button>':'')+
     '<button class="btn" style="font-size:9px;padding:3px 7px" ontouchstart="event.stopPropagation();rueckfrageOeffnen(\''+b.id+'\')" onclick="event.stopPropagation();rueckfrageOeffnen(\''+b.id+'\')">Rueckfrage</button>'+
     (b.pdf_url?'<a href="'+b.pdf_url+'" target="_blank" style="font-family:\'IBM Plex Mono\',monospace;font-size:8px;color:var(--sky);text-decoration:none" ontouchstart="event.stopPropagation()" onclick="event.stopPropagation()">Drive &#x279A;</a>':'')+
     '</div></div>'+(b.pl_notiz?'<div style="font-size:11px;color:var(--m);margin-top:6px;padding-top:6px;border-top:1px solid var(--b)">'+b.pl_notiz+'</div>':'')+
@@ -15196,6 +15199,13 @@ function bkProjOpts(akt){
   if(akt&&!drin)h+='<option value="'+_dfEsc(akt)+'" selected>(bisheriges Projekt)</option>';
   return h;
 }
+function bkGeraetOpts(nr,bez){
+  const l=(typeof GERAETE!=='undefined'&&GERAETE)?GERAETE:[];
+  let h='',drin=false;
+  l.forEach(function(g){const an=String(g.nr)===String(nr||'');if(an)drin=true;h+='<option value="'+_dfEsc(g.nr)+'"'+(an?' selected':'')+'>'+_dfEsc(g.nr+' - '+(g.bez||''))+'</option>';});
+  if(!drin)h='<option value="'+_dfEsc(nr||'')+'" selected>'+_dfEsc(((nr||'')+' '+(bez||'')).trim()||'- Geraet -')+(nr?' (bisher)':'')+'</option>'+h;
+  return h;
+}
 function bkFahrtOpts(akt){return ['fahrer','beifahrer','privat'].map(function(f){return '<option value="'+f+'"'+((akt||'fahrer')===f?' selected':'')+'>'+f+'</option>';}).join('');}
 function bkIn(id,wert,typ,breite){return '<input id="'+id+'" type="'+(typ||'text')+'" value="'+_dfEsc(wert==null?'':wert)+'"'+(breite?' style="width:'+breite+'"':'')+'>';}
 function bkTa(id,wert){return '<textarea id="'+id+'" style="min-height:60px">'+_dfEsc(wert==null?'':wert)+'</textarea>';}
@@ -15268,9 +15278,11 @@ function bkRender(){
   if(mr.length){
     h+='<div class="a-sec"><div class="a-sec-title">Geraete</div>';
     mr.forEach(function(m,i){
-      h+='<div class="row"><div class="fg w33"><label>'+_dfEsc((m.geraetNr||'')+' '+(m.geraetBez||''))+'</label>'+bkIn('bk-mr-std-'+i,m.netto,'text')+'</div>'+
+      h+='<div class="row"><div class="fg w33"><label>Geraet / Fahrzeug</label><select id="bk-mr-gr-'+i+'">'+bkGeraetOpts(m.geraetNr,m.geraetBez)+'</select></div>'+
+        '<div class="fg w25"><label>Stunden</label>'+bkIn('bk-mr-std-'+i,m.netto,'text')+'</div>'+
         '<div class="fg w25"><label>Kfz-Nr.</label>'+bkIn('bk-mr-kfz-'+i,m.fahrzeugnr,'text')+'</div>'+
-        (rolle==='va'?'<div class="fg w33"><label>Projekt</label><select id="bk-mr-pr-'+i+'">'+bkProjOpts(m.projektId)+'</select></div>':'')+'</div>';
+        (rolle==='va'?'<div class="fg w33"><label>Projekt</label><select id="bk-mr-pr-'+i+'">'+bkProjOpts(m.projektId)+'</select></div>':'')+
+        '<div class="fg" style="flex:0 0 auto"><label>Entf.</label><input type="checkbox" id="bk-mr-weg-'+i+'" style="width:22px;height:22px"></div></div>';
     });
     h+='</div>';
   }
@@ -15348,7 +15360,16 @@ function bkLesen(){
     const v=bkWert('bk-mr-std-'+i);if(v!==undefined)m.netto=v;
     const k=bkWert('bk-mr-kfz-'+i);if(k!==undefined)m.fahrzeugnr=k;
     const pr=bkWert('bk-mr-pr-'+i);if(pr!==undefined)m.projektId=pr;
+    const gr=bkWert('bk-mr-gr-'+i);
+    if(gr!==undefined&&gr&&String(gr)!==String(m.geraetNr||'')){
+      const g=((typeof GERAETE!=='undefined'&&GERAETE)||[]).find(function(x){return String(x.nr)===String(gr);});
+      m.geraetNr=gr;m.geraetBez=g?(g.bez||''):'';
+    }
   });
+  if(Array.isArray(b.mach_rows)){
+    const mw=b.mach_rows.map(function(m,i){const el=document.getElementById('bk-mr-weg-'+i);return !!(el&&el.checked);});
+    if(mw.some(Boolean))b.mach_rows=b.mach_rows.filter(function(m,i){return !mw[i];});
+  }
   (b.steps||[]).forEach(function(x,i){
     const t=bkWert('bk-st-txt-'+i);if(t!==undefined)x.txt=t;
     const mg=bkWert('bk-st-mg-'+i);if(mg!==undefined)x.menge=mg;
@@ -15394,6 +15415,9 @@ async function bkSpeichern(){
   // Listen Freigabe / Korrektur / Freigegeben neu pruefen (Fehler koennen jetzt behoben sein)
   berichteZwischenstandLeeren();
   if(document.getElementById('frei-list')||document.getElementById('fgg-list'))ladeFreigabe();
+  const aktiv=function(id){const p=document.getElementById(id);return !!(p&&p.classList.contains('act'));};
+  if(aktiv('apanel-arch')&&typeof archLaden==='function')archLaden();
+  if(aktiv('apanel-ber')&&document.getElementById('ber-list')&&_berIds.length)filterBer();
 }
 // ---- Protokoll fuer das PDF ----
 async function aenderungenLaden(report){
@@ -15412,7 +15436,7 @@ function aendKopf(a){
 const AEND_FELD={datum:'Datum',projekt_nr:'Projekt',von:'Beginn',bis:'Ende',pause_min:'Pause (min)',fahrzeit_min:'Fahrzeit (min)',fahrt_status:'Fahrt',
   netto_arbeit_h:'Arbeitszeit (h)',netto_gesamt_h:'Gesamt (h)',taetigkeit_text:'Taetigkeit',besonder:'Besonderheiten',bemerkungen:'Bemerkungen',naechstes:'Naechste Schritte',
   zeit_rows:'Zeiten',mach_rows:'Geraete',fahrer_begruendung:'Begruendung Fahrer',steps:'Arbeitsschritte',mengen:'Mengen',lieferungen:'Lieferungen',taetigkeiten:'Taetigkeiten',maengel:'Maengel',wetter:'Wetter'};
-const AEND_SCHLUESSEL={name:'Name',personalNr:'Personal-Nr.',von:'Beginn',bis:'Ende',pause:'Pause',fahrzeitMin:'Fahrzeit',fahrt:'Fahrt',nettoArbeit:'Arbeit',fahrtAnteil:'Fahrtanteil',gesamt:'Gesamt',
+const AEND_SCHLUESSEL={name:'Name',personalNr:'Personal-Nr.',geraetNr:'Geraet',geraetBez:'Geraet',von:'Beginn',bis:'Ende',pause:'Pause',fahrzeitMin:'Fahrzeit',fahrt:'Fahrt',nettoArbeit:'Arbeit',fahrtAnteil:'Fahrtanteil',gesamt:'Gesamt',
   projektNr:'Projekt',netto:'Stunden',fahrzeugnr:'Kfz',txt:'Text',menge:'Menge',eh:'Einheit',pos:'LV-Pos.',bez:'Bezeichnung',mat:'Material',firma:'Lieferant',bem:'Bemerkung',ls:'Lieferschein',ok:'Status',leistung:'Leistung'};
 const AEND_OHNE=['projekt_id','projektId','lvId','mitarbeiter_nr','mitarbeiter_name','erstellt_am','mitarbeiter','qual','tae'];
 function aendWert(v){
