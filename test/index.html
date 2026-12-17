@@ -4086,9 +4086,9 @@ async function renderAdminExp(){
     '<div class="fg w50"><label>Lohnart Fahrzeit (leer = in der Arbeitszeit wie bisher)</label><input id="exp-fahrt-lohnart" inputmode="numeric" placeholder="leer"></div></div>'+
     '<div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:10px">'+haken('exp-nk-geraete','Maschinenstunden als Geraete-Buchungen',true,'')+'</div>'+
     '<div class="row"><div class="fg w100"><label>Zeiten an DATAflor</label><select id="exp-nk-modus">'+
-    '<option value="vonbis" selected>Von / Bis / Pause (Standard) - DATAflor rechnet die Stunden</option>'+
-    '<option value="gesamt">Nur Gesamtstunden (ohne Von/Bis)</option></select></div></div>'+
-    '<div style="font-size:10px;color:var(--m);line-height:1.5;margin:-4px 0 10px">Von/Bis: je Mitarbeiter, Tag und Projekt Beginn, Ende und Pause - die Stunden ergeben sich daraus. Die Rueckfahrt des Fahrers geht als eigene Buchung ohne Zeiten (Lohnart Fahrzeit oder Fallback-Lohnart); die halbe Fahrt des Beifahrers liegt in Von/Bis. Ohne Von/Bis bleiben geteilte Schichten und Nachtarbeit (nur Stunden).</div>'+
+    '<option value="vonbis" selected>Von / Bis / Pause (Standard) - ohne Stunden, DATAflor rechnet</option>'+
+    '<option value="gesamt">Nur Gesamtstunden - ohne Von/Bis</option></select></div></div>'+
+    '<div style="font-size:10px;color:var(--m);line-height:1.5;margin:-4px 0 10px">Je Buchung steht nur eine Angabe in der Datei. Von/Bis: Beginn, Ende und Pause, keine Stunden - DATAflor rechnet sie selbst. Die Rueckfahrt des Fahrers geht als eigene Buchung ohne Zeiten (Lohnart Fahrzeit oder Fallback-Lohnart); die halbe Fahrt des Beifahrers liegt in Von/Bis. Ohne Von/Bis bleiben geteilte Schichten und Nachtarbeit (nur Stunden).</div>'+
     '<button class="btn btn-sky" style="width:100%;justify-content:center;font-size:13px;padding:12px" '+tsAttr('expNKKomplett()')+'>DATAflor NK-Import erstellen (XML)</button>'+
     '<div style="'+klein+'">Nach DATAflor-Schnittstellenbeschreibung NK-Import (Stand 27.04.2023): Lohn- und Geraetebuchungen in einer Datei, je Buchung eine Kennung (erscheint in DATAflor-Fehlermeldungen) und eine Bemerkung, Laengen geprueft, Buchungen mit 0 Stunden weggelassen. Es gelten Zeitraum, Freigabe-Haken, Filter und die Berichtsauswahl von oben. Lohnart '+LOHNART_ARBEIT+' = Arbeitszeit, '+LOHNART_AZUBI+' = Azubi, '+LOHNART_NACHT+' = Nachtarbeit 22-5 Uhr. Nach dem Export steht hier ein Pruefbericht.</div>'+
     '<div id="exp-nk2-bericht" style="margin-top:8px"></div></div>'+
@@ -4500,8 +4500,9 @@ function nkStd(v){return Math.round(nkNum(v)*100)/100;}
 function nkLohn2(o){
   var x='  <Lohn>\n    <Kennung>'+nkEsc(o.kennung)+'</Kennung>\n    <Datum>'+nkEsc(o.datum)+'</Datum>\n    <LVNr>'+nkEsc(o.lvNr)+'</LVNr>\n    <IstTaglohn>true</IstTaglohn>\n'+
     '    <PersonalNr>'+nkEsc(o.personalNr)+'</PersonalNr>\n    <Lohnart>'+parseInt(o.lohnart,10)+'</Lohnart>\n';
+  // Nur eine Angabe je Buchung: Von/Bis/Pause (DATAflor rechnet die Stunden) ODER Stunden
   if(o.von&&o.bis)x+='    <von>'+o.von+'</von>\n    <bis>'+o.bis+'</bis>\n    <Pause>'+nkStd(o.pause)+'</Pause>\n';
-  x+='    <Stunden>'+nkStd(o.stunden)+'</Stunden>\n';
+  else x+='    <Stunden>'+nkStd(o.stunden)+'</Stunden>\n';
   if(o.bemerkung)x+='    <Bemerkung>'+nkEsc(o.bemerkung)+'</Bemerkung>\n';
   return x+'  </Lohn>\n';
 }
@@ -4664,8 +4665,10 @@ function nkLohn(o){
   if(o.erfasstVon)x+='    <ErfasstVon>'+nkEsc(String(o.erfasstVon).substring(0,60))+'</ErfasstVon>\n';
   x+='    <PersonalNr>'+nkEsc(o.personalNr)+'</PersonalNr>\n';
   x+='    <Lohnart>'+parseInt(o.lohnart,10)+'</Lohnart>\n';
+  // Nur eine Angabe je Buchung: Von/Bis/Pause ODER Stunden (18.12.2026)
   if(o.von&&o.bis){x+='    <von>'+o.von+'</von>\n    <bis>'+o.bis+'</bis>\n    <Pause>'+(Math.round(nkNum(o.pause)*100)/100)+'</Pause>\n';}
-  x+='    <Stunden>'+nkNum(o.stunden)+'</Stunden>\n  </Lohn>\n';
+  else x+='    <Stunden>'+nkNum(o.stunden)+'</Stunden>\n';
+  x+='  </Lohn>\n';
   return x;
 }
 async function expNKImport(){
