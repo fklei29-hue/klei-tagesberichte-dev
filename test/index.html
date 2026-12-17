@@ -1533,7 +1533,7 @@ async function doLogout(nurLokal,hinweis){
   _abmeldungLaeuft=true;
   try{if(!nurLokal)await sitzungBeenden();}finally{_abmeldungLaeuft=false;}
   stopVAAutoSave();
-  currentUser=null;reports=[];currentId=null;currentRole=null;unterschriftData=null;_inbox=[];_inboxAnzahl=0;_inboxGemeldet=false;inboxBadges();document.body.classList.remove('ar-ui');document.body.classList.remove('va-ui');bearbeitungAnzeigen();fabSetzen();
+  _fremd=null;currentUser=null;reports=[];currentId=null;currentRole=null;unterschriftData=null;_inbox=[];_inboxAnzahl=0;_inboxGemeldet=false;inboxBadges();document.body.classList.remove('ar-ui');document.body.classList.remove('va-ui');bearbeitungAnzeigen();fabSetzen();
   istMasterUser=false;istAdminEcht=false;masterEchteRolle=null;
   TESTMODUS=false;_testGasOk=false;testmodusBanner();
   laufTest=null;tEdit=null;matEditId=null;bhEditId=null;bhArbeit=null;AUSB_MAT=[];AUSB_TESTS=[];AUSB_ABG=[];AUSB_BH=[];
@@ -9235,7 +9235,7 @@ async function getActiveEmpfaenger(){
 async function saveAndSendWS(){
   if(isSending){toast('Bitte warten — wird noch verarbeitet','info');return;}
   if(!wsVorpruefung())return;
-  if(!confirm(currentId?'Gespeicherten Bericht ueberschreiben und neu senden? Abnahme und Freigabe werden zurueckgesetzt.':'Bericht jetzt speichern und als PDF senden?'))return;
+  if(!_fremd&&!confirm(currentId?'Gespeicherten Bericht ueberschreiben und neu senden? Abnahme und Freigabe werden zurueckgesetzt.':'Bericht jetzt speichern und als PDF senden?'))return;
   isSending=true;
   try{
   const projektSel=document.getElementById('ws-projekt');
@@ -9266,6 +9266,7 @@ async function saveAndSendWS(){
   d.zeit_rows=wsBaueZeitRows(wsMa,{name:currentUser.name,qual:currentUser.qualifikation,von:d.von,bis:d.bis,pause:d.pause_min,netto:wsNettoTxt,nr:currentUser.mitarbeiter_nr,projektNr:d.projekt_nr,projektId:projektId},_dfFindMA);
   const st=document.getElementById('ws-send-status');
   if(st){st.className='send-status show sending';st.textContent='Speichern...';}
+  if(_fremd){await fremdSpeichern(d);return;}
   let savedId=currentId;
   _sendeKorrektur=!!currentId;
   if(currentId){
@@ -9294,7 +9295,7 @@ async function saveAndSendWS(){
 
 async function saveAndSendAR(){
   if(isSending){toast('Bitte warten — wird noch verarbeitet','info');return;}
-  if(!confirm('Bericht jetzt speichern und als PDF senden?'))return;
+  if(!_fremd&&!confirm('Bericht jetzt speichern und als PDF senden?'))return;
   isSending=true;
   try{
   const projektSel=document.getElementById('a-projekt');
@@ -9316,6 +9317,7 @@ async function saveAndSendAR(){
   if(!d.datum){toast('Datum erforderlich','err');return;}
   const st=document.getElementById('ar-send-status');
   if(st){st.className='send-status show sending';st.textContent='Speichern...';}
+  if(_fremd){await fremdSpeichern(d);return;}
   let savedId=currentId;
   _sendeKorrektur=!!currentId;
   if(currentId){
@@ -9410,10 +9412,11 @@ async function saveAndSendVA(){
 
   // Bestaetigung vor dem Senden. Bei Mehr-Baustellen-Split kam die Abfrage
   // bereits ueber den Split-Dialog (siehe oben) — hier nur der normale Fall.
-  if(!_vaOhneNachfrage&&!confirm('Bericht jetzt speichern und als PDF senden?'))return;
+  if(!_fremd&&!_vaOhneNachfrage&&!confirm('Bericht jetzt speichern und als PDF senden?'))return;
 
   const st=document.getElementById('va-send-status');
   if(st){st.className='send-status show sending';st.textContent='Speichern...';}
+  if(_fremd){await fremdSpeichern(d);return;}
   let savedId=currentId;
   _sendeKorrektur=!!currentId;
   if(currentId){
@@ -11088,6 +11091,18 @@ function ohneListe(){return currentRole==='arbeiter'||currentRole==='vorarbeiter
 // Ohne die Liste links fehlt die Markierung, welcher Bericht gerade geladen ist. Dieser Balken zeigt es an,
 // damit niemand versehentlich einen alten Bericht ueberschreibt.
 function bearbeitungAnzeigen(){
+  if(window._fremd){
+    const fe=document.getElementById('edit-bar');
+    if(fe){
+      const o=_fremd.orig;
+      fe.innerHTML='<span class="edit-bar-t"><b>Buero-Korrektur:</b> Bericht von <b>'+_dfEsc(o.mitarbeiter_name||'--')+'</b> vom <b>'+_dfEsc(fmtD(o.datum))+'</b>'+
+        (o.projekt_id||o.projekt_nr?' ('+_dfEsc(getProjektLabel(o.projekt_id||o.projekt_nr))+')':'')+
+        '. Aendern und unten auf Speichern/Senden tippen: gespeichert werden nur die Aenderungen, versendet wird nichts. Wer wann was geaendert hat, steht im PDF auf der letzten Seite.</span>'+
+        '<button class="btn" '+tsAttr('fremdBeenden(false)')+'>Abbrechen</button>';
+      fe.classList.add('on');
+    }
+    return;
+  }
   const wsBtn=document.getElementById('ws-send-btn');
   if(wsBtn)wsBtn.textContent=(currentId&&currentRole==='werkstatt')?'Korrektur speichern und senden':'Speichern und PDF senden';
   const el=document.getElementById('edit-bar');if(!el)return;
@@ -15221,8 +15236,10 @@ async function bkOeffnen(){
   const d=_pdfv.data;if(!d||!d.id){toast('Kein Bericht geladen','err');return;}
   await bkOeffnenId(d.id);
 }
-// Direkt aus Freigabe / Korrektur / Freigegeben (ohne PDF-Ansicht)
-async function bkOeffnenId(id){
+// Seit 17.12.2026: "Bearbeiten" oeffnet das Formular, in dem der Bericht geschrieben wurde (fremdBearbeiten).
+// Die einzelne Korrektur-Maske (bkOeffnenAlt) bleibt nur noch als Rueckfall im Code.
+async function bkOeffnenId(id){return fremdBearbeiten(id);}
+async function bkOeffnenAlt(id){
   if(!bkDarf()){toast('Nur Verwaltung und Admin koennen Berichte korrigieren','err');return;}
   if(!MALISTE||!MALISTE.length){try{await loadMitarbeiterListe();}catch(e){console.error('Mitarbeiterliste fuer die Korrektur nicht ladbar:',e);toast('Mitarbeiterliste nicht ladbar: '+e.message,'err');}}
   const r=await sb.from(tblBerichte()).select('*').eq('id',id).maybeSingle();
@@ -15418,6 +15435,93 @@ async function bkSpeichern(){
   const aktiv=function(id){const p=document.getElementById(id);return !!(p&&p.classList.contains('act'));};
   if(aktiv('apanel-arch')&&typeof archLaden==='function')archLaden();
   if(aktiv('apanel-ber')&&document.getElementById('ber-list')&&_berIds.length)filterBer();
+}
+// ══════ BUERO-KORREKTUR IM ORIGINAL-FORMULAR (17.12.2026) ══════
+// Verwaltung/Admin oeffnen einen fremden Bericht in der Maske seiner Rolle (Vorarbeiter / Arbeiter / Werkstatt),
+// sehen alles so, wie es eingetragen wurde, aendern und speichern. Gespeichert werden nur die geaenderten Felder;
+// Verfasser, Unterschrift, Versandstatus, Abnahme und Freigabe bleiben. Kein PDF-Versand, keine Mail.
+// Die Datenbank (Trigger berichte_schutz) protokolliert wer, wann, was - das PDF zeigt es auf der letzten Seite.
+var _fremd=null; // {orig:Bericht, rolleVorher, tab}
+const FREMD_BEHALTEN=['mitarbeiter_id','mitarbeiter_name','mitarbeiter_nr','unterschrift_mitarbeiter','gesendet','foto_count','pdf_url','rolle'];
+async function fremdBearbeiten(id){
+  if(!bkDarf()){toast('Nur Verwaltung und Admin koennen fremde Berichte bearbeiten','err');return;}
+  if(_fremd){toast('Es ist schon ein Bericht in Bearbeitung - bitte erst speichern oder abbrechen','err');return;}
+  const r=await sb.from(tblBerichte()).select('*').eq('id',id).maybeSingle();
+  if(r.error){toast('Bericht nicht ladbar: '+r.error.message,'err');return;}
+  if(!r.data){toast('Bericht nicht mehr vorhanden','err');return;}
+  const b=r.data;
+  const rolle=b.rolle==='va'?'vorarbeiter':(b.rolle==='ws'?'werkstatt':'arbeiter');
+  const tabEl=document.querySelector('.admin-tab.act');
+  _fremd={orig:b,rolleVorher:currentUser.rolle,tab:tabEl?tabEl.id.replace('atab-',''):'frei'};
+  try{
+    const pv=document.getElementById('mo-pdfv');if(pv&&pv.style.display!=='none'&&typeof pdfvSchliessen==='function')pdfvSchliessen();
+    stopVAAutoSave();
+    currentUser.rolle=rolle;
+    ['admin-screen','pl-screen','ausb-screen','br-screen','menu-screen'].forEach(function(x){const el=document.getElementById(x);if(el)el.style.display='none';});
+    await openModul('tagesberichte');
+    // Arbeiter-Formular wird in initApp nach 200 ms leer aufgebaut - erst danach den Bericht laden
+    await new Promise(function(res){setTimeout(res,350);});
+    const md=document.getElementById('mo-draft');if(md)md.style.display='none';
+    stopVAAutoSave();
+    reports=[b].concat((reports||[]).filter(function(x){return String(x.id)!==String(b.id);}));
+    loadReport(b.id);
+    currentId=b.id;
+    bearbeitungAnzeigen();
+    window.scrollTo(0,0);
+    toast('Bericht von '+(b.mitarbeiter_name||'--')+' geladen - aendern, dann speichern','info');
+  }catch(e){
+    console.error('Buero-Korrektur: Bericht oeffnen fehlgeschlagen',e);
+    toast('Bericht konnte nicht geoeffnet werden: '+(e.message||String(e)),'err');
+    await fremdBeenden(false);
+  }
+}
+// Reine Funktion: Werte vergleichbar machen, damit "leer", null, [] und 0/"0" nicht als Aenderung zaehlen
+function fremdNorm(v){
+  if(v===null||v===undefined||v==='')return null;
+  if(typeof v==='number'||typeof v==='boolean')return String(v);
+  if(typeof v==='string')return v;
+  if(Array.isArray(v)){const a=v.map(fremdNorm);return a.length?a:null;}
+  if(typeof v==='object'){const o={};Object.keys(v).sort().forEach(function(k){const n=fremdNorm(v[k]);if(n!==null)o[k]=n;});return Object.keys(o).length?o:null;}
+  return String(v);
+}
+// Reine Funktion: nur Felder, die sich inhaltlich geaendert haben (fuer Update und Protokoll)
+function fremdDiff(orig,neu){
+  const d={};
+  Object.keys(neu).forEach(function(k){if(JSON.stringify(fremdNorm(orig[k]))!==JSON.stringify(fremdNorm(neu[k])))d[k]=neu[k];});
+  return d;
+}
+async function fremdSpeichern(d){
+  const o=_fremd.orig;
+  FREMD_BEHALTEN.forEach(function(k){if(k in d)d[k]=o[k];});
+  ['abgenommen','abgenommen_von','abgenommen_am','abgenommen_sig','bh_freigegeben','bh_freigegeben_von','bh_freigegeben_am'].forEach(function(k){delete d[k];});
+  const diff=fremdDiff(o,d);
+  if(!Object.keys(diff).length){toast('Keine Aenderung - nichts gespeichert','info');return;}
+  if(!confirm('Korrektur am Bericht von '+(o.mitarbeiter_name||'--')+' vom '+fmtD(o.datum)+' speichern?\n\nEs wird nichts versendet. Abnahme und Freigabe bleiben bestehen. Die Aenderung wird mit deinem Namen und der Uhrzeit protokolliert und steht im PDF auf der letzten Seite.'))return;
+  diff.korrektur_grund=null;
+  const r=await sb.from(tblBerichte()).update(diff).eq('id',o.id).select('id');
+  if(r.error){console.error('Buero-Korrektur: Speichern fehlgeschlagen',r.error);toast('Korrektur nicht gespeichert: '+r.error.message,'err');return;}
+  if(!r.data||!r.data.length){toast('Korrektur nicht gespeichert (keine Berechtigung oder Bericht geloescht)','err');return;}
+  const n=Object.keys(diff).length-1;
+  toast('Korrektur gespeichert ('+n+' Feld'+(n===1?'':'er')+') - steht im PDF auf der letzten Seite','ok');
+  await fremdBeenden(true);
+}
+async function fremdBeenden(gespeichert){
+  const f=_fremd;_fremd=null;
+  currentId=null;
+  try{
+    if(currentRole==='arbeiter')clearARForm(true);
+    else if(currentRole==='werkstatt')clearWSForm(true);
+    else if(currentRole==='vorarbeiter')newReport(true);
+  }catch(e){console.error('Buero-Korrektur: Formular leeren fehlgeschlagen',e);}
+  stopVAAutoSave();
+  if(!f)return;
+  if(currentUser)currentUser.rolle=f.rolleVorher;
+  berichteZwischenstandLeeren();
+  try{
+    await openModul('tagesberichte');
+    if(f.tab&&typeof showAdminTab==='function')showAdminTab(f.tab);
+  }catch(e){console.error('Buero-Korrektur: Rueckweg fehlgeschlagen',e);toast('Zurueck zur Verwaltung fehlgeschlagen: '+(e.message||String(e)),'err');openMenu();}
+  if(!gespeichert)toast('Bearbeitung abgebrochen - nichts gespeichert','info');
 }
 // ---- Protokoll fuer das PDF ----
 async function aenderungenLaden(report){
