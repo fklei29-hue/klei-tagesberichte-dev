@@ -4214,6 +4214,9 @@ function expLohnZeilen(berichte,maListe,projekte){
         const arbeit=nkNum(t.nettoArbeit);
         let fahrtH=(t.fahrtAnteil!=null&&t.fahrtAnteil!=='')?nkNum(t.fahrtAnteil):(fzMin/60)*(SATZ[art]!=null?SATZ[art]:1);
         let gesamt=(t.gesamt!=null&&t.gesamt!=='')?nkNum(t.gesamt):(arbeit+fahrtH);
+        // Bezahlte Fahrt = Gesamt - Arbeit. Seit 15./17.12. weist der Bericht beim Beifahrer die halbe Fahrt nur aus
+        // (Anteil), sie ist weder abgezogen noch dazugerechnet - gebucht wird sie deshalb nicht als Fahrzeit.
+        if(t.gesamt!=null&&t.gesamt!==''&&t.nettoArbeit!=null&&t.nettoArbeit!=='')fahrtH=Math.max(0,Math.round((gesamt-arbeit)*100)/100);
         const pid=t.projektId||b.projekt_id||'';
         const pnr=t.projektNr||b.projekt_nr||'';
         inVA[String(b.datum)+'|'+k]=true;
@@ -12167,7 +12170,7 @@ function calcAR(){
     let wm=(bh*60+bm)-(vh*60+vm)-p;if(wm<0)wm+=1440;const wh=wm/60;
     const satz={'fahrer':1.0,'beifahrer':0,'privat':0.0}[curFahrtStatus]??1.0; // Regel 15.12.
     const aus=curFahrtStatus==='beifahrer'?Math.min(wh,fmin/60*0.5):0; // Beifahrer: halbe Fahrt ausgewiesen, liegt in der Zeit
-    const nwEl=document.getElementById('a-netto-work');if(nwEl)nwEl.value=(wh-aus).toFixed(2).replace('.',',');
+    const nwEl=document.getElementById('a-netto-work');if(nwEl)nwEl.value=wh.toFixed(2).replace('.',','); // aus = nur Anzeige
     const fh=(fmin/60)*satz;const tot=wh+fh;
     const ntEl=document.getElementById('a-netto');if(ntEl)ntEl.value=tot.toFixed(2).replace('.',',');
     const infoEl=document.getElementById('fahrzeit-info');
@@ -12423,7 +12426,7 @@ function calcZR(inp){
     const[vh,vm]=von.split(':').map(Number),[bh,bm]=bis.split(':').map(Number);
     let arbMin=(bh*60+bm)-(vh*60+vm)-pause;if(arbMin<0)arbMin+=1440;const arbH=arbMin/60;
     const aus=fahrtVal==='beifahrer'?Math.min(arbH,fahrzeitMin/60*0.5):0; // Beifahrer: halbe Fahrt ausgewiesen, liegt in der Zeit
-    const nettoEl=tr.querySelector('.zeit-netto');if(nettoEl)nettoEl.value=(arbH-aus).toFixed(2).replace('.',',');
+    const nettoEl=tr.querySelector('.zeit-netto');if(nettoEl)nettoEl.value=arbH.toFixed(2).replace('.',','); // Beifahrer: Arbeit wie Fahrer, Anteil nur ausgewiesen
     const satz={'fahrer':1.0,'beifahrer':0,'privat':0.0}[fahrtVal]??1.0;const fahrtH=(fahrzeitMin/60)*satz;
     const anteilEl=tr.querySelector('.zeit-anteil');if(anteilEl)anteilEl.value=(fahrtH+aus).toFixed(2).replace('.',',');
     const gesamtEl=tr.querySelector('.zeit-gesamt');if(gesamtEl)gesamtEl.value=(arbH+fahrtH).toFixed(2).replace('.',',');
@@ -15156,7 +15159,7 @@ function bkZeileRechnen(r){
   if(arb===null)return r;
   const satz=BK_SATZ[r.fahrt||'fahrer'];const fahrtH=(bkZahl(r.fahrzeitMin)/60)*(satz===undefined?1:satz);
   const aus=r.fahrt==='beifahrer'?Math.min(arb,bkZahl(r.fahrzeitMin)/60*0.5):0; // Beifahrer: ausgewiesen, liegt in der Zeit
-  r.nettoArbeit=bkKomma(arb-aus);r.fahrtAnteil=bkKomma(fahrtH+aus);r.gesamt=bkKomma(arb+fahrtH);
+  r.nettoArbeit=bkKomma(arb);r.fahrtAnteil=bkKomma(fahrtH+aus);r.gesamt=bkKomma(arb+fahrtH);
   return r;
 }
 // Reine Funktion: Summen im Kopf des Berichts nach der Korrektur (wie beim Senden je Rolle)
@@ -15170,7 +15173,7 @@ function bkSummen(b){
       const satz=b.rolle==='ar'?(BK_SATZ[b.fahrt_status||'fahrer']===undefined?1:BK_SATZ[b.fahrt_status||'fahrer']):0;
       const fahrt=b.rolle==='ar'?(bkZahl(b.fahrzeit_min)/60)*satz:0;
       const aus=(b.rolle==='ar'&&b.fahrt_status==='beifahrer')?Math.min(arb,bkZahl(b.fahrzeit_min)/60*0.5):0;
-      b.netto_arbeit_h=Math.round((arb-aus)*100)/100;b.netto_gesamt_h=Math.round((arb+fahrt)*100)/100;
+      b.netto_arbeit_h=Math.round(arb*100)/100;b.netto_gesamt_h=Math.round((arb+fahrt)*100)/100; // aus: nur ausgewiesen
     }
   }
   return b;
