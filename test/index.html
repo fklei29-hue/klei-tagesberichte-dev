@@ -1534,7 +1534,7 @@ async function doLogout(nurLokal,hinweis){
   try{if(!nurLokal)await sitzungBeenden();}finally{_abmeldungLaeuft=false;}
   stopVAAutoSave();
   currentUser=null;reports=[];currentId=null;currentRole=null;unterschriftData=null;_inbox=[];_inboxAnzahl=0;_inboxGemeldet=false;inboxBadges();document.body.classList.remove('ar-ui');document.body.classList.remove('va-ui');bearbeitungAnzeigen();fabSetzen();
-  istMasterUser=false;masterEchteRolle=null;
+  istMasterUser=false;istAdminEcht=false;masterEchteRolle=null;
   TESTMODUS=false;_testGasOk=false;testmodusBanner();
   laufTest=null;tEdit=null;matEditId=null;bhEditId=null;bhArbeit=null;AUSB_MAT=[];AUSB_TESTS=[];AUSB_ABG=[];AUSB_BH=[];
   ['admin-screen','pl-screen','menu-screen','ausb-screen','br-screen'].forEach(id=>document.getElementById(id).style.display='none');
@@ -2392,7 +2392,7 @@ async function ladeKorrTab(){
       return '<div style="background:var(--rg);border:1px solid var(--r);border-radius:var(--rad);padding:8px 10px;margin-bottom:-4px;font-size:11.5px;line-height:1.45;color:var(--r)"><b>Fehler:</b> '+e.fehler.map(_dfEsc).join('<br>')+
         (e.hinweise.length?'<div style="color:var(--o)">'+e.hinweise.map(_dfEsc).join('<br>')+'</div>':'')+'</div>'+freiBerichtCard(e.b);
     }).join('')+
-    '<div style="font-size:10.5px;color:var(--m);line-height:1.5;margin-top:6px">Weg zur Korrektur: <b>Rueckfrage</b> an den Mitarbeiter schicken, den Fehler in den Stammdaten beheben (Projekt, Mitarbeiternummer) oder - wenn es so stimmt - trotzdem freigeben (die App fragt dann noch einmal nach).</div>'+
+    '<div style="font-size:10.5px;color:var(--m);line-height:1.5;margin-top:6px">Weg zur Korrektur: <b>Bearbeiten</b> (Name, Zeiten, Projekt, Fahrt, Zeile entfernen - wird im PDF protokolliert), <b>Rueckfrage</b> an den Mitarbeiter schicken, den Fehler in den Stammdaten beheben (Projekt, Mitarbeiternummer) oder - wenn es so stimmt - trotzdem freigeben (die App fragt dann noch einmal nach).</div>'+
     '</div>';
 }
 
@@ -2465,6 +2465,7 @@ function fggRender(){
         '</div>'+
         '<div style="display:flex;flex-direction:column;gap:5px;align-items:flex-end">'+
         '<button class="btn" style="font-size:10px;padding:5px 9px" '+tsAttr('freigabeAnsehen(\''+_dfEsc(id)+'\')')+'>Ansehen (PDF)</button>'+
+        (bkDarf()?'<button class="btn btn-e" style="font-size:10px;padding:5px 9px" '+tsAttr('bkOeffnenId(\''+_dfEsc(id)+'\')')+'>Bearbeiten</button>':'')+
         '<button class="btn btn-r" style="font-size:10px;padding:5px 9px" '+tsAttr('freigabeZurueck(\''+_dfEsc(id)+'\')')+'>Freigabe zurueck</button>'+
         '</div></div>';
     }).join('')+'</div>';
@@ -2558,6 +2559,7 @@ function freiBerichtCard(b){
     '</div></div>'+
     '<div style="display:flex;flex-direction:column;gap:5px;align-items:flex-end">'+
     '<button class="btn" style="font-size:10px;padding:5px 9px" ontouchstart="tsTap(event,this,function(){freigabeAnsehen(\''+b.id+'\')})" onclick="tsKlick(function(){freigabeAnsehen(\''+b.id+'\')})">Ansehen (PDF)</button>'+
+    (bkDarf()?'<button class="btn btn-e" style="font-size:10px;padding:5px 9px" '+tsAttr('bkOeffnenId(\''+b.id+'\')')+'>Bearbeiten</button>':'')+
     '<button class="btn" style="font-size:10px;padding:5px 9px" ontouchstart="tsTap(event,this,function(){rueckfrageOeffnen(\''+b.id+'\')})" onclick="tsKlick(function(){rueckfrageOeffnen(\''+b.id+'\')})">Rueckfrage</button>'+
     (bh?
       '<button class="btn btn-r" style="font-size:10px;padding:5px 9px" ontouchstart="tsTap(event,this,function(){freigabeZurueck(\''+b.id+'\')})" onclick="tsKlick(function(){freigabeZurueck(\''+b.id+'\')})">Freigabe zurueck</button>':
@@ -12750,6 +12752,7 @@ function showTab(name){
 // echte Trennung kommt erst mit RLS und Passwort-Hashing.
 const MASTER_NR=117;
 let istMasterUser=false;
+let istAdminEcht=false; // Rolle admin in den Stammdaten: darf die Ansicht wechseln (17.12.2026)
 let masterEchteRolle=null;
 const MASTER_ROLLEN=[
   {key:'admin',name:'Admin'},
@@ -12766,11 +12769,12 @@ function masterNrGleich(nr){
 }
 function masterPruefen(u){
   istMasterUser=!!(u&&masterNrGleich(u.mitarbeiter_nr)&&u.rolle==='admin');
+  istAdminEcht=!!(u&&u.rolle==='admin');
   masterEchteRolle=u?u.rolle:null;
   return istMasterUser;
 }
 async function masterSetzeRolle(r){
-  if(!istMasterUser){toast('Dieser Zugang hat keinen Vollzugriff','err');return;}
+  if(!istMasterUser&&!istAdminEcht){toast('Ansicht wechseln geht nur mit Admin-Zugang','err');return;}
   if(!MASTER_ROLLEN.some(function(x){return x.key===r;})){toast('Unbekannte Ansicht: '+r,'err');return;}
   try{
     stopVAAutoSave();
@@ -12795,7 +12799,7 @@ const MASTER_ROLLEN_SUB={
 };
 function masterPanelHTML(){
   const akt=currentUser?currentUser.rolle:'';
-  return '<div class="mk-gruppe">Vollzugriff #'+MASTER_NR+'</div>'+
+  return '<div class="mk-gruppe">'+(istMasterUser?'Vollzugriff #'+MASTER_NR:'Admin')+'</div>'+
     '<div class="mr-card">'+
     '<div class="mr-title">Ansicht wechseln</div>'+
     '<div class="mr-grid">'+
@@ -12810,7 +12814,7 @@ function masterPanelHTML(){
     'Was du in einer Ansicht schreibst oder freigibst, sind echte Datensaetze unter deinem Namen - ausser im Testmodus. '+
     'Die Azubi-Sicht der Ausbildung erscheint, sobald Vorarbeiter, Arbeiter oder Werkstatt aktiv ist. '+
     'Controlling und Verwaltung gibt es nur in der Admin-Ansicht.</div>'+
-    '</div>'+
+    '</div>'+(istMasterUser?
     '<div class="mr-card">'+
     '<div class="mr-title">Testmodus</div>'+
     '<div class="mr-row">'+
@@ -12823,7 +12827,7 @@ function masterPanelHTML(){
     'Im Testmodus landen alle Berichte, Abnahmen und Freigaben in einer eigenen Test-Tabelle. Auswertung, Abgabe, Cockpit und Export zeigen dann nur Testdaten. '+
     'Mails gehen nur an '+_dfEsc(TEST_MAIL)+'. Stammdaten (Mitarbeiter, Projekte, Fahrzeuge) bleiben die echten - Aenderungen daran sind auch im Testmodus echt. '+
     'Der Testmodus endet beim Abmelden.</div>'+
-    '</div>';
+    '</div>':'');
 }
 // Testmodus ein-/ausschalten. Nur Vollzugriff. Bewusst zwei Buttons (EIN/AUS) statt Umschalter,
 // weil ontouchstart + onclick auf dem iPad beide feuern - ein Umschalter wuerde sofort zurueckspringen.
@@ -13295,7 +13299,7 @@ function openMenu(){
   }
   document.getElementById('menu-tiles').innerHTML=html;
   const mm=document.getElementById('menu-master');
-  if(mm)mm.innerHTML=istMasterUser?masterPanelHTML():'';
+  if(mm)mm.innerHTML=(istMasterUser||istAdminEcht)?masterPanelHTML():'';
   document.getElementById('menu-screen').style.display='flex';
   inboxLaden();
 }
@@ -15204,9 +15208,14 @@ function bkOverlay(){
   return mo;
 }
 async function bkOeffnen(){
-  if(!bkDarf()){toast('Nur Verwaltung und Admin koennen Berichte korrigieren','err');return;}
   const d=_pdfv.data;if(!d||!d.id){toast('Kein Bericht geladen','err');return;}
-  const r=await sb.from(tblBerichte()).select('*').eq('id',d.id).maybeSingle();
+  await bkOeffnenId(d.id);
+}
+// Direkt aus Freigabe / Korrektur / Freigegeben (ohne PDF-Ansicht)
+async function bkOeffnenId(id){
+  if(!bkDarf()){toast('Nur Verwaltung und Admin koennen Berichte korrigieren','err');return;}
+  if(!MALISTE||!MALISTE.length){try{await loadMitarbeiterListe();}catch(e){console.error('Mitarbeiterliste fuer die Korrektur nicht ladbar:',e);toast('Mitarbeiterliste nicht ladbar: '+e.message,'err');}}
+  const r=await sb.from(tblBerichte()).select('*').eq('id',id).maybeSingle();
   if(r.error){toast('Bericht nicht ladbar: '+r.error.message,'err');return;}
   if(!r.data){toast('Bericht nicht mehr vorhanden','err');return;}
   _bk.orig=r.data;
@@ -15234,23 +15243,25 @@ function bkRender(){
     h+='<div class="fg"><label>Taetigkeit</label>'+bkTa('bk-tae',b.taetigkeit_text)+'</div>'+
        '<div class="fg"><label>Besonderheiten / Maengel</label>'+bkTa('bk-bes',b.besonder)+'</div>';
   }else{
-    h+='<div class="fg"><label>Bemerkungen</label>'+bkTa('bk-bem',b.bemerkungen)+'</div>'+
+    h+='<div class="fg"><label>Begruendung mehr Fahrer als Fahrzeuge (nur wenn zutreffend)</label>'+bkTa('bk-fbeg',b.fahrer_begruendung)+'</div>'+
+       '<div class="fg"><label>Bemerkungen</label>'+bkTa('bk-bem',b.bemerkungen)+'</div>'+
        '<div class="fg"><label>Naechste Schritte</label>'+bkTa('bk-nae',b.naechstes)+'</div>';
   }
   h+='</div>';
   // Zeiten je Person
   const zr=Array.isArray(b.zeit_rows)?b.zeit_rows:[];
   if(zr.length){
-    h+='<div class="a-sec"><div class="a-sec-title">Zeiten je Person</div><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12px"><tr style="text-align:left;color:var(--m)"><th>Name</th><th>Beginn</th><th>Ende</th><th>Pause</th><th>Fahrzeit</th><th>Fahrt</th>'+(rolle==='va'?'<th>Projekt</th>':'')+'<th>Gesamt</th></tr>';
+    h+='<div class="a-sec"><div class="a-sec-title">Zeiten je Person</div><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12px"><tr style="text-align:left;color:var(--m)"><th>Name</th><th>Beginn</th><th>Ende</th><th>Pause</th><th>Fahrzeit</th><th>Fahrt</th>'+(rolle==='va'?'<th>Projekt</th>':'')+'<th>Gesamt</th><th>Entf.</th></tr>';
     zr.forEach(function(t,i){
-      h+='<tr><td style="padding:3px 6px 3px 0;white-space:nowrap">'+_dfEsc(t.name||'')+'</td>'+
+      h+='<tr><td style="padding:3px 6px 3px 0"><select id="bk-zr-name-'+i+'" style="max-width:200px">'+maRowOpts(t.name||'')+'</select></td>'+
         '<td>'+bkIn('bk-zr-von-'+i,t.von,'time','92px')+'</td><td>'+bkIn('bk-zr-bis-'+i,t.bis,'time','92px')+'</td>'+
         '<td>'+bkIn('bk-zr-pause-'+i,t.pause,'number','64px')+'</td><td>'+bkIn('bk-zr-fz-'+i,t.fahrzeitMin,'number','64px')+'</td>'+
         '<td><select id="bk-zr-fahrt-'+i+'">'+bkFahrtOpts(t.fahrt)+'</select></td>'+
         (rolle==='va'?'<td><select id="bk-zr-pr-'+i+'" style="max-width:220px">'+bkProjOpts(t.projektId)+'</select></td>':'')+
-        '<td style="font-family:\'IBM Plex Mono\',monospace;white-space:nowrap">'+_dfEsc(t.gesamt||'')+' h</td></tr>';
+        '<td style="font-family:\'IBM Plex Mono\',monospace;white-space:nowrap">'+_dfEsc(t.gesamt||'')+' h</td>'+
+        '<td style="text-align:center"><input type="checkbox" id="bk-zr-weg-'+i+'" style="width:20px;height:20px" title="Zeile entfernen (z.B. doppelt erfasst)"></td></tr>';
     });
-    h+='</table></div><div style="font-size:10px;color:var(--m);margin-top:4px">Gesamt wird beim Speichern neu gerechnet. Projekt leer = Hauptprojekt.</div></div>';
+    h+='</table></div><div style="font-size:10px;color:var(--m);margin-top:4px">Gesamt wird beim Speichern neu gerechnet. Projekt leer = Hauptprojekt. Name aendern = Stunden gehen auf die andere Person (Personalnummer aus den Stammdaten). Haken bei Entf. = Zeile wird entfernt (z.B. doppelt erfasst).</div></div>';
   }
   // Geraete
   const mr=Array.isArray(b.mach_rows)?b.mach_rows:[];
@@ -15316,11 +15327,19 @@ function bkLesen(){
     set('von','bk-von');set('bis','bk-bis');set('pause_min','bk-pause',true);
     if(rolle==='ar'){set('fahrzeit_min','bk-fz',true);set('fahrt_status','bk-fahrt');}
     set('taetigkeit_text','bk-tae');set('besonder','bk-bes');
-  }else{set('bemerkungen','bk-bem');set('naechstes','bk-nae');}
+  }else{set('bemerkungen','bk-bem');set('naechstes','bk-nae');
+    const fb=bkWert('bk-fbeg');if(fb!==undefined)b.fahrer_begruendung=String(fb).trim()||null;}
   (b.zeit_rows||[]).forEach(function(t,i){
     const w=function(k,id){const v=bkWert(id+i);if(v!==undefined)t[k]=v;};
     const vorher=JSON.stringify(t);
     w('von','bk-zr-von-');w('bis','bk-zr-bis-');w('pause','bk-zr-pause-');w('fahrzeitMin','bk-zr-fz-');w('fahrt','bk-zr-fahrt-');
+    const nm=bkWert('bk-zr-name-'+i);
+    if(nm!==undefined&&nm&&nm!==t.name){
+      t.name=nm;
+      const ma=(MALISTE||[]).find(function(m){return m.name===nm;});
+      if(ma&&ma.mitarbeiter_nr)t.personalNr=String(ma.mitarbeiter_nr);else delete t.personalNr;
+      if(ma&&ma.qualifikation)t.qual=ma.qualifikation;
+    }
     const prv=bkWert('bk-zr-pr-'+i);
     if(prv!==undefined&&String(prv)!==String(t.projektId||'')){t.projektId=prv;const p=projektFind(function(x){return String(x.id)===String(prv);});t.projektNr=p?(p.nr||''):'';}
     if(JSON.stringify(t)!==vorher)bkZeileRechnen(t); // nur geaenderte Zeilen neu rechnen
@@ -15347,6 +15366,11 @@ function bkLesen(){
     const g=bkWert('bk-lf-mg-'+i);if(g!==undefined)x.menge=g;
   });
   // Summen im Kopf nur neu rechnen, wenn sich an den Zeiten etwas geaendert hat
+  // Zeilen mit Haken "Entf." entfernen
+  if(Array.isArray(b.zeit_rows)){
+    const weg=b.zeit_rows.map(function(t,i){const el=document.getElementById('bk-zr-weg-'+i);return !!(el&&el.checked);});
+    if(weg.some(Boolean))b.zeit_rows=b.zeit_rows.filter(function(t,i){return !weg[i];});
+  }
   const zeitFelder=['von','bis','pause_min','fahrzeit_min','fahrt_status','zeit_rows'];
   if(zeitFelder.some(function(k){return JSON.stringify(o[k]===undefined?null:o[k])!==JSON.stringify(b[k]===undefined?null:b[k]);}))bkSummen(b);
   return b;
@@ -15367,6 +15391,9 @@ async function bkSpeichern(){
   bkSchliessen();
   toast('Korrektur gespeichert ('+n+' Feld'+(n===1?'':'er')+') - steht im PDF','ok');
   if(document.getElementById('mo-pdfv')&&document.getElementById('mo-pdfv').style.display!=='none')pdfvLaden();
+  // Listen Freigabe / Korrektur / Freigegeben neu pruefen (Fehler koennen jetzt behoben sein)
+  berichteZwischenstandLeeren();
+  if(document.getElementById('frei-list')||document.getElementById('fgg-list'))ladeFreigabe();
 }
 // ---- Protokoll fuer das PDF ----
 async function aenderungenLaden(report){
@@ -15384,8 +15411,8 @@ function aendKopf(a){
 }
 const AEND_FELD={datum:'Datum',projekt_nr:'Projekt',von:'Beginn',bis:'Ende',pause_min:'Pause (min)',fahrzeit_min:'Fahrzeit (min)',fahrt_status:'Fahrt',
   netto_arbeit_h:'Arbeitszeit (h)',netto_gesamt_h:'Gesamt (h)',taetigkeit_text:'Taetigkeit',besonder:'Besonderheiten',bemerkungen:'Bemerkungen',naechstes:'Naechste Schritte',
-  zeit_rows:'Zeiten',mach_rows:'Geraete',steps:'Arbeitsschritte',mengen:'Mengen',lieferungen:'Lieferungen',taetigkeiten:'Taetigkeiten',maengel:'Maengel',wetter:'Wetter'};
-const AEND_SCHLUESSEL={von:'Beginn',bis:'Ende',pause:'Pause',fahrzeitMin:'Fahrzeit',fahrt:'Fahrt',nettoArbeit:'Arbeit',fahrtAnteil:'Fahrtanteil',gesamt:'Gesamt',
+  zeit_rows:'Zeiten',mach_rows:'Geraete',fahrer_begruendung:'Begruendung Fahrer',steps:'Arbeitsschritte',mengen:'Mengen',lieferungen:'Lieferungen',taetigkeiten:'Taetigkeiten',maengel:'Maengel',wetter:'Wetter'};
+const AEND_SCHLUESSEL={name:'Name',personalNr:'Personal-Nr.',von:'Beginn',bis:'Ende',pause:'Pause',fahrzeitMin:'Fahrzeit',fahrt:'Fahrt',nettoArbeit:'Arbeit',fahrtAnteil:'Fahrtanteil',gesamt:'Gesamt',
   projektNr:'Projekt',netto:'Stunden',fahrzeugnr:'Kfz',txt:'Text',menge:'Menge',eh:'Einheit',pos:'LV-Pos.',bez:'Bezeichnung',mat:'Material',firma:'Lieferant',bem:'Bemerkung',ls:'Lieferschein',ok:'Status',leistung:'Leistung'};
 const AEND_OHNE=['projekt_id','projektId','lvId','mitarbeiter_nr','mitarbeiter_name','erstellt_am','mitarbeiter','qual','tae'];
 function aendWert(v){
