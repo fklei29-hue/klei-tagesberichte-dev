@@ -800,6 +800,108 @@ body:not(.theme-light) .fab-wrap .send-status{background:var(--s1);}
 /* Hinweismeldung: darf nie Taps abfangen. Ausgeblendet lag sie unsichtbar ueber der Sende-Leiste
    (opacity 0, aber weiter antippbar) - kurze Tipps auf "Senden" gingen dadurch ins Leere. */
 .toast{pointer-events:none;}
+/* ══════ DATENBANK: DATEN-EXPLORER (v38, 18.12.2026, nur Vollzugriff) ══════ */
+#db-screen{position:fixed;inset:0;background:var(--bg);z-index:9993;display:none;flex-direction:column;}
+.dbx-leiste{flex:none;display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--s1);border-bottom:1px solid var(--b);}
+.dbx-tb{flex:none;width:42px;height:42px;display:inline-flex;align-items:center;justify-content:center;background:var(--s3);border:1px solid var(--b);border-radius:8px;color:var(--t);font-family:'IBM Plex Sans',sans-serif;font-size:22px;line-height:1;cursor:pointer;}
+.dbx-tb:disabled{opacity:.35;cursor:default;}
+.dbx-pfad{flex:1 1 0;min-width:120px;height:42px;display:flex;align-items:center;overflow-x:auto;white-space:nowrap;background:var(--s3);border:1px solid var(--b);border-radius:8px;padding:0 4px;scrollbar-width:none;-webkit-overflow-scrolling:touch;}
+.dbx-pfad::-webkit-scrollbar{display:none;}
+.dbx-pf{flex:none;height:40px;padding:0 8px;background:none;border:none;font-family:'IBM Plex Sans',sans-serif;font-size:13px;font-weight:600;color:var(--sky);cursor:pointer;}
+.dbx-pf.act{color:var(--c);cursor:default;}
+.dbx-pf-t{flex:none;color:var(--m);font-size:18px;line-height:1;justify-self:end;}
+#dbx-suche{-webkit-appearance:none;appearance:none;flex:0 1 290px;width:290px;height:42px;border-radius:8px;font-size:14px;background:var(--s3);}
+.dbx-koerper{flex:1;min-height:0;display:flex;}
+#dbx-baum{position:relative;flex:0 0 280px;overflow:auto;-webkit-overflow-scrolling:touch;background:var(--s1);border-right:1px solid var(--b);padding:8px 6px 24px;}
+#dbx-inhalt{flex:1;min-width:0;overflow:auto;-webkit-overflow-scrolling:touch;padding:12px;padding-bottom:calc(24px + env(safe-area-inset-bottom,0px));}
+.dbx-status{flex:none;padding:5px 14px;padding-bottom:calc(5px + env(safe-area-inset-bottom,0px));background:var(--s1);border-top:1px solid var(--b);font-size:11.5px;color:var(--m);min-height:27px;}
+.dbx-b{display:flex;align-items:center;border-radius:6px;min-height:36px;}
+.dbx-b.act{background:var(--gg);}
+.dbx-b.blass .dbx-bn{opacity:.6;}
+.dbx-bp{flex:none;width:30px;height:36px;padding:0;background:none;border:none;font-size:13px;color:var(--m);cursor:pointer;}
+.dbx-bn{flex:1;min-width:0;display:flex;align-items:center;gap:7px;height:36px;padding:0 6px 0 0;background:none;border:none;text-align:left;font-family:'IBM Plex Sans',sans-serif;font-size:13px;color:var(--t);cursor:pointer;}
+.dbx-bn span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.dbx-b.act .dbx-bn{font-weight:700;color:var(--c);}
+.dbx-ico{flex:none;width:24px;height:24px;display:inline-flex;color:var(--m);}
+.dbx-b .dbx-ico{width:20px;height:20px;}
+.dbx-ico svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;}
+.dbx-ico.i-ordner{color:#a87417;}
+.dbx-ico.i-ordner svg{fill:#f2c65f;}
+.dbx-ico.i-bericht{color:var(--g);}
+.dbx-ico.i-lief{color:var(--earth);}
+.dbx-ico.i-tag{color:var(--sky);}
+.dbx-ico.i-mangel{color:var(--r);}
+.dbx-hinweis{font-size:12.5px;color:var(--m);line-height:1.5;margin:0 2px 12px;max-width:900px;}
+.dbx-liste{background:var(--s2);border:1px solid var(--b);border-radius:10px;overflow:hidden;}
+.dbx-z{display:grid;grid-template-columns:var(--dbx-r);gap:0 16px;align-items:center;padding:0 12px;}
+.dbx-zk{background:var(--s3);border-bottom:1px solid var(--b);}
+.dbx-th{height:36px;padding:0;background:none;border:none;text-align:left;font-family:'IBM Plex Sans',sans-serif;font-size:11.5px;font-weight:600;color:var(--m);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.dbx-th.num{text-align:right;}
+.dbx-g{padding:9px 12px 7px;font-size:12px;font-weight:700;color:var(--c);background:var(--s3);border-bottom:1px solid var(--b);}
+.dbx-g span{font-weight:400;color:var(--m);margin-left:4px;}
+.dbx-ze{min-height:54px;padding-top:7px;padding-bottom:7px;border-bottom:1px solid var(--b);cursor:pointer;}
+.dbx-ze:last-child{border-bottom:none;}
+.dbx-ze:active{background:var(--gg);}
+.dbx-ze.blass .dbx-ico{opacity:.5;}
+.dbx-ze.blass .dbx-n1{color:var(--m);}
+.dbx-n{display:flex;align-items:center;gap:10px;min-width:0;}
+.dbx-nt{min-width:0;}
+.dbx-n1{font-size:14px;font-weight:600;color:var(--c);line-height:1.35;overflow-wrap:anywhere;}
+.dbx-n2{font-size:12px;color:var(--m);line-height:1.5;overflow-wrap:anywhere;}
+.dbx-w{font-size:13px;color:var(--t);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.dbx-w.num{text-align:right;font-variant-numeric:tabular-nums;}
+.dbx-chip{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11.5px;font-weight:600;line-height:1.6;white-space:nowrap;}
+.dbx-chip.gruen{background:var(--gg);color:var(--gl);}
+.dbx-chip.blau{background:var(--skyg);color:var(--sky);}
+.dbx-chip.rot{background:var(--rg);color:var(--r);}
+.dbx-chip.grau{background:var(--s3);color:var(--m);}
+.dbx-pdf{justify-self:end;height:38px;min-width:50px;background:var(--skyg);border:1px solid var(--b);border-radius:8px;font-family:'IBM Plex Sans',sans-serif;font-size:12px;font-weight:700;color:var(--sky);cursor:pointer;}
+.dbx-mehr{margin-top:12px;min-height:44px;}
+.dbx-leer{color:var(--m);}
+.dbx-rot{color:var(--r);}
+.dbx-satz{max-width:1060px;}
+.dbx-satz-kopf{margin:2px 2px 14px;}
+.dbx-satz-t{font-size:19px;font-weight:700;color:var(--c);line-height:1.3;overflow-wrap:anywhere;}
+.dbx-satz-u{font-size:13px;color:var(--m);margin-top:3px;line-height:1.5;}
+.dbx-knoepfe{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;}
+.dbx-knopf{min-height:42px;text-decoration:none;}
+body.theme-light .dbx-knopf.btn-p{color:#fff;}
+.dbx-abschnitt{font-size:13px;font-weight:700;color:var(--c);margin:18px 2px 7px;}
+.dbx-feldbox{background:var(--s2);border:1px solid var(--b);border-radius:10px;padding:12px 14px;font-size:13.5px;line-height:1.55;color:var(--t);margin-bottom:8px;}
+.dbx-felder{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px 20px;}
+.dbx-f{min-width:0;}
+.dbx-f.breit{grid-column:1/-1;}
+.dbx-fl{font-size:11.5px;color:var(--m);}
+.dbx-fw{font-size:14px;color:var(--c);overflow-wrap:anywhere;}
+.dbx-bild{display:block;max-width:220px;max-height:90px;background:#fff;border:1px solid var(--b);border-radius:6px;margin-top:4px;}
+.dbx-link{color:var(--sky);font-weight:600;}
+.dbx-tabw{overflow-x:auto;-webkit-overflow-scrolling:touch;background:var(--s2);border:1px solid var(--b);border-radius:10px;margin-bottom:8px;}
+.dbx-tab{width:100%;border-collapse:collapse;font-size:13px;}
+.dbx-tab th{padding:8px 10px;text-align:left;font-size:11.5px;font-weight:600;color:var(--m);background:var(--s3);border-bottom:1px solid var(--b);white-space:nowrap;}
+.dbx-tab td{padding:8px 10px;vertical-align:top;color:var(--t);line-height:1.45;border-bottom:1px solid var(--b);}
+.dbx-tab tr:last-child td{border-bottom:none;}
+.dbx-aend{padding-top:5px;overflow-wrap:anywhere;}
+.dbx-klein{font-size:12px;color:var(--m);line-height:1.5;margin:8px 2px;}
+.dbx-tech{margin:10px 2px;font-size:12px;color:var(--m);overflow-wrap:anywhere;}
+.dbx-tech summary{cursor:pointer;padding:8px 0;}
+.dbx-tech div{font-family:'IBM Plex Mono',monospace;font-size:11px;line-height:1.7;}
+.dbx-karten{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:10px;}
+.dbx-karte{background:var(--s2);border:1px solid var(--b);border-radius:10px;padding:12px 14px;min-width:0;}
+.dbx-karte-t{font-size:14px;font-weight:700;color:var(--c);line-height:1.35;overflow-wrap:anywhere;}
+.dbx-karte-p{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:var(--m);min-height:36px;}
+.dbx-karte-p .dbx-knopf{min-height:34px;font-size:11.5px;padding:5px 10px;}
+.dbx-karte-l{font-size:13.5px;color:var(--t);line-height:1.6;margin-top:4px;}
+.dbx-karte-k{font-size:12px;color:var(--t);line-height:1.6;margin-top:8px;padding-top:8px;border-top:1px solid var(--b);}
+.dbx-karte-k span{color:var(--m);}
+@media(hover:hover){.dbx-ze:hover{background:var(--s3);}.dbx-b:not(.act):hover{background:var(--s3);}}
+@media(max-width:799px){
+  #dbx-baum{display:none;}
+  .dbx-leiste{flex-wrap:wrap;padding:8px 10px;}
+  #dbx-suche{flex:1 1 100%;width:100%;font-size:16px;}
+  #dbx-inhalt{padding:10px;}
+  .dbx-satz-t{font-size:17px;}
+  .dbx-felder{grid-template-columns:repeat(auto-fill,minmax(140px,1fr));}
+}
 /* ══════ Berichts-Assistent (Vollbild, grosse Bedienung fuer Handy und iPad) ══════ */
 #bas-inhalt{font-size:15px;line-height:1.45;color:var(--t);}
 #bas-inhalt input,#bas-inhalt select,#bas-inhalt textarea{font-size:16px;min-height:48px;padding:10px 12px;}
@@ -1020,6 +1122,30 @@ body.bas-nach .content{padding-bottom:180px;}
     <div class="admin-panel" id="azpanel-bh"></div>
     <div class="admin-panel" id="azpanel-verw"></div>
   </div>
+</div>
+
+<div id="db-screen">
+  <div class="ts-head">
+    <img src="https://www.klei-sportplatzbau.de/images/logos/KLEI_LOGO_FARBIG_RGB_72DPI.png" class="ts-logo" alt="KLEI" onerror="this.style.display='none'">
+    <span class="ts-word">KLEI</span>
+    <span class="ts-bereich">Datenbank</span>
+    <span class="admin-badge badge-admin">Nur Vollzugriff</span>
+    <span id="dbx-user-name" class="ts-user"></span>
+    <button class="theme-btn" style="margin-left:auto" ontouchstart="tsTap(event,this,function(){toggleTheme()})" onclick="tsKlick(function(){toggleTheme()})" title="Hell/Dunkel">&#9790;</button>
+    <button class="hbtn menu-hbtn" style="display:none" ontouchstart="tsTap(event,this,function(){zumMenue()})" onclick="tsKlick(function(){zumMenue()})">Menue</button>
+    <button class="hbtn" ontouchstart="tsTap(event,this,function(){doLogout()})" onclick="tsKlick(function(){doLogout()})">Abmelden</button>
+  </div>
+  <div class="dbx-leiste">
+    <button class="dbx-tb" id="dbx-zurueck" title="Zurueck" aria-label="Zurueck" ontouchstart="tsTap(event,this,function(){dbxZurueck()})" onclick="tsKlick(function(){dbxZurueck()})">&#8249;</button>
+    <div class="dbx-pfad" id="dbx-pfad"></div>
+    <button class="dbx-tb" id="dbx-neu" title="Neu laden" aria-label="Neu laden" ontouchstart="tsTap(event,this,function(){dbxNeuLaden()})" onclick="tsKlick(function(){dbxNeuLaden()})">&#8635;</button>
+    <input type="search" id="dbx-suche" autocomplete="off" autocorrect="off" placeholder="Suchen ..." oninput="dbxSucheTippt(this.value)" onkeydown="if(event.key==='Enter')this.blur()">
+  </div>
+  <div class="dbx-koerper">
+    <div id="dbx-baum"></div>
+    <div id="dbx-inhalt"></div>
+  </div>
+  <div class="dbx-status" id="dbx-status"></div>
 </div>
 
 <div id="br-screen">
@@ -1515,6 +1641,7 @@ async function nachAnmeldung(data){
     masterPruefen(data);
     unterschriftData=data.unterschrift_data||null;
     document.getElementById('login-screen').style.display='none';
+    if(data.rolle==='scanner'){await gqNurStart();return;} // Ausleih-Scanner: kein Menue, keine Module
     await loadProjekte();
     await loadProjektNutzung();
     const mods=userModule(data);
@@ -1534,11 +1661,13 @@ async function doLogout(nurLokal,hinweis){
   _abmeldungLaeuft=true;
   try{if(!nurLokal)await sitzungBeenden();}finally{_abmeldungLaeuft=false;}
   stopVAAutoSave();
+  gqNurEnde();
   _fremd=null;currentUser=null;reports=[];currentId=null;currentRole=null;unterschriftData=null;_inbox=[];_inboxAnzahl=0;_inboxGemeldet=false;inboxBadges();document.body.classList.remove('ar-ui');document.body.classList.remove('va-ui');bearbeitungAnzeigen();fabSetzen();
   istMasterUser=false;istAdminEcht=false;masterEchteRolle=null;
   TESTMODUS=false;_testGasOk=false;testmodusBanner();
   laufTest=null;tEdit=null;matEditId=null;bhEditId=null;bhArbeit=null;AUSB_MAT=[];AUSB_TESTS=[];AUSB_ABG=[];AUSB_BH=[];
-  ['admin-screen','pl-screen','menu-screen','ausb-screen','br-screen'].forEach(id=>document.getElementById(id).style.display='none');
+  dbxLeeren();
+  ['admin-screen','pl-screen','menu-screen','ausb-screen','br-screen','db-screen'].forEach(id=>document.getElementById(id).style.display='none');
   document.getElementById('login-screen').style.display='flex';
   document.getElementById('login-nr').value='';document.getElementById('login-pw').value='';
   document.getElementById('login-err').textContent=hinweis||'';
@@ -2867,7 +2996,7 @@ async function adminAddMA(){
 // Rollen und Qualifikationen fuer die Mitarbeiter-Formulare (14.12.2026: 'verwaltung' fehlte -> beim Speichern
 // ueber "Bearb." wurde die Buchhaltung zu 'arbeiter'). Ein Wert, der nicht in der Liste steht, bleibt beim
 // Bearbeiten als eigene Option erhalten statt still ersetzt zu werden.
-const MA_ROLLEN=[['arbeiter','Arbeiter'],['vorarbeiter','Vorarbeiter'],['werkstatt','Werkstatt'],['azubi','Azubi'],['projektleiter','Bauleiter'],['verwaltung','Verwaltung (Buchhaltung)'],['admin','Admin']];
+const MA_ROLLEN=[['arbeiter','Arbeiter'],['vorarbeiter','Vorarbeiter'],['werkstatt','Werkstatt'],['scanner','Ausleih-Scanner (nur Geraete scannen)'],['azubi','Azubi'],['projektleiter','Bauleiter'],['verwaltung','Verwaltung (Buchhaltung)'],['admin','Admin']];
 const MA_QUALIS=['Facharbeiter GaLa','Helfer','Azubi','Subunternehmer','VA','Werkstatt'];
 function maRolleOptionen(akt){
   let h=MA_ROLLEN.map(r=>'<option value="'+r[0]+'" '+(akt===r[0]?'selected':'')+'>'+r[1]+'</option>').join('');
@@ -11721,7 +11850,7 @@ function filterRowProj(inp){
 // Rollen, die NICHT in der VA-Namensauswahl erscheinen sollen (Buero/Leitung):
 // Standard ohne eigene Einstellung: Verwaltung und Projektleiter stehen nicht in der Namensliste, alle anderen
 // Rollen (auch Admin) schon. mitarbeiter.in_auswahl (true/false) uebersteuert das je Person (Admin -> Mitarbeiter).
-const MA_AUSWAHL_AUSGESCHLOSSEN=['verwaltung','projektleiter'];
+const MA_AUSWAHL_AUSGESCHLOSSEN=['verwaltung','projektleiter','scanner'];
 function maInAuswahl(m){
   if(!m||m.aktiv===false||!m.name)return false;
   if(m.in_auswahl===true)return true;
@@ -12805,7 +12934,7 @@ async function masterSetzeRolle(r){
   try{
     stopVAAutoSave();
     currentUser.rolle=r;
-    ['admin-screen','pl-screen','ausb-screen','br-screen','menu-screen'].forEach(function(id){
+    ['admin-screen','pl-screen','ausb-screen','br-screen','db-screen','menu-screen'].forEach(function(id){
       const el=document.getElementById(id);if(el)el.style.display='none';
     });
     await openModul('tagesberichte');
@@ -12937,7 +13066,7 @@ function modCheckboxLesen(prefix){
 // Typen: frage | korrektur (an den Mitarbeiter)  ·  antwort | korrigiert (zurueck an den Fragesteller)
 let _inbox=[],_inboxAnzahl=0,_inboxGemeldet=false,_rfBericht=null,_sendeKorrektur=false;
 const RF_TYP={frage:'Frage',korrektur:'Zur Korrektur zurueckgegeben',antwort:'Antwort',korrigiert:'Korrektur eingegangen'};
-const RF_ROLLE={admin:'Admin',verwaltung:'Buchhaltung',projektleiter:'Bauleiter',vorarbeiter:'Vorarbeiter',arbeiter:'Arbeiter',werkstatt:'Werkstatt'};
+const RF_ROLLE={admin:'Admin',verwaltung:'Buchhaltung',projektleiter:'Bauleiter',vorarbeiter:'Vorarbeiter',arbeiter:'Arbeiter',werkstatt:'Werkstatt',scanner:'Ausleih-Scanner'};
 function rfZeit(iso){
   if(!iso)return '';
   const d=new Date(iso);if(isNaN(d.getTime()))return '';
@@ -12994,7 +13123,7 @@ function inboxRender(){
 }
 async function inboxBerichtOeffnen(berichtId){
   // Mitarbeiter: Bericht ins eigene Formular laden. Admin/Bauleiter: PDF zeigen.
-  const ueberlagert=['admin-screen','pl-screen','menu-screen','ausb-screen','br-screen'].some(function(id){const el=document.getElementById(id);return el&&el.style.display&&el.style.display!=='none';});
+  const ueberlagert=['admin-screen','pl-screen','menu-screen','ausb-screen','br-screen','db-screen'].some(function(id){const el=document.getElementById(id);return el&&el.style.display&&el.style.display!=='none';});
   if(!currentUser||!(currentRole==='vorarbeiter'||currentRole==='arbeiter'||currentRole==='werkstatt')||ueberlagert){inboxPdf(berichtId);return;}
   let r=reports.find(function(x){return String(x.id)===String(berichtId);});
   if(!r){
@@ -13276,6 +13405,7 @@ const MENU_ICONS={
   controlling:'<svg viewBox="0 0 24 24"><path d="M4 20h16"/><path d="M7 20v-6M12 20V6M17 20v-9"/></svg>',
   verwaltung:'<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3.5 19c.6-3 2.8-4.5 5.5-4.5s4.9 1.5 5.5 4.5"/><path d="M16 5.5h4.5M16 9h4.5M17.5 12.5h3"/></svg>',
   ausbildung:'<svg viewBox="0 0 24 24"><path d="M4 5.5c2.5-1 5.5-1 8 .5 2.5-1.5 5.5-1.5 8-.5V19c-2.5-1-5.5-1-8 .5-2.5-1.5-5.5-1.5-8-.5z"/><path d="M12 6v13.5"/></svg>',
+  datenbank:'<svg viewBox="0 0 24 24"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.3l2 2.2h8.7A1.5 1.5 0 0 1 21 8.7v9.3a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18z"/><path d="M7 12h10M7 15.5h6"/></svg>',
   baurechner:'<svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8.5 7.5h7"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 16h.01M12 16h.01M15.5 16h.01"/></svg>'
 };
 function menuKacheln(u){
@@ -13295,6 +13425,7 @@ function menuKacheln(u){
     if(k==='tagesberichte'&&istAdmin){
       liste.push({key:'controlling',name:'Controlling',sub:'Auswertung, Pflege, Cockpit, Kalkulation',farbe:'sky',gruppe:'buero'});
       liste.push({key:'verwaltung',name:'Verwaltung',sub:'Mitarbeiter, Projekte, Fahrzeuge, E-Mail',farbe:'earth',gruppe:'buero'});
+      if(istMasterUser)liste.push({key:'datenbank',name:'Datenbank',sub:'Alle Daten in Ordnern, wie im Explorer',farbe:'o',gruppe:'buero'});
     }
   });
   return liste;
@@ -13306,7 +13437,7 @@ function menuKachelHTML(k){
     '<div class="mk-chev">&#8250;</div></div>';
 }
 function openMenu(){
-  ['admin-screen','pl-screen','ausb-screen','br-screen'].forEach(id=>{const el=document.getElementById(id);if(el)el.style.display='none';});
+  ['admin-screen','pl-screen','ausb-screen','br-screen','db-screen'].forEach(id=>{const el=document.getElementById(id);if(el)el.style.display='none';});
   document.getElementById('menu-user-name').textContent=currentUser.name;
   const hallo=document.getElementById('menu-hallo');
   if(hallo){
@@ -13330,6 +13461,7 @@ function openMenu(){
   inboxLaden();
 }
 async function openModul(k){
+  if(k==='datenbank'){await openDatenbank();return;} // prueft selbst auf Vollzugriff
   // Controlling/Verwaltung sind Admin-Bereiche: nur mit Rolle admin, sonst sichtbar ablehnen
   if(k==='controlling'||k==='verwaltung'){
     if(!currentUser||currentUser.rolle!=='admin'){toast('Dieser Bereich ist nur fuer Admins freigegeben','err');return;}
@@ -13346,7 +13478,7 @@ async function openModul(k){
   else await initApp();
 }
 function zumMenue(){
-  ['admin-screen','pl-screen','ausb-screen','br-screen'].forEach(id=>{const el=document.getElementById(id);if(el)el.style.display='none';});
+  ['admin-screen','pl-screen','ausb-screen','br-screen','db-screen'].forEach(id=>{const el=document.getElementById(id);if(el)el.style.display='none';});
   openMenu();
 }
 function openBaurechner(){
@@ -14572,7 +14704,7 @@ function gqZielText(a){
   return a.mitarbeiter_name||'Person ?';
 }
 function gqPersonen(){
-  var l=(MALISTE||[]).filter(function(m){return m.aktiv!==false;});
+  var l=(MALISTE||[]).filter(function(m){return m.aktiv!==false&&m.rolle!=='scanner';});
   function key(m){
     var n=String(m.nachname||'').trim();
     if(!n){var t=String(m.name||'').trim().split(' ');n=t[t.length-1]||'';}
@@ -14638,6 +14770,7 @@ async function gqBuild(){
   gqRender();
 }
 function gqRender(){
+  if(GQ_NUR){gqNurRender(true);return;}
   var el=document.getElementById('geraete-content');
   if(!el)return;
   var aus=0;
@@ -14737,7 +14870,7 @@ function gqOeffne(id){
   gqKarteRender();
   gqZurKarte();
 }
-function gqSchliesse(){GQ_AKTIV_ID=null;GQ_BEARBEITEN=false;gqKarteRender();}
+function gqSchliesse(){GQ_AKTIV_ID=null;GQ_BEARBEITEN=false;if(GQ_NUR){gqNurRender(true);return;}gqKarteRender();}
 function gqZurKarte(){
   var k=document.getElementById('gq-karte');
   if(k&&k.scrollIntoView)k.scrollIntoView({block:'start',behavior:'smooth'});
@@ -14781,11 +14914,11 @@ function gqKarteRender(){
     setTimeout(function(){gqZielTyp(typ,true);},0);
   }
   el.innerHTML='<div class="a-sec" style="border-width:2px">'+kopf+mitte+
-    '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">'+
+    (GQ_NUR?'':'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">'+
       '<button class="btn btn-ws" '+tsAttr('gqEtiketten(\''+g.id+'\')')+'>Etikett (PDF)</button>'+
       '<button class="btn" '+tsAttr('gqBearbeiten()')+'>Bearbeiten</button>'+
       '<button class="btn" '+tsAttr('gqAusmustern()')+'>Ausmustern</button>'+
-    '</div></div>';
+    '</div>')+'</div>';
 }
 function gqZielTyp(typ,vorbelegen){
   var sel=document.getElementById('gq-ziel');
@@ -14981,6 +15114,7 @@ async function gqLoeschen(id){
 
 // ---- Gescannten oder eingetippten Code verarbeiten ----
 function gqCodeGefunden(txt){
+  if(GQ_NUR){gqNurCode(txt);return;}
   var code=gqCodeAusText(txt);
   if(!code){toast('Leerer Code','err');return;}
   var g=gqFinde(code);
@@ -15560,12 +15694,12 @@ async function fremdBearbeiten(id){
   const b=r.data;
   const rolle=b.rolle==='va'?'vorarbeiter':(b.rolle==='ws'?'werkstatt':'arbeiter');
   const tabEl=document.querySelector('.admin-tab.act');
-  _fremd={orig:b,rolleVorher:currentUser.rolle,tab:tabEl?tabEl.id.replace('atab-',''):'frei'};
+  _fremd={orig:b,rolleVorher:currentUser.rolle,tab:tabEl?tabEl.id.replace('atab-',''):'frei',db:dbxOffen()};
   try{
     const pv=document.getElementById('mo-pdfv');if(pv&&pv.style.display!=='none'&&typeof pdfvSchliessen==='function')pdfvSchliessen();
     stopVAAutoSave();
     currentUser.rolle=rolle;
-    ['admin-screen','pl-screen','ausb-screen','br-screen','menu-screen'].forEach(function(x){const el=document.getElementById(x);if(el)el.style.display='none';});
+    ['admin-screen','pl-screen','ausb-screen','br-screen','db-screen','menu-screen'].forEach(function(x){const el=document.getElementById(x);if(el)el.style.display='none';});
     await openModul('tagesberichte');
     // Arbeiter-Formular wird in initApp nach 200 ms leer aufgebaut - erst danach den Bericht laden
     await new Promise(function(res){setTimeout(res,350);});
@@ -15628,6 +15762,7 @@ async function fremdBeenden(gespeichert){
   try{
     await openModul('tagesberichte');
     if(f.tab&&typeof showAdminTab==='function')showAdminTab(f.tab);
+    if(f.db)await openDatenbank(true);
   }catch(e){console.error('Buero-Korrektur: Rueckweg fehlgeschlagen',e);toast('Zurueck zur Verwaltung fehlgeschlagen: '+(e.message||String(e)),'err');openMenu();}
   if(!gespeichert)toast('Bearbeitung abgebrochen - nichts gespeichert','info');
 }
@@ -15684,6 +15819,1068 @@ function aendZeilen(aend){
   });
   return out;
 }
+
+// ══════ AUSLEIH-SCANNER (Rolle "scanner", 18.12.2026) ══════
+// Ein Konto mit der Rolle "scanner" (z.B. das Werkstatt-Handy) sieht nach der Anmeldung NUR diesen Bildschirm:
+// QR-Code scannen -> Geraet auf Person oder Fahrzeug ausgeben bzw. zuruecknehmen. Kein Menue, keine Berichte,
+// keine Geraeteliste, kein Anlegen/Bearbeiten/Ausmustern. Die Kamera oeffnet sich von selbst und nach jeder
+// Buchung wieder. Die Rechte in der Datenbank sind passend eng (SQL v32: Geraete lesen, Ausleihen lesen/anlegen/zurueckbuchen).
+var GQ_NUR=false;
+var _gqNurTimer=0;
+async function gqNurStart(){
+  GQ_NUR=true;
+  currentRole='scanner';
+  GQ_AKTIV_ID=null;GQ_NEU_CODE='';
+  GQ_LETZTES_ZIEL={typ:'person',id:''};
+  var alt=document.getElementById('gq-nur');
+  if(alt&&alt.parentNode)alt.parentNode.removeChild(alt);
+  var ov=document.createElement('div');
+  ov.id='gq-nur';
+  ov.style.cssText='position:fixed;left:0;top:0;right:0;bottom:0;z-index:9000;background:var(--bg);color:var(--t);display:flex;flex-direction:column;overflow:hidden;';
+  ov.innerHTML=
+    '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top,0px) + 10px) 14px 10px;border-bottom:1px solid var(--b);background:var(--s1)">'+
+      '<div style="font-weight:700;font-size:16px">KLEI Geraete-Ausleihe</div>'+
+      '<button class="btn" style="font-size:11px;padding:6px 10px" '+tsAttr('gqNurAbmelden()')+'>Abmelden</button>'+
+    '</div>'+
+    '<div id="gq-nur-inhalt" style="flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:14px 14px calc(env(safe-area-inset-bottom,0px) + 24px)"></div>';
+  document.body.appendChild(ov);
+  await gqNurNeu();
+}
+// Stammdaten und Geraete laden (auch fuer "Erneut versuchen")
+async function gqNurNeu(){
+  var inh=document.getElementById('gq-nur-inhalt');
+  if(inh)inh.innerHTML='<div class="empty"><div class="et">Geraete werden geladen ...</div></div>';
+  await loadMitarbeiterListe();
+  await loadFahrzeuge();
+  var ok=await gqLaden();
+  if(!GQ_NUR)return; // inzwischen abgemeldet
+  gqNurRender(ok);
+  if(ok)gqPersonenbezugAufraeumen();
+}
+function gqNurRender(ok){
+  var inh=document.getElementById('gq-nur-inhalt');
+  if(!inh)return;
+  if(ok===false){
+    inh.innerHTML='<div class="a-sec"><div style="font-size:14px;margin-bottom:12px">Die Geraete konnten nicht geladen werden. Internet pruefen. Bleibt der Fehler, fehlen dem Scanner-Konto die Rechte (SQL v32).</div>'+
+      '<button class="btn btn-p" style="width:100%;justify-content:center;font-size:16px;padding:16px" '+tsAttr('gqNurNeu()')+'>Erneut versuchen</button></div>';
+    return;
+  }
+  GQ_LETZTES_ZIEL.id=''; // am Ausgabe-Handy nie die letzte Person vorbelegen
+  var offen=!!gqAktiv();
+  inh.innerHTML='<div id="gq-karte"></div>'+
+    '<div id="gq-nur-idle" style="display:'+(offen?'none':'block')+';padding-top:8vh;text-align:center">'+
+      '<button class="btn btn-p" style="width:100%;justify-content:center;font-size:20px;padding:28px 16px" '+tsAttr('gqScanStart()')+'>QR-Code scannen</button>'+
+      '<div style="font-size:13px;color:var(--m);margin-top:14px;line-height:1.5">Geraet scannen, dann ausgeben oder zuruecknehmen.</div>'+
+    '</div>';
+  gqKarteRender();
+  if(!offen)gqNurScan(1500);
+}
+// Kamera selbst wieder oeffnen, wenn nichts anderes offen ist
+function gqNurScan(ms){
+  if(_gqNurTimer)clearTimeout(_gqNurTimer);
+  _gqNurTimer=setTimeout(function(){
+    _gqNurTimer=0;
+    if(!GQ_NUR||GQ_AKTIV_ID||_gqScan.aktiv)return;
+    if(document.visibilityState&&document.visibilityState!=='visible')return;
+    gqScanStart();
+  },ms||0);
+}
+// Gescannter Code im Scanner-Modus: vorher frisch laden (das Handy laeuft tagelang, die Werkstatt legt nebenher Geraete an)
+async function gqNurCode(txt){
+  var code=gqCodeAusText(txt);
+  if(!code){toast('Leerer Code','err');gqNurRender(true);return;}
+  await gqLaden(); // Fehler wird dort gemeldet; dann zaehlt der zuletzt geladene Stand
+  if(!GQ_NUR)return;
+  var g=gqFinde(code);
+  if(g){GQ_AKTIV_ID=g.id;gqNurRender(true);return;}
+  GQ_AKTIV_ID=null;
+  toast('Code "'+code+'" gehoert zu keinem aktiven Geraet - bitte in der Werkstatt melden','err');
+  gqNurRender(true);
+}
+async function gqNurAbmelden(){
+  if(!confirm('Scanner abmelden? Danach ist die Anmeldung mit Nummer und Passwort noetig.'))return;
+  await doLogout();
+}
+// Aufraeumen beim Abmelden (auch bei abgelaufener Sitzung)
+function gqNurEnde(){
+  GQ_NUR=false;
+  if(_gqNurTimer){clearTimeout(_gqNurTimer);_gqNurTimer=0;}
+  if(typeof gqScanStop==='function')gqScanStop();
+  GQ_AKTIV_ID=null;
+  var ov=document.getElementById('gq-nur');
+  if(ov&&ov.parentNode)ov.parentNode.removeChild(ov);
+}
+// Handy gesperrt/entsperrt: Kamera freigeben bzw. wieder oeffnen
+document.addEventListener('visibilitychange',function(){
+  if(!GQ_NUR)return;
+  if(document.visibilityState==='visible')gqNurScan(400);
+  else gqScanStop();
+});
+
+// ══════ DATENBANK: DATEN-EXPLORER (v38, 18.12.2026) ══════
+// Ansicht wie im Windows-Explorer ueber alles, was in der Datenbank steht: links der Ordnerbaum, rechts der Inhalt.
+// Projekte mit Tagesberichten, Lieferscheinen, Einteilung und Maengeln, dazu alle Einteilungen, Rueckfragen,
+// Stammdaten, Werkstatt, Ausbildung und die uebrigen Tabellen. Kachel "Datenbank" im Hauptmenue, nur Vollzugriff (#117).
+// NUR LESEN: in diesem Block gibt es kein insert, update oder delete. Was geladen werden darf, prueft zusaetzlich die
+// Datenbank (RLS seit v22, Rolle admin). Keine Summen oder Vergleiche je Person (Festlegung 5).
+// Technik: Ein Pfad ist eine Liste von Schluesseln, z.B. ['proj','<projekt-id>','lief']. dbxAnsicht(pfad) liefert dazu
+// einen Ordner {titel,spalten,zeilen} oder einen Datensatz {titel,html}. Baum und Liste nutzen dieselbe Quelle.
+var DBX_MAX=200;        // Zeilen je Liste, danach Knopf "Weitere anzeigen"
+var DBX_NAME_MIN=230;   // so breit bleibt die Namensspalte mindestens, sonst fallen Spalten in die zweite Zeile
+var _dbx={pfad:[],verlauf:[],ans:{},fertig:{},daten:{},offen:{},sort:{},suche:'',max:DBX_MAX,lauf:0,akt:null,sicht:[],baum:[],index:null,timer:null,breite:0};
+var DBX_ICO={
+  ordner:'<svg viewBox="0 0 24 24"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.3l2 2.2h8.7A1.5 1.5 0 0 1 21 8.7v9.3a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18z"/></svg>',
+  bericht:'<svg viewBox="0 0 24 24"><path d="M6 3.5h8.5L18.5 7.5v13h-12.5z"/><path d="M14.5 3.5v4h4"/><path d="M9 12h6.5M9 15.5h6.5"/></svg>',
+  lief:'<svg viewBox="0 0 24 24"><path d="M3 6.5h11v9.5H3z"/><path d="M14 10h4l3 3v3h-7z"/><circle cx="7.5" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></svg>',
+  tag:'<svg viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="14.5" rx="1.5"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/></svg>',
+  mangel:'<svg viewBox="0 0 24 24"><path d="M12 4l9 15.5H3z"/><path d="M12 10v4.5M12 17v.2"/></svg>',
+  satz:'<svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="1.5"/><path d="M8 9.5h8M8 13h8M8 16h5"/></svg>',
+  person:'<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.4"/><path d="M5 20c.8-3.8 3.6-5.6 7-5.6s6.2 1.8 7 5.6"/></svg>'
+};
+var DBX_ROLLE={va:'Vorarbeiter-Bericht',ar:'Arbeiter-Bericht',ws:'Werkstatt-Bericht'};
+var DBX_MONAT=['Januar','Februar','Maerz','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+// Spalten fuer die Liste aller Berichte (ohne Unterschriften und Zeilen - die kommen erst beim Oeffnen eines Berichts)
+var DBX_BER_SPALTEN='id,datum,erstellt_am,rolle,mitarbeiter_id,mitarbeiter_name,mitarbeiter_nr,projekt_id,projekt_nr,baustelle,netto_gesamt_h,netto_arbeit_h,foto_count,gesendet,abgenommen,bh_freigegeben,rueckfrage_offen,pdf_url,lieferungen,maengel';
+
+// ---- Klartext fuer Feldnamen. Was hier fehlt, erscheint unter seinem Namen aus der Datenbank - es wird nichts versteckt. ----
+var DBX_FELD={id:'Datensatz-Nr.',datum:'Datum',erstellt_am:'Angelegt am',mitarbeiter_name:'Eingegeben von',mitarbeiter_nr:'Mitarbeiter-Nr.',mitarbeiter_id:'Mitarbeiter',projekt_id:'Projekt',projekt_nr:'Projekt-Nr.',rolle:'Rolle',
+  wetter:'Wetter',temperatur:'Temperatur',boden:'Boden',nied_mm:'Niederschlag (mm)',von:'Beginn',bis:'Ende',pause_min:'Pause (min)',fahrzeit_min:'Fahrzeit (min)',fahrt_status:'Fahrt',netto_arbeit_h:'Arbeitszeit (h)',netto_gesamt_h:'Gesamt (h)',
+  zeit_rows:'Zeiten je Person',mach_rows:'Geraete und Fahrzeuge',steps:'Arbeitsschritte',lieferungen:'Lieferscheine / Material',mengen:'Mengen',lv_rows:'LV-Positionen',maengel:'Maengel',zusatz_projekte:'Weitere Projekte',taetigkeiten:'Taetigkeiten',taetigkeit_text:'Beschreibung',
+  besonder:'Besonderheiten',naechstes:'Naechste Schritte',bemerkungen:'Bemerkungen',fahrer_begruendung:'Begruendung mehr Fahrer',foto_count:'Fotos (nur im PDF)',baustelle:'Baustelle / Bereich',projektnr_intern:'Projekt-Nr. intern',bauleiter:'Bauleiter',bauherr:'Bauherr',besucher:'Besucher',
+  gesendet:'Gesendet',pdf_url:'Gesendetes PDF',pdf_drive_id:'Drive-Nr. des PDF',unterschrift_mitarbeiter:'Unterschrift Ersteller',abgenommen:'Abgenommen',abgenommen_von:'Abgenommen von',abgenommen_am:'Abgenommen am',abgenommen_sig:'Unterschrift Abnahme',pl_notiz:'Notiz Projektleiter',
+  bh_freigegeben:'Freigegeben',bh_freigegeben_von:'Freigegeben von',bh_freigegeben_am:'Freigegeben am',rueckfrage_offen:'Rueckfrage offen',korrektur_grund:'Grund der Korrektur',ai_analyse:'Analyse (Altfeld)',
+  nr:'Projekt-Nr.',name:'Name',nachname:'Nachname',kuerzel:'Kuerzel',qualifikation:'Qualifikation',aktiv:'Aktiv',module:'Module',in_auswahl:'In Namensliste',ohne_assistent:'Ohne Assistent',datenschutz_bestaetigt_am:'Datenschutz bestaetigt am',unterschrift_data:'Unterschrift',ist_zentral_sig:'Zentrale Unterschrift',
+  kategorie:'Kategorie',leistungen:'Leistungen',plan_stunden:'Plan-Stunden',auftragssumme:'Auftragssumme (EUR)',leitmenge:'Leitmenge',leitmenge_eh:'Einheit Leitmenge',plan_start:'Planung Start',plan_ende:'Planung Ende',
+  kennzeichen:'Kennzeichen',typ:'Typ',hersteller:'Hersteller',baujahr:'Baujahr',kilometerstand:'Kilometerstand',betriebsstunden:'Betriebsstunden',tuev_datum:'TUEV',inspektion_datum:'Inspektion am',inspektion_km:'Inspektion bei km',notizen:'Notizen',geraet_nr:'Geraete-Nr.',geraet_bez:'Geraet',
+  email:'E-Mail',gruppe:'Gruppe',alias_norm:'Vergleichsform',alias_anzeige:'Schreibweise in der Datei',angelegt_am:'Angelegt am',fassung:'Fassung',bestaetigt_am:'Bestaetigt am',inv_nr:'Geraete-Nr.',bezeichnung:'Bezeichnung',notiz:'Notiz',
+  text:'Text',von_name:'Von',von_rolle:'Rolle',an_name:'An',von_id:'Von (Konto)',an_id:'An (Konto)',bericht_id:'Bericht',bericht_datum:'Bericht vom',bericht_projekt:'Projekt-Nr.',erledigt:'Erledigt',erledigt_am:'Erledigt am',test:'Testdaten',tabelle:'Tabelle',geaendert_am:'Geaendert am',aenderungen:'Aenderungen',grund:'Grund',
+  titel:'Titel',beschreibung:'Beschreibung',inhalt:'Inhalt',link_url:'Link',bilder:'Bilder',fragen:'Fragen',test_id:'Test',test_titel:'Test',antworten:'Antworten',punkte:'Punkte',max_punkte:'Hoechstpunkte',kommentar:'Kommentar',bewertet:'Bewertet',abgegeben_am:'Abgegeben am',
+  periode_start:'Von',periode_ende:'Bis',schule:'Berufsschule',gelernt:'Gelernt',status:'Status',ausbilder_kommentar:'Kommentar Ausbilder',gezeichnet_von:'Gezeichnet von',gezeichnet_am:'Gezeichnet am',tage:'Tage',
+  pos_nr:'Position',gewerk:'Gewerk',einheit:'Einheit',menge_soll:'Menge Soll',ep_netto:'Einheitspreis (netto)',sort:'Reihenfolge',created_at:'Angelegt am',updated_at:'Geaendert am',stundensatz:'Stundensatz (EUR)',gueltig_ab:'Gueltig ab',soll_stunden:'Soll-Stunden',soll_kosten:'Soll-Kosten (EUR)',start_datum:'Start',end_datum:'Ende',aktualisiert_am:'Aktualisiert am',
+  projekt:'Projekt',frage:'Frage',optionen:'Auswahl',richtig:'Richtig (Nr. ab 0)',richtige:'Richtig (Nr. ab 0)',loesung:'Loesung',varianten:'Auch richtig',antwort:'Antwort',korrekt:'Richtig',fachhinweis:'Fachhinweis',max:'Hoechstpunkte',tag:'Tag',
+  schluessel:'Schluessel',wert:'Wert',key:'Name vorher',name_neu:'Name neu',dateiname:'Datei',zeilen_gesamt:'Zeilen gesamt',zeilen_ok:'Zeilen zugeordnet',zeilen_offen:'Zeilen offen',importiert_von:'Gespeichert von',importiert_am:'Gespeichert am'};
+var DBX_FELD_BER={erstellt_am:'Eingegangen',rolle:'Art'}; // beim Tagesbericht heissen diese Felder anders
+// Spalten in den Unterlisten eines Berichts: Reihenfolge und Klartext
+var DBX_UNTER={
+  zeit_rows:[['name','Name'],['personalNr','Nr.'],['qual','Qualifikation'],['von','Beginn'],['bis','Ende'],['pause','Pause'],['fahrt','Fahrt'],['fahrzeitMin','Fahrzeit'],['nettoArbeit','Arbeit'],['fahrtAnteil','Fahrtanteil'],['gesamt','Gesamt'],['projektNr','Projekt'],['tae','Taetigkeit']],
+  mach_rows:[['geraetNr','Nr.'],['geraetBez','Geraet'],['fahrzeugnr','Kennzeichen'],['netto','Stunden'],['projektId','Projekt']],
+  steps:[['txt','Was wurde gemacht'],['leistung','Leistung'],['pos','LV-Pos.'],['menge','Menge'],['eh','Einheit'],['mitarbeiter','Wer (Stunden)'],['projektNr','Projekt']],
+  lieferungen:[['firma','Lieferant'],['ls','Lieferschein-Nr.'],['mat','Material'],['menge','Menge'],['eh','Einheit'],['ok','Status'],['bem','Bemerkung']],
+  mengen:[['bez','Bezeichnung'],['menge','Menge'],['eh','Einheit'],['pos','LV-Pos.']],
+  lv_rows:[['pos','Position'],['bez','Bezeichnung'],['eh','Einheit'],['soll','Soll'],['ist','Ist'],['projektId','Projekt']],
+  maengel:[['typ','Art'],['schwere','Schwere'],['txt','Beschreibung'],['massnahme','Massnahme']],
+  zusatz_projekte:[['projektNr','Projekt-Nr.'],['projektName','Name'],['baustelle','Bereich'],['bauherr','Bauherr']]
+};
+// ---- Tabellen, die als einfache Liste gezeigt werden: n=Anzeigename, titel/sub=Felder fuer die zwei Zeilen, sp=Spalten [Feld,Titel,Breite] ----
+var DBX_TAB={
+  mitarbeiter:{n:'Mitarbeiter',quelle:'mitarbeiter_auswahl',voll:true,ico:'person',ord:['nachname','name','id'],titel:['name'],sub:['qualifikation'],sp:[['mitarbeiter_nr','Nr.',64],['rolle','Rolle',110],['kuerzel','Kuerzel',76]],
+    felder:[{t:'Person',f:['name','nachname','mitarbeiter_nr','kuerzel','qualifikation','rolle','aktiv','erstellt_am']},{t:'In der App',f:['module','in_auswahl','ohne_assistent','datenschutz_bestaetigt_am','ist_zentral_sig','unterschrift_data']}]},
+  fahrzeuge:{n:'Fahrzeuge',ord:['kennzeichen','id'],titel:['kennzeichen'],sub:['typ','hersteller','baujahr'],sp:[['tuev_datum','TUEV',96],['kilometerstand','km',86]],
+    felder:[{t:'Fahrzeug',f:['kennzeichen','typ','hersteller','baujahr','geraet_nr','aktiv','erstellt_am']},{t:'Stand und Termine',f:['kilometerstand','betriebsstunden','tuev_datum','inspektion_datum','inspektion_km','maengel','notizen']}]},
+  email_empfaenger:{n:'E-Mail-Empfaenger',ord:['name','id'],titel:['name'],sub:['email'],sp:[['gruppe','Gruppe',110]]},
+  einteilung_aliase:{n:'Namens-Schreibweisen der Einteilung',ord:['alias_anzeige','id'],titel:['alias_anzeige'],sub:[],sp:[['mitarbeiter_id','Mitarbeiter',170],['angelegt_am','Angelegt',124]]},
+  datenschutz_bestaetigungen:{n:'Datenschutz-Bestaetigungen',ord:['-bestaetigt_am','id'],titel:['mitarbeiter_id'],sub:[],sp:[['fassung','Fassung',90],['bestaetigt_am','Bestaetigt am',124]]},
+  rueckfragen:{n:'Rueckfragen und Antworten'},
+  bericht_aenderungen:{n:'Korrekturen durch das Buero'},
+  geraete:{n:'Kleingeraete und Werkzeug'},
+  ausbildung_material:{n:'Lernmaterial',ord:['kategorie','titel','id'],titel:['titel'],sub:['beschreibung'],sp:[['kategorie','Kategorie',130],['erstellt_am','Angelegt',124]]},
+  ausbildung_tests:{n:'Tests',ord:['kategorie','titel','id'],titel:['titel'],sub:['beschreibung'],sp:[['kategorie','Kategorie',130],['erstellt_am','Angelegt',124]]},
+  ausbildung_abgaben:{n:'Abgegebene Tests',ord:['-abgegeben_am','id'],titel:['test_titel'],sub:['mitarbeiter_name'],sp:[['punkte','Punkte',70],['max_punkte','von',56],['bewertet','Bewertet',80],['abgegeben_am','Abgegeben',124]]},
+  ausbildung_berichtsheft:{n:'Berichtshefte',ord:['-periode_start','id'],titel:['mitarbeiter_name'],sub:['taetigkeiten'],sp:[['periode_start','Von',96],['periode_ende','Bis',96],['status','Status',96]]},
+  einteilung_importe:{n:'Verlauf der Einteilungs-Importe',ord:['-importiert_am','id'],titel:['dateiname'],sub:['importiert_von'],sp:[['datum','Fuer den',96],['zeilen_gesamt','Zeilen',64],['importiert_am','Gespeichert',124]]},
+  lv_positionen:{n:'LV-Positionen (alle)',ord:['projekt_id','sort','id'],titel:['pos_nr','bezeichnung'],sub:['projekt_id','gewerk'],sp:[['menge_soll','Menge',80],['einheit','Einheit',64]]},
+  projekt_controlling:{n:'Controlling je Projekt',ord:['id'],titel:['projekt_id'],sub:['status','notizen'],sp:[['soll_stunden','Soll-Std.',80],['soll_kosten','Soll-Kosten',96]]},
+  stundensaetze:{n:'Stundensaetze',ord:['id'],titel:['mitarbeiter_id'],sub:['notizen'],sp:[['stundensatz','EUR/h',80],['gueltig_ab','Gueltig ab',96]]},
+  maschinensaetze:{n:'Maschinensaetze',ord:['geraet_nr','id'],titel:['geraet_nr','geraet_bez'],sub:['notizen'],sp:[['stundensatz','EUR/h',80],['gueltig_ab','Gueltig ab',96]]},
+  gf_config:{n:'Einstellungen Geschaeftsfuehrung',ord:['schluessel','id'],titel:['schluessel'],sub:['wert'],sp:[]},
+  namens_mapping:{n:'Umbenannte Namen',idf:'key',ord:['key'],titel:['key'],sub:['name_neu'],sp:[]},
+  br_kalkulationen:{n:'Kalkulationen',ord:['-created_at','id'],titel:['name'],sub:['kunde','kategorie'],sp:[['status','Status',90],['preisstand','Preisstand',96]]},
+  br_kalk_positionen:{n:'Kalkulation: Positionen',ord:['kalkulation_id','sortierung','id'],titel:['bezeichnung'],sub:['notiz'],sp:[['menge','Menge',80],['einheit_code','Einheit',64],['gp','Gesamtpreis',96]]},
+  br_leistungen:{n:'Kalkulation: Leistungen',ord:['kategorie','bezeichnung','id'],titel:['bezeichnung'],sub:['kategorie','beschreibung'],sp:[['einheit_code','Einheit',64]]},
+  br_aufwand_beobachtungen:{n:'Kalkulation: Aufwandswerte aus Berichten',ord:['-datum','id'],titel:['leistungstext_original'],sub:['notiz'],sp:[['datum','Datum',96],['menge','Menge',80],['stunden','Stunden',80]]},
+  br_lv_mapping:{n:'Kalkulation: Zuordnung LV-Texte',ord:['id'],titel:['muss_enthalten'],sub:[],sp:[['einheit_erwartet','Einheit',64]]},
+  br_vorlagen:{n:'Kalkulation: Vorlagen',ord:['name','id'],titel:['name'],sub:['kategorie'],sp:[]},
+  br_vorlagen_positionen:{n:'Kalkulation: Vorlagen-Positionen',ord:['vorlage_id','sortierung','id'],titel:['notiz'],sub:['mengen_typ'],sp:[['mengen_param','Wert',80]]},
+  br_einheiten:{n:'Kalkulation: Einheiten',idf:'code',ord:['code'],titel:['code'],sub:['bezeichnung'],sp:[['dimension','Dimension',110]]},
+  br_einheiten_synonyme:{n:'Kalkulation: Schreibweisen der Einheiten',idf:'synonym',ord:['synonym'],titel:['synonym'],sub:[],sp:[['einheit_code','Einheit',80]]},
+  berichte_test:{n:'Testberichte (Testmodus)',ord:['-datum','id'],titel:['datum'],sub:['mitarbeiter_name','projekt_nr'],sp:[['netto_gesamt_h','Stunden',80],['erstellt_am','Eingegangen',124]]}
+};
+var DBX_GRUPPEN={
+  rf:{n:'Rueckfragen und Korrekturen',sub:'Fragen an Mitarbeiter, Antworten, Protokoll der Buero-Korrekturen',t:['rueckfragen','bericht_aenderungen']},
+  stamm:{n:'Stammdaten',sub:'Mitarbeiter, Fahrzeuge, E-Mail-Empfaenger',t:['mitarbeiter','fahrzeuge','email_empfaenger','einteilung_aliase','datenschutz_bestaetigungen']},
+  werk:{n:'Werkstatt',sub:'Kleingeraete und wo sie gerade sind',t:['geraete']},
+  ausb:{n:'Ausbildung',sub:'Lernmaterial, Tests, Abgaben, Berichtshefte',t:['ausbildung_material','ausbildung_tests','ausbildung_abgaben','ausbildung_berichtsheft']},
+  rest:{n:'Weitere Tabellen',sub:'Alles, was sonst noch in der Datenbank steht (Kalkulation, Saetze, Importe, Testberichte)',t:['einteilung_importe','lv_positionen','projekt_controlling','stundensaetze','maschinensaetze','gf_config','namens_mapping','br_kalkulationen','br_kalk_positionen','br_leistungen','br_aufwand_beobachtungen','br_lv_mapping','br_vorlagen','br_vorlagen_positionen','br_einheiten','br_einheiten_synonyme','berichte_test']}
+};
+
+// ══ Laden (nur lesend) ══
+// Alle Zeilen in 1000er-Bloecken. ordnung: Felder, '-' davor = absteigend. Fehler gehen als Meldung nach oben.
+async function dbxLade(tabelle,spalten,filter,ordnung){
+  var alle=[];
+  for(var start=0;;start+=1000){
+    var q=sb.from(tabelle).select(spalten||'*');
+    if(filter)q=filter(q);
+    (ordnung||['id']).forEach(function(o){var ab=o.charAt(0)==='-';q=q.order(ab?o.substring(1):o,{ascending:!ab,nullsFirst:false});});
+    var r=await q.range(start,start+999);
+    if(r.error)throw new Error('Tabelle '+tabelle+': '+(r.error.message||'Datenbankfehler'));
+    var d=r.data||[];
+    for(var i=0;i<d.length;i++)alle.push(d[i]);
+    if(d.length<1000)break;
+  }
+  return alle;
+}
+// Einmal laden, dann aus dem Speicher - bis "Neu laden", Abmelden oder erneutem Oeffnen
+function dbxDaten(key,laden){
+  if(!_dbx.daten[key]){
+    var p=laden();
+    _dbx.daten[key]=p;
+    p.catch(function(){if(_dbx.daten[key]===p)delete _dbx.daten[key];}); // Fehler meldet der Aufrufer; hier nur: naechstes Mal neu laden
+  }
+  return _dbx.daten[key];
+}
+// Teil-Ladung, die den Rest der Ansicht nicht verhindern soll: Fehler wird gemeldet und in der Zeile angezeigt
+async function dbxSicher(p){
+  try{return {ok:true,d:await p};}
+  catch(e){console.error('Datenbank-Ansicht: Teil nicht lesbar:',e);return {ok:false,fehler:e.message||String(e),d:null};}
+}
+// Anzahl Zeilen; -1 = Tabelle gibt es in dieser Datenbank nicht. Die Zahl steht in einer Kopfzeile der Antwort (Content-Range);
+// gibt der Server sie nicht an den Browser weiter, werden die Zeilen gezaehlt (nur das Schluesselfeld laden).
+async function dbxAnzahl(tabelle,filter){
+  var idf=(DBX_TAB[tabelle]&&DBX_TAB[tabelle].idf)||'id',q=sb.from(tabelle).select(idf,{count:'exact'});
+  if(filter)q=filter(q);
+  var r=await q.limit(1);
+  if(r.error){
+    if(r.status===404||r.error.code==='42P01'||r.error.code==='PGRST205')return -1;
+    throw new Error('Tabelle '+tabelle+': '+(r.error.message||('nicht lesbar (HTTP '+r.status+')')));
+  }
+  if(typeof r.count==='number'&&!isNaN(r.count))return r.count;
+  return (await dbxLade(tabelle,idf,filter,[idf])).length;
+}
+function dbxBerichte(){return dbxDaten('ber',function(){return dbxLade(tblBerichte(),DBX_BER_SPALTEN,null,['-datum','-erstellt_am','id']);});}
+function dbxProjekte(){return dbxDaten('proj',function(){return dbxLade('projekte','*',null,['nr','id']);});}
+function dbxLeute(){return dbxDaten('leute',function(){return dbxLade('mitarbeiter_auswahl','id,name,nachname,mitarbeiter_nr,kuerzel,qualifikation,rolle,aktiv',null,['id']);});}
+function dbxImporte(){return dbxDaten('imp',function(){return dbxLade('einteilung_importe','*',null,['-datum','-importiert_am','id']);});}
+function dbxTabelle(t){
+  return dbxDaten('t:'+t,function(){
+    var c=DBX_TAB[t],f=null;
+    if(t==='rueckfragen')f=function(q){return q.eq('test',TESTMODUS);};
+    if(t==='bericht_aenderungen')f=function(q){return q.eq('tabelle',tblBerichte());};
+    if(t==='berichte_test')return dbxLade('berichte_test',DBX_BER_SPALTEN,null,c.ord);
+    return dbxLade(c.quelle||t,'*',f,c.ord||['id']);
+  });
+}
+
+// ══ Kleine Helfer (reine Funktionen) ══
+function dbxNorm(s){return String(s==null?'':s).toLowerCase().replace(/\u00e4/g,'ae').replace(/\u00f6/g,'oe').replace(/\u00fc/g,'ue').replace(/\u00df/g,'ss').replace(/\s+/g,' ').trim();}
+function dbxZeit(iso){
+  var d=new Date(iso);if(!iso||isNaN(d.getTime()))return iso?String(iso):'';
+  var z=function(n){return (n<10?'0':'')+n;};
+  return z(d.getDate())+'.'+z(d.getMonth()+1)+'.'+d.getFullYear()+' '+z(d.getHours())+':'+z(d.getMinutes());
+}
+function dbxMonatName(m){var p=String(m||'').split('-');var i=parseInt(p[1],10)-1;return DBX_MONAT[i]?DBX_MONAT[i]+' '+p[0]:'Ohne Datum';}
+function dbxZahlText(n,einzahl,mehrzahl){return n+' '+(n===1?einzahl:mehrzahl);}
+function dbxStd(v){var n=parseFloat(v);return isNaN(n)?'':(Math.round(n*100)/100).toFixed(2).replace('.',',');}
+function dbxListe(v){return Array.isArray(v)?v:[];}
+function dbxLeer(v){return v===null||v===undefined||v===''||(Array.isArray(v)&&!v.length)||(typeof v==='object'&&!Array.isArray(v)&&!Object.keys(v).length);}
+function dbxKey(p){return JSON.stringify(p);}
+function dbxChip(txt,art){return {h:'<span class="dbx-chip '+art+'">'+_dfEsc(txt)+'</span>',t:txt};}
+// Projekt eines Berichts / einer Einteilung: ueber die ID, sonst ueber die Nummer, sonst Sammelordner
+function dbxProjIdx(ps){var m={id:{},nr:{}};(ps||[]).forEach(function(p){m.id[p.id]=p;if(p.nr&&!m.nr[p.nr])m.nr[p.nr]=p;});return m;}
+function dbxProjKey(x,idx){
+  if(x.projekt_id&&idx.id[x.projekt_id])return x.projekt_id;
+  if(x.projekt_nr&&idx.nr[x.projekt_nr])return idx.nr[x.projekt_nr].id;
+  return x.projekt_nr?'nr:'+x.projekt_nr:'ohne';
+}
+function dbxProjName(key,idx){
+  var p=idx.id[key];
+  if(p)return (p.nr?p.nr+' - ':'')+(p.name||'');
+  if(String(key).indexOf('nr:')===0)return 'Unbekanntes Projekt '+String(key).substring(3);
+  return 'Ohne Projekt';
+}
+function dbxStatus(b){
+  if(b.rueckfrage_offen)return dbxChip('Rueckfrage offen','rot');
+  if(!b.gesendet)return dbxChip('nicht gesendet','rot');
+  if(b.bh_freigegeben)return dbxChip('freigegeben','gruen');
+  if(b.abgenommen)return dbxChip('abgenommen','blau');
+  return dbxChip('offen','grau');
+}
+// Lieferscheine eines Berichts (Feld lieferungen), leere Zeilen (nur Einheit/Status vorbelegt) weglassen
+function dbxLiefVoll(l){return !!(l&&(l.firma||l.mat||l.ls||l.bem));}
+function dbxLiefListe(b){
+  return dbxListe(b.lieferungen).map(function(l,i){return {l:l||{},i:i};}).filter(function(x){return dbxLiefVoll(x.l);});
+}
+function dbxMangelListe(b){
+  return dbxListe(b.maengel).map(function(m,i){return {m:m||{},i:i};}).filter(function(x){return x.m.txt||x.m.massnahme;});
+}
+
+// ══ Zeilen fuer die Listen (reine Funktionen) ══
+// Spalten: t=Titel, b=Breite, p=faellt bei wenig Platz zuerst weg (hoch), num=rechtsbuendig, ab=erst absteigend sortieren,
+// l=false: in der zweiten Zeile ohne Titel, eng=Text in der zweiten Zeile (# = Wert, false = dort weglassen)
+var DBX_SP_INHALT=[{t:'Inhalt',b:132,p:1,l:false}];
+var DBX_SP_BER=[{t:'Eingegeben von',b:150,p:1,l:false},{t:'Stunden',b:70,p:2,num:true,eng:'#\u00A0h'},{t:'Status',b:124,p:3,l:false},{t:'Eingegangen',b:128,p:4,ab:true,eng:false}];
+var DBX_SP_LIEF=[{t:'Lieferschein',b:104,p:2,eng:'Nr.\u00A0#'},{t:'Menge',b:84,p:3,num:true,l:false},{t:'Status',b:104,p:4,l:false},{t:'Datum',b:112,p:1,l:false,ab:true},{t:'Eingegeben von',b:140,p:5,l:false}];
+function dbxOrdner(ziel,name,sub,inhalt,extra){
+  return Object.assign({art:'ordner',ico:'ordner',ziel:ziel,name:name,sub:sub||'',w:[inhalt],s:[inhalt],such:dbxNorm(name+' '+(sub||''))},extra||{});
+}
+function dbxInhaltText(r,einzahl,mehrzahl){
+  if(!r.ok)return {h:'<span class="dbx-rot">nicht lesbar</span>',t:'nicht lesbar'};
+  return dbxZahlText(r.d,einzahl,mehrzahl);
+}
+function dbxBerZeilen(bs,idx,mitProjekt){
+  return (bs||[]).map(function(b){
+    var h=b.netto_gesamt_h!==null&&b.netto_gesamt_h!==undefined?b.netto_gesamt_h:b.netto_arbeit_h;
+    var key=dbxProjKey(b,idx),pn=dbxProjName(key,idx),n=dbxLiefListe(b).length;
+    var sub=(mitProjekt?pn:(DBX_ROLLE[b.rolle]||'Bericht')+(b.baustelle?' \u00B7 '+b.baustelle:''))+(n?' \u00B7 '+dbxZahlText(n,'Lieferschein','Lieferscheine'):'');
+    return {art:'datei',ico:'bericht',ziel:String(b.id),bericht:String(b.id),projKey:key,name:archDatum(b.datum),sub:sub,gruppe:dbxMonatName(b.datum),ns:String(b.datum||''),
+      w:[b.mitarbeiter_name||'--',dbxStd(h),dbxStatus(b),dbxZeit(b.erstellt_am)],s:[b.mitarbeiter_name||'',parseFloat(h),null,b.erstellt_am||''],
+      such:dbxNorm([archDatum(b.datum),b.datum,b.mitarbeiter_name,b.mitarbeiter_nr,pn,b.baustelle,DBX_ROLLE[b.rolle]].join(' '))};
+  });
+}
+function dbxLiefZeilen(bs,idx,mitProjekt){
+  var out=[];
+  (bs||[]).forEach(function(b){
+    var key=dbxProjKey(b,idx),pn=dbxProjName(key,idx);
+    dbxLiefListe(b).forEach(function(x){
+      var l=x.l,mg=((l.menge||'')+(l.menge&&l.eh?' '+l.eh:'')).trim(),gut=!l.ok||String(l.ok).toLowerCase()==='ok';
+      out.push({art:'datei',ico:'lief',ziel:b.id+':'+x.i,bericht:String(b.id),projKey:key,name:l.firma||'(ohne Lieferant)',sub:(l.mat||'(ohne Material)')+(mitProjekt?' \u00B7 '+pn:''),gruppe:dbxMonatName(b.datum),
+        w:[l.ls||'',mg,l.ok?dbxChip(l.ok,gut?'gruen':'rot'):'',archDatum(b.datum),b.mitarbeiter_name||'--'],s:[l.ls||'',parseFloat(String(l.menge||'').replace(',','.')),l.ok||'',String(b.datum||''),b.mitarbeiter_name||''],
+        such:dbxNorm([l.firma,l.ls,l.mat,l.menge,l.eh,l.ok,l.bem,archDatum(b.datum),b.mitarbeiter_name,pn].join(' '))});
+    });
+  });
+  return out;
+}
+function dbxMangelZeilen(bs,idx){
+  var out=[];
+  (bs||[]).forEach(function(b){
+    dbxMangelListe(b).forEach(function(x){
+      var m=x.m;
+      out.push({art:'datei',ico:'mangel',ziel:b.id+':'+x.i,bericht:String(b.id),name:(m.typ||'Mangel')+(m.schwere?' ('+m.schwere+')':''),sub:m.txt||m.massnahme||'',gruppe:dbxMonatName(b.datum),
+        w:[archDatum(b.datum),b.mitarbeiter_name||'--'],s:[String(b.datum||''),b.mitarbeiter_name||''],such:dbxNorm([m.typ,m.schwere,m.txt,m.massnahme,archDatum(b.datum),b.mitarbeiter_name].join(' '))});
+    });
+  });
+  return out;
+}
+// Projektliste: aktive, archivierte und Sammelordner fuer Berichte ohne (bekanntes) Projekt
+function dbxProjZeilen(ps,bs){
+  var idx=dbxProjIdx(ps),st={};
+  (bs||[]).forEach(function(b){
+    var k=dbxProjKey(b,idx),s=st[k]||(st[k]={n:0,l:0,letzt:''});
+    s.n++;s.l+=dbxLiefListe(b).length;if(String(b.datum||'')>s.letzt)s.letzt=String(b.datum);
+  });
+  var zeile=function(key,gruppe,sub){
+    var s=st[key]||{n:0,l:0,letzt:''},name=dbxProjName(key,idx);
+    return {art:'ordner',ico:'ordner',ziel:key,name:name,sub:sub,gruppe:gruppe,blass:gruppe!=='Aktive Projekte',w:[String(s.n),s.l?String(s.l):'',s.letzt?fmtD(s.letzt):''],s:[s.n,s.l,s.letzt],such:dbxNorm(name+' '+sub)};
+  };
+  var kat=function(p){return p.kategorie==='pflege'?'Pflege':'Bau';};
+  var out=ps.filter(function(p){return p.aktiv!==false;}).map(function(p){return zeile(p.id,'Aktive Projekte',kat(p));})
+    .concat(ps.filter(function(p){return p.aktiv===false;}).map(function(p){return zeile(p.id,'Archivierte Projekte',kat(p));}));
+  Object.keys(st).filter(function(k){return !idx.id[k];}).sort().forEach(function(k){out.push(zeile(k,'Nicht zugeordnet',k==='ohne'?'Berichte ohne Projekt':'Nummer steht nicht in den Projekten'));});
+  return out;
+}
+
+// ══ Ansichten: Pfad -> Ordner oder Datensatz ══
+async function dbxAnsicht(p){
+  if(!p.length)return dbxStart();
+  if(p[0]==='proj')return dbxAnsichtProjekt(p);
+  if(p[0]==='eint')return dbxAnsichtEinteilung(p);
+  if(p[0]==='ber')return dbxAnsichtBerichte(p);
+  if(p[0]==='lief')return p.length>1?dbxLiefSatz(p[1]):dbxLiefOrdner(await dbxBerichte(),true);
+  if(DBX_GRUPPEN[p[0]])return dbxAnsichtTabellen(p);
+  throw new Error('Unbekannter Ordner');
+}
+async function dbxStart(){
+  var r=await Promise.all([dbxSicher(dbxProjekte()),dbxSicher(dbxBerichte()),dbxSicher(dbxImporte())]);
+  var ps=r[0],bs=r[1],im=r[2],idx=dbxProjIdx(ps.d||[]);
+  var tage={};(im.d||[]).forEach(function(i){tage[i.datum]=true;});
+  var anz=function(x,f){return x.ok?{ok:true,d:f(x.d)}:x;};
+  var z=[
+    dbxOrdner('proj','Projekte','Je Baustelle: Tagesberichte, Lieferscheine, Einteilung, Maengel, Projektdaten',dbxInhaltText(anz(ps,function(d){return d.length;}),'Projekt','Projekte')),
+    dbxOrdner('eint','Einteilungen','Je Monat und Tag: wer war wo eingeteilt',dbxInhaltText(anz(im,function(){return Object.keys(tage).length;}),'Tag','Tage')),
+    dbxOrdner('ber','Tagesberichte','Alle Berichte nach Monat, egal welches Projekt',dbxInhaltText(anz(bs,function(d){return d.length;}),'Bericht','Berichte')),
+    dbxOrdner('lief','Lieferscheine','Alle Lieferungen aus den Tagesberichten',dbxInhaltText(anz(bs,function(d){return dbxLiefZeilen(d,idx,false).length;}),'Lieferschein','Lieferscheine'),{blatt:true})
+  ];
+  Object.keys(DBX_GRUPPEN).forEach(function(g){z.push(dbxOrdner(g,DBX_GRUPPEN[g].n,DBX_GRUPPEN[g].sub,dbxZahlText(DBX_GRUPPEN[g].t.length,'Ordner','Ordner')));});
+  _dbx.index=(ps.ok&&bs.ok)?{ps:ps.d,bs:bs.d,idx:idx,zeilen:null}:null;
+  return {typ:'start',titel:'Datenbank',suchText:'Alles durchsuchen ...',spalten:DBX_SP_INHALT,zeilen:z,
+    hinweis:(TESTMODUS?'TESTMODUS: Tagesberichte und Lieferscheine kommen aus der Test-Tabelle. ':'')+'Hier steht alles, was in der App eingegeben wurde - von dir und von allen anderen. Nur zum Ansehen, es wird nichts geaendert.'};
+}
+// Suche im Startordner: ueber Projekte, Lieferscheine und Berichte
+function dbxUeberall(){
+  var x=_dbx.index;if(!x)return [];
+  if(!x.zeilen){
+    var leer={t:'',h:''};
+    x.zeilen=dbxProjZeilen(x.ps,x.bs).map(function(z){return Object.assign({},z,{gruppe:'Projekte',pfad:['proj',z.ziel],w:[z.w[2]||leer,''],s:[z.s[2],'']});})
+      .concat(dbxLiefZeilen(x.bs,x.idx,true).map(function(z){return Object.assign({},z,{gruppe:'Lieferscheine',name:z.name+(z.w[0]?' \u00B7 Nr. '+z.w[0]:''),pfad:['proj',z.projKey,'lief',z.ziel],w:[z.w[3],z.w[4]],s:[z.s[3],z.s[4]]});}))
+      .concat(dbxBerZeilen(x.bs,x.idx,true).map(function(z){return Object.assign({},z,{gruppe:'Tagesberichte',pfad:['proj',z.projKey,'ber',z.ziel],w:[z.ns?fmtD(z.ns):'',z.w[0]],s:[z.ns,z.s[0]]});}));
+  }
+  return x.zeilen;
+}
+var DBX_SP_SUCHE=[{t:'Datum',b:96,p:2,l:false,ab:true},{t:'Eingegeben von',b:150,p:3,l:false}];
+function dbxBerOrdner(titel,bs,idx,mitProjekt,hinweis){
+  return {typ:'ber',titel:titel,spalten:DBX_SP_BER,zeilen:dbxBerZeilen(bs,idx,mitProjekt),gruppen:true,hinweis:hinweis||'',leer:'Keine Tagesberichte in diesem Ordner.'};
+}
+async function dbxLiefOrdner(bs,mitProjekt){
+  var idx=dbxProjIdx(await dbxProjekte());
+  return {typ:'lief',titel:'Lieferscheine',spalten:DBX_SP_LIEF,zeilen:dbxLiefZeilen(bs,idx,mitProjekt),gruppen:true,suchText:'Lieferant, Nummer, Material ...',leer:'Keine Lieferscheine eingetragen.',
+    hinweis:'Die Angaben stammen aus den Tagesberichten. Fotos der Lieferscheine liegen nicht in der Datenbank, sondern nur im gesendeten PDF (Knopf im Lieferschein).'};
+}
+async function dbxAnsichtBerichte(p){
+  var bs=await dbxBerichte(),idx=dbxProjIdx(await dbxProjekte());
+  if(p.length===1){
+    var m={},reihe=[];
+    bs.forEach(function(b){var k=String(b.datum||'').substring(0,7)||'ohne';if(!m[k]){m[k]=0;reihe.push(k);}m[k]++;});
+    reihe.sort().reverse();
+    return {typ:'monate',titel:'Tagesberichte',spalten:DBX_SP_INHALT,gruppenFest:true,leer:'Noch keine Tagesberichte.',
+      zeilen:reihe.map(function(k){return dbxOrdner(k,dbxMonatName(k),'',dbxZahlText(m[k],'Bericht','Berichte'),{blatt:true,gruppe:k==='ohne'?'Ohne Datum':k.substring(0,4),ns:k,s:[m[k]]});})};
+  }
+  if(p.length===2)return dbxBerOrdner(dbxMonatName(p[1]),bs.filter(function(b){return (String(b.datum||'').substring(0,7)||'ohne')===p[1];}),idx,true);
+  return dbxBerichtSatz(p[2]);
+}
+async function dbxAnsichtProjekt(p){
+  var ps=await dbxProjekte(),bs=await dbxBerichte(),idx=dbxProjIdx(ps);
+  if(p.length===1)return {typ:'proj',titel:'Projekte',spalten:[{t:'Berichte',b:74,p:2,num:true,ab:true,eng:'#\u00A0Berichte'},{t:'Lieferscheine',b:98,p:3,num:true,ab:true,eng:'#\u00A0Lieferscheine'},{t:'Letzter Bericht',b:112,p:1,ab:true,eng:'zuletzt\u00A0#'}],
+    zeilen:dbxProjZeilen(ps,bs),gruppen:true,gruppenFest:true,suchText:'Projekt suchen ...',leer:'Keine Projekte.'};
+  var key=p[1],pr=idx.id[key]||null,meine=bs.filter(function(b){return dbxProjKey(b,idx)===key;});
+  if(p.length===2){
+    var lief=dbxLiefZeilen(meine,idx,false).length,mae=dbxMangelZeilen(meine,idx).length;
+    var t=await Promise.all([dbxSicher(dbxEintProjekt(key,pr)),dbxSicher(pr?dbxAuchIn(pr,idx):Promise.resolve([])),dbxSicher(pr?dbxLv(pr.id):Promise.resolve([]))]);
+    var tage={};(t[0].d||[]).forEach(function(e){tage[e.datum]=true;});
+    var z=[dbxOrdner('ber','Tagesberichte','',dbxZahlText(meine.length,'Bericht','Berichte'),{blatt:true}),
+      dbxOrdner('lief','Lieferscheine','',dbxZahlText(lief,'Lieferschein','Lieferscheine'),{blatt:true}),
+      dbxOrdner('eint','Einteilung','',t[0].ok?dbxZahlText(Object.keys(tage).length,'Tag','Tage'):dbxInhaltText(t[0]),{blatt:true})];
+    if(mae)z.push(dbxOrdner('mangel','Maengel','',dbxZahlText(mae,'Eintrag','Eintraege'),{blatt:true}));
+    if(!t[1].ok||t[1].d.length)z.push(dbxOrdner('auch','Weitere Berichte mit dieser Baustelle','Unter einem anderen Projekt abgelegt, enthalten aber Zeiten, Geraete oder Schritte von hier',t[1].ok?dbxZahlText(t[1].d.length,'Bericht','Berichte'):dbxInhaltText(t[1]),{blatt:true}));
+    if(!t[2].ok||t[2].d.length)z.push(dbxOrdner('lv','LV-Positionen','',t[2].ok?dbxZahlText(t[2].d.length,'Position','Positionen'):dbxInhaltText(t[2]),{blatt:true}));
+    if(pr)z.push({art:'datei',ico:'satz',ziel:'daten',name:'Projektdaten',sub:'Nummer, Fahrzeit, Plan-Stunden, Leistungen',w:[''],s:[''],such:'projektdaten'});
+    return {typ:'projekt',titel:dbxProjName(key,idx),spalten:DBX_SP_INHALT,zeilen:z};
+  }
+  if(p[2]==='ber')return p.length>3?dbxBerichtSatz(p[3]):dbxBerOrdner('Tagesberichte',meine,idx,false);
+  if(p[2]==='lief')return p.length>3?dbxLiefSatz(p[3]):dbxLiefOrdner(meine,false);
+  if(p[2]==='auch')return p.length>3?dbxBerichtSatz(p[3]):dbxBerOrdner('Weitere Berichte mit dieser Baustelle',await dbxAuchIn(pr,idx),idx,true);
+  if(p[2]==='mangel')return p.length>3?dbxMangelSatz(p[3]):{typ:'mangel',titel:'Maengel',spalten:[{t:'Datum',b:112,p:1,l:false,ab:true},{t:'Eingegeben von',b:150,p:2,l:false}],zeilen:dbxMangelZeilen(meine,idx),gruppen:true,leer:'Keine Maengel eingetragen.'};
+  if(p[2]==='lv')return p.length>3?dbxTabSatz('lv_positionen',p[3],await dbxLv(key)):dbxTabOrdner('lv_positionen','LV-Positionen',await dbxLv(key));
+  if(p[2]==='eint'){
+    var er=await dbxEintProjekt(key,pr);
+    return p.length>3?dbxEintTag(p[3],er.filter(function(e){return e.datum===p[3];}),key):dbxEintTageOrdner('Einteilung',er,null);
+  }
+  if(p[2]==='daten'&&pr)return {typ:'satz',titel:'Projektdaten',html:dbxKopfHtml(dbxProjName(key,idx),pr.aktiv===false?'Archiviertes Projekt':'Aktives Projekt','')+dbxFelder(pr,[{t:'Projekt',f:['nr','name','kategorie','aktiv','fahrzeit_min','erstellt_am']},{t:'Planung',f:['plan_stunden','plan_start','plan_ende','auftragssumme','leitmenge','leitmenge_eh']},{t:'Leistungen',f:['leistungen']}])};
+  throw new Error('Unbekannter Ordner');
+}
+function dbxLv(pid){return dbxDaten('lv:'+pid,function(){return dbxLade('lv_positionen','*',function(q){return q.eq('projekt_id',pid);},['sort','pos_nr','id']);});}
+// Berichte, deren Hauptprojekt ein anderes ist, in denen dieses Projekt aber vorkommt (z.B. alte Berichte mit zwei Baustellen)
+async function dbxAuchIn(pr,idx){
+  var ids=await dbxDaten('auch:'+pr.id,async function(){
+    var treffer=await Promise.all(['zeit_rows','mach_rows','steps','zusatz_projekte'].map(function(f){
+      return dbxLade(tblBerichte(),'id',function(q){return q.contains(f,JSON.stringify([{projektId:pr.id}]));});
+    }));
+    var m={};treffer.forEach(function(l){l.forEach(function(b){m[b.id]=true;});});
+    return m;
+  });
+  return (await dbxBerichte()).filter(function(b){return ids[b.id]&&dbxProjKey(b,idx)!==pr.id;});
+}
+
+// ---- Einteilung ----
+async function dbxEintProjekt(key,pr){
+  if(key==='ohne')return [];
+  return dbxDaten('eintp:'+key,async function(){
+    var ord=['-datum','reihenfolge','id'];
+    if(!pr)return dbxLade('einteilungen','*',function(q){return q.eq('projekt_nr',String(key).substring(3));},ord);
+    var r=await Promise.all([dbxLade('einteilungen','*',function(q){return q.eq('projekt_id',pr.id);},ord),
+      pr.nr?dbxLade('einteilungen','*',function(q){return q.is('projekt_id',null).eq('projekt_nr',pr.nr);},ord):Promise.resolve([])]);
+    return r[0].concat(r[1]);
+  });
+}
+function dbxEintMonat(m){
+  return dbxDaten('eintm:'+m,function(){
+    var p=m.split('-'),ende=new Date(Date.UTC(parseInt(p[0],10),parseInt(p[1],10),0)).getUTCDate();
+    return dbxLade('einteilungen','*',function(q){return q.gte('datum',m+'-01').lte('datum',m+'-'+(ende<10?'0':'')+ende);},['datum','reihenfolge','id']);
+  });
+}
+// Monate mit Einteilung: aus dem Import-Verlauf, dazu zur Sicherheit erster und letzter Tag der Einteilungen selbst
+async function dbxEintMonate(){
+  return dbxDaten('eintmonate',async function(){
+    var imp=await dbxImporte(),m={};
+    var dazu=function(d){if(!d)return;var k=String(d).substring(0,7);if(!m[k])m[k]={};m[k][d]=true;};
+    imp.forEach(function(i){dazu(i.datum);});
+    var r=await Promise.all([true,false].map(function(auf){return sb.from('einteilungen').select('datum').order('datum',{ascending:auf}).limit(1);}));
+    r.forEach(function(x){if(x.error)throw new Error('Tabelle einteilungen: '+(x.error.message||'Datenbankfehler'));(x.data||[]).forEach(function(e){dazu(e.datum);});});
+    return m;
+  });
+}
+// Reine Funktion: Zeilen der Einteilung je Baustelle zusammenfassen (wie im Reiter Einteilung)
+function dbxEintGruppen(rows){
+  var m={},l=[];
+  (rows||[]).forEach(function(e){
+    var k=e.datum+'|'+e.reihenfolge+'|'+(e.baustelle_text||'')+'|'+(e.projekt_id||e.projekt_nr||''),g=m[k];
+    if(!g){g=m[k]={z:e,typ:e.typ||'baustelle',pers:[],ger:[]};l.push(g);}
+    if(!g.ger.length&&Array.isArray(e.geraete))g.ger=e.geraete;
+    if(e.mitarbeiter_id||e.alias_roh)g.pers.push(e);
+  });
+  return l;
+}
+function dbxEintFahrzeuge(g){
+  if(g.ger.length)return g.ger.map(function(x){return x?(x.kfz?x.kfz+(x.bez?' ('+x.bez+')':''):((x.nr?x.nr+' ':'')+(x.bez||'')).trim()):'';}).filter(Boolean).join(', ');
+  return g.z.fahrzeug_nr||'';
+}
+function dbxEintTageOrdner(titel,rows,imp){
+  var tage={},reihe=[],letzter={};
+  (rows||[]).forEach(function(e){if(!tage[e.datum]){tage[e.datum]=[];reihe.push(e.datum);}tage[e.datum].push(e);});
+  (imp||[]).forEach(function(i){if(!letzter[i.datum])letzter[i.datum]=i;if(!tage[i.datum]){tage[i.datum]=[];reihe.push(i.datum);}});
+  reihe.sort().reverse();
+  var sp=imp?[{t:'Baustellen',b:86,p:1,num:true,eng:'#\u00A0Baustellen'},{t:'Personen',b:78,p:2,num:true,eng:'#\u00A0Personen'},{t:'Abwesend',b:80,p:3,num:true,eng:'#\u00A0abwesend'},{t:'Gespeichert',b:128,p:4,ab:true,eng:false}]:[{t:'Personen',b:78,p:1,num:true,eng:'#\u00A0Personen'},{t:'Verantwortlich',b:140,p:2,l:false}];
+  return {typ:imp?'tage':'ptage',titel:titel,spalten:sp,gruppen:!imp,leer:'Keine Einteilung gespeichert.',suchText:'Datum suchen ...',
+    zeilen:reihe.map(function(d){
+      var g=dbxEintGruppen(tage[d]),bau=g.filter(function(x){return x.typ!=='abwesenheit';}),per={},abw=0;
+      bau.forEach(function(x){x.pers.forEach(function(e){per[e.mitarbeiter_id||('a:'+e.alias_roh)]=true;});});
+      g.forEach(function(x){if(x.typ==='abwesenheit')abw+=x.pers.length;});
+      var n=Object.keys(per).length,i=letzter[d],ver=bau.map(function(x){return x.z.verantwortlich||'';}).filter(function(v,ix,a){return v&&a.indexOf(v)===ix;}).join(', ');
+      return {art:'datei',ico:'tag',ziel:d,name:archDatum(d),sub:g.length?'':'keine Zeilen mehr gespeichert (geloescht oder ersetzt)',gruppe:dbxMonatName(d),ns:d,blass:!g.length,
+        w:imp?[String(bau.length),String(n),abw?String(abw):'',i?dbxZeit(i.importiert_am):'']:[String(n),ver],s:imp?[bau.length,n,abw,i?i.importiert_am:'']:[n,ver],such:dbxNorm(archDatum(d)+' '+d+' '+ver)};
+    })};
+}
+async function dbxAnsichtEinteilung(p){
+  if(p.length===1){
+    var m=await dbxEintMonate(),reihe=Object.keys(m).sort().reverse();
+    return {typ:'monate',titel:'Einteilungen',spalten:DBX_SP_INHALT,gruppenFest:true,leer:'Noch keine Einteilung gespeichert.',
+      zeilen:reihe.map(function(k){var n=Object.keys(m[k]).length;return dbxOrdner(k,dbxMonatName(k),'',dbxZahlText(n,'Tag','Tage'),{blatt:true,gruppe:k.substring(0,4),ns:k,s:[n]});})};
+  }
+  var rows=await dbxEintMonat(p[1]);
+  if(p.length===2)return dbxEintTageOrdner(dbxMonatName(p[1]),rows,(await dbxImporte()).filter(function(i){return String(i.datum).substring(0,7)===p[1];}));
+  return dbxEintTag(p[2],rows.filter(function(e){return e.datum===p[2];}),null);
+}
+// Ein Tag: je Baustelle eine Karte. projKey gesetzt = nur diese Baustelle (aus dem Projektordner)
+async function dbxEintTag(tag,rows,projKey){
+  var leute=await dbxLeuteMap(),idx=dbxProjIdx(await dbxProjekte()),a={typ:'satz',titel:archDatum(tag),spruenge:[]};
+  var pers=function(e){
+    var n=e.mitarbeiter_id?leute[e.mitarbeiter_id]:null;
+    return n?_dfEsc(n):'<span class="dbx-rot" title="Name nicht zugeordnet">'+_dfEsc(e.alias_roh||'?')+' (?)</span>';
+  };
+  var gr=dbxEintGruppen(rows),bau=gr.filter(function(g){return g.typ!=='abwesenheit';}),abw=gr.filter(function(g){return g.typ==='abwesenheit';});
+  var h=dbxKopfHtml('Einteilung '+archDatum(tag),dbxZahlText(bau.length,'Baustelle / Aufgabe','Baustellen / Aufgaben'),projKey?dbxSprung(a,['eint',tag.substring(0,7),tag],'Ganzen Tag ansehen'):'');
+  if(!gr.length)h+='<div class="dbx-hinweis">Fuer diesen Tag sind keine Zeilen mehr gespeichert.</div>';
+  h+='<div class="dbx-karten">'+bau.map(function(g){
+    var z=g.z,key=dbxProjKey(z,idx),fz=dbxEintFahrzeuge(g);
+    var kv=[['Start',z.startzeit],['Fahrzeit',z.fahrzeit_min?z.fahrzeit_min+' min':''],['Verantwortlich',z.verantwortlich],['Fahrzeuge / Geraete',fz],['Transporte',z.transporte]].filter(function(x){return x[1];});
+    return '<div class="dbx-karte"><div class="dbx-karte-t">'+_dfEsc(z.baustelle_text||dbxProjName(key,idx))+'</div>'+
+      (key!=='ohne'?'<div class="dbx-karte-p">'+_dfEsc(z.projekt_nr||dbxProjName(key,idx))+(projKey?'':' '+dbxSprung(a,['proj',key],'Projektordner'))+'</div>':'')+
+      '<div class="dbx-karte-l">'+(g.pers.length?g.pers.map(pers).join(' \u00B7 '):'<span class="dbx-leer">niemand eingeteilt</span>')+'</div>'+
+      (kv.length?'<div class="dbx-karte-k">'+kv.map(function(x){return '<span>'+_dfEsc(x[0])+':</span> '+_dfEsc(x[1]);}).join('<br>')+'</div>':'')+'</div>';
+  }).join('')+'</div>';
+  if(abw.length)h+='<div class="dbx-abschnitt">Abwesend</div><div class="dbx-feldbox">'+abw.map(function(g){
+    return g.pers.map(function(e){var gd=e.grund||g.z.baustelle_text||'';return pers(e)+(gd?' <span class="dbx-leer">('+_dfEsc(gd)+')</span>':'');}).join(' \u00B7 ');}).filter(Boolean).join(' \u00B7 ')+'</div>';
+  if(!projKey){
+    var im=(await dbxImporte()).filter(function(i){return i.datum===tag;});
+    if(im.length)h+='<div class="dbx-abschnitt">Gespeichert</div>'+dbxUnterTabelle('',im.map(function(i){return {Wann:dbxZeit(i.importiert_am),Von:i.importiert_von,Datei:i.dateiname,Zeilen:i.zeilen_gesamt,Offen:i.zeilen_offen};}));
+  }
+  a.html=h;
+  return a;
+}
+
+// ---- Tabellen-Ordner (Stammdaten, Werkstatt, Ausbildung, Rest) ----
+async function dbxAnsichtTabellen(p){
+  var g=DBX_GRUPPEN[p[0]];
+  if(p.length===1){
+    var tab=g.t.filter(function(t){return !(t==='berichte_test'&&TESTMODUS);});
+    var n=await Promise.all(tab.map(function(t){
+      var f=null;
+      if(t==='rueckfragen')f=function(q){return q.eq('test',TESTMODUS);};
+      if(t==='bericht_aenderungen')f=function(q){return q.eq('tabelle',tblBerichte());};
+      return dbxSicher(dbxAnzahl(t,f));
+    }));
+    var z=tab.map(function(t,i){
+      return dbxOrdner(t,DBX_TAB[t].n,p[0]==='rest'?t:'',dbxInhaltText(n[i],'Eintrag','Eintraege'),{blatt:true,anz:n[i].ok?n[i].d:1,blass:n[i].ok&&n[i].d<1,s:[n[i].ok?n[i].d:-2]});
+    });
+    var fehlt=z.filter(function(x){return x.anz<0;}).map(function(x){return x.ziel;});
+    if(fehlt.length)console.info('Datenbank-Ansicht: diese Tabellen gibt es hier nicht: '+fehlt.join(', '));
+    z=z.filter(function(x){return x.anz>=0;});
+    if(p[0]==='rest')z=z.filter(function(x){return x.anz>0;}).concat(z.filter(function(x){return x.anz===0;}));
+    return {typ:'tabellen',titel:g.n,spalten:DBX_SP_INHALT,zeilen:z};
+  }
+  var t=p[1];
+  if(!DBX_TAB[t])throw new Error('Unbekannter Ordner');
+  if(t==='rueckfragen')return p.length>2?dbxRueckfrageSatz(p[2]):dbxRueckfragenOrdner();
+  if(t==='bericht_aenderungen')return p.length>2?dbxAenderungSatz(p[2]):dbxAenderungenOrdner();
+  if(t==='geraete')return p.length>2?dbxGeraetSatz(p[2]):dbxGeraeteOrdner();
+  if(p.length>2)return dbxTabSatz(t,p[2],null);
+  return dbxTabOrdner(t,DBX_TAB[t].n,await dbxTabelle(t));
+}
+async function dbxLeuteMap(){var m={};(await dbxLeute()).forEach(function(x){m[x.id]=x.name||('#'+x.mitarbeiter_nr);});return m;}
+// Namen zu IDs (Projekt, Mitarbeiter) fuer Anzeige und Suche
+async function dbxNamen(){
+  var r=await Promise.all([dbxLeuteMap(),dbxProjekte()]);
+  return {leute:r[0],idx:dbxProjIdx(r[1])};
+}
+function dbxText(feld,v,namen){
+  if(dbxLeer(v))return '';
+  if(v===true)return 'Ja';
+  if(v===false)return 'Nein';
+  if(typeof v==='number')return v.toLocaleString('de-DE',{maximumFractionDigits:3});
+  if(typeof v==='string'){
+    if(namen&&/(^|_)mitarbeiter_id$/.test(feld)&&namen.leute[v])return namen.leute[v];
+    if(namen&&(feld==='projekt_id'||feld==='projektId')&&namen.idx.id[v])return dbxProjName(v,namen.idx);
+    if(/^\d{4}-\d{2}-\d{2}$/.test(v))return fmtD(v);
+    if(/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/.test(v))return dbxZeit(v);
+    if(/^\d{2}:\d{2}:\d{2}$/.test(v))return v.substring(0,5);
+    if(feld==='rolle'&&DBX_ROLLE[v])return DBX_ROLLE[v];
+    if(v.indexOf('data:image/')===0)return '(Bild)';
+    return v;
+  }
+  if(Array.isArray(v))return v.map(function(x){return dbxText(feld,x,namen);}).filter(Boolean).join(', ');
+  if(v.name!==undefined&&v.stunden!==undefined)return (v.name||'?')+(v.stunden?' ('+String(v.stunden).replace('.',',')+' h)':'');
+  return Object.keys(v).filter(function(k){return !dbxLeer(v[k]);}).map(function(k){return (DBX_FELD[k]||k)+': '+dbxText(k,v[k],namen);}).join('; ');
+}
+async function dbxTabOrdner(t,titel,rows){
+  var c=DBX_TAB[t],namen=await dbxNamen(),idf=c.idf||'id';
+  var hatInaktiv=rows.some(function(r){return r.aktiv===false;});
+  var zeilen=rows.map(function(r){
+    var f=function(l){return (l||[]).map(function(k){return dbxText(k,r[k],namen);}).filter(Boolean);};
+    var name=f(c.titel).join(' ')||'(ohne Bezeichnung)',sub=f(c.sub).join(' \u00B7 ');
+    return {art:'datei',ico:c.ico||'satz',ziel:String(r[idf]),name:name,sub:sub.length>160?sub.substring(0,160)+' ...':sub,gruppe:hatInaktiv?(r.aktiv===false?'Nicht mehr aktiv':'Aktiv'):'',blass:r.aktiv===false,
+      w:c.sp.map(function(s){return dbxText(s[0],r[s[0]],namen);}),s:c.sp.map(function(s){var v=r[s[0]];return typeof v==='number'||typeof v==='boolean'?v:(/_id$/.test(s[0])?dbxText(s[0],v,namen):v);}),
+      such:dbxNorm([name,sub].concat(c.sp.map(function(s){return dbxText(s[0],r[s[0]],namen);})).join(' '))};
+  });
+  if(hatInaktiv)zeilen=zeilen.filter(function(z){return z.gruppe==='Aktiv';}).concat(zeilen.filter(function(z){return z.gruppe!=='Aktiv';}));
+  return {typ:'t:'+t,titel:titel,spalten:c.sp.map(function(s,i){return {t:s[1],b:s[2],p:i+1,num:/menge|punkte|stunden|kilometer|zeilen|satz|kosten|_h$|^gp$/.test(s[0]),ab:/_am$|datum|start|ende/.test(s[0])};}),
+    zeilen:zeilen,gruppen:hatInaktiv,gruppenFest:hatInaktiv,leer:'Dieser Ordner ist leer.'};
+}
+async function dbxTabSatz(t,id,rows){
+  var c=DBX_TAB[t],idf=c.idf||'id',r=null;
+  if(c.voll||t==='berichte_test'){
+    var q=await sb.from(t).select('*').eq('id',id).maybeSingle();
+    if(q.error)throw new Error('Tabelle '+t+': '+(q.error.message||'Datenbankfehler'));
+    r=q.data;
+  }else r=(rows||await dbxTabelle(t)).find(function(x){return String(x[idf])===String(id);});
+  if(!r)throw new Error('Eintrag nicht (mehr) vorhanden');
+  var namen=await dbxNamen();
+  var titel=(c.titel||[]).map(function(k){return dbxText(k,r[k],namen);}).filter(Boolean).join(' ')||DBX_TAB[t].n;
+  return {typ:'satz',titel:titel,html:dbxKopfHtml(titel,DBX_TAB[t].n,'')+dbxFelder(r,c.felder||[],namen,t==='berichte_test'?{lab:DBX_FELD_BER}:null)};
+}
+
+// ---- Rueckfragen, Korrekturen, Geraete ----
+async function dbxBerichtMap(){var m={};(await dbxBerichte()).forEach(function(b){m[b.id]=b;});return m;}
+async function dbxRueckfragenOrdner(){
+  var rows=await dbxTabelle('rueckfragen');
+  rows=rows.slice().sort(function(a,b){return String(b.erstellt_am).localeCompare(String(a.erstellt_am));});
+  return {typ:'rf',titel:DBX_TAB.rueckfragen.n,spalten:[{t:'Von',b:140,p:2},{t:'An',b:140,p:3},{t:'Stand',b:88,p:4,l:false},{t:'Geschrieben',b:128,p:1,l:false,ab:true}],gruppen:true,leer:'Keine Rueckfragen gespeichert.',
+    zeilen:rows.map(function(r){
+      var art=(typeof RF_TYP!=='undefined'&&RF_TYP[r.typ])||r.typ||'Nachricht';
+      return {art:'datei',ico:'satz',ziel:String(r.id),name:art,sub:r.text||'',gruppe:dbxMonatName(r.erstellt_am),w:[r.von_name||'--',r.an_name||'--',r.erledigt?dbxChip('erledigt','gruen'):dbxChip('offen','rot'),dbxZeit(r.erstellt_am)],
+        s:[r.von_name||'',r.an_name||'',r.erledigt?1:0,r.erstellt_am||''],such:dbxNorm([art,r.text,r.von_name,r.an_name,r.bericht_projekt,fmtD(r.bericht_datum)].join(' '))};
+    })};
+}
+function dbxZumBericht(a,bericht,idx){return bericht?dbxSprung(a,['proj',dbxProjKey(bericht,idx),'ber',String(bericht.id)],'Zum Tagesbericht'):'<span class="dbx-leer">Der Bericht dazu ist nicht mehr vorhanden</span>';}
+async function dbxRueckfrageSatz(id){
+  var r=(await dbxTabelle('rueckfragen')).find(function(x){return String(x.id)===String(id);});
+  if(!r)throw new Error('Eintrag nicht (mehr) vorhanden');
+  var bm=await dbxBerichtMap(),namen=await dbxNamen(),a={typ:'satz',spruenge:[]};
+  a.titel=(typeof RF_TYP!=='undefined'&&RF_TYP[r.typ])||r.typ||'Nachricht';
+  a.html=dbxKopfHtml(a.titel,'Zum Bericht vom '+fmtD(r.bericht_datum)+(r.bericht_projekt?' \u00B7 '+r.bericht_projekt:''),dbxZumBericht(a,bm[r.bericht_id],namen.idx))+
+    dbxFelder(r,[{t:'Nachricht',f:['text','von_name','an_name','erstellt_am','erledigt','erledigt_am']}],namen);
+  return a;
+}
+async function dbxAenderungenOrdner(){
+  var rows=await dbxTabelle('bericht_aenderungen'),bm=await dbxBerichtMap(),idx=dbxProjIdx(await dbxProjekte());
+  rows=rows.slice().sort(function(a,b){return String(b.geaendert_am).localeCompare(String(a.geaendert_am));});
+  return {typ:'aend',titel:DBX_TAB.bericht_aenderungen.n,spalten:[{t:'Geaendert von',b:150,p:1,l:false},{t:'Wann',b:128,p:2,l:false,ab:true}],gruppen:true,leer:'Keine Korrekturen gespeichert.',
+    zeilen:rows.map(function(r){
+      var b=bm[r.bericht_id],was=Object.keys(r.aenderungen||{}).filter(function(k){return AEND_OHNE.indexOf(k)<0;}).map(function(k){return AEND_FELD[k]||DBX_FELD[k]||k;}).join(', ')||'Aenderung';
+      var zu=b?'Bericht '+archDatum(b.datum)+' von '+(b.mitarbeiter_name||'--')+' \u00B7 '+dbxProjName(dbxProjKey(b,idx),idx):'Bericht nicht mehr vorhanden';
+      return {art:'datei',ico:'satz',ziel:String(r.id),name:was,sub:zu,gruppe:dbxMonatName(r.geaendert_am),w:[r.von_name||'--',dbxZeit(r.geaendert_am)],s:[r.von_name||'',r.geaendert_am||''],such:dbxNorm([was,zu,r.von_name,r.grund].join(' '))};
+    })};
+}
+function dbxAenderungHtml(r){
+  var z=aendZeilen(r.aenderungen||{});
+  return '<div class="dbx-feldbox"><div class="dbx-leer">'+_dfEsc(aendKopf(r))+(r.grund?' \u00B7 Grund: '+_dfEsc(r.grund):'')+'</div>'+(z.length?z.map(function(x){return '<div class="dbx-aend">'+_dfEsc(x)+'</div>';}).join(''):'<div class="dbx-aend">Nur technische Felder geaendert</div>')+'</div>';
+}
+async function dbxAenderungSatz(id){
+  var r=(await dbxTabelle('bericht_aenderungen')).find(function(x){return String(x.id)===String(id);});
+  if(!r)throw new Error('Eintrag nicht (mehr) vorhanden');
+  var bm=await dbxBerichtMap(),idx=dbxProjIdx(await dbxProjekte()),b=bm[r.bericht_id],a={typ:'satz',titel:'Korrektur '+dbxZeit(r.geaendert_am),spruenge:[]};
+  a.html=dbxKopfHtml('Korrektur durch das Buero',b?'Bericht '+archDatum(b.datum)+' von '+(b.mitarbeiter_name||'--'):'',dbxZumBericht(a,b,idx))+dbxAenderungHtml(r);
+  return a;
+}
+// Geraete-Ausleihe: Namen nur, solange das Geraet draussen ist - keine Liste je Person (Entscheidung 26.11.2026)
+function dbxAusleihen(){return dbxDaten('ausl',function(){return dbxLade('geraete_ausleihen','id,geraet_id,ziel_typ,mitarbeiter_name,fahrzeug_text,notiz,ausgegeben_am,zurueck_am',null,['-ausgegeben_am','id']);});}
+function dbxWo(x){if(!x)return '';return x.ziel_typ==='fahrzeug'?'Fahrzeug '+(x.fahrzeug_text||'?'):(x.zurueck_am?'Person':(x.mitarbeiter_name||'Person'));}
+async function dbxGeraeteOrdner(){
+  var r=await Promise.all([dbxTabelle('geraete'),dbxAusleihen()]),offen={};
+  r[1].forEach(function(x){if(!x.zurueck_am)offen[x.geraet_id]=x;});
+  var z=r[0].slice().sort(function(a,b){return String(a.inv_nr).localeCompare(String(b.inv_nr),'de',{numeric:true});}).map(function(g){
+    var o=offen[g.id];
+    return {art:'datei',ico:'satz',ziel:String(g.id),name:(g.inv_nr||'')+' '+(g.bezeichnung||''),sub:[g.kategorie,g.notiz].filter(Boolean).join(' \u00B7 '),gruppe:g.aktiv===false?'Ausgemustert':'In Betrieb',blass:g.aktiv===false,
+      w:[o?dbxWo(o):'in der Werkstatt',o?dbxZeit(o.ausgegeben_am):''],s:[o?dbxWo(o):'',o?o.ausgegeben_am:''],such:dbxNorm([g.inv_nr,g.bezeichnung,g.kategorie,g.notiz].join(' '))};
+  });
+  z=z.filter(function(x){return x.gruppe==='In Betrieb';}).concat(z.filter(function(x){return x.gruppe!=='In Betrieb';}));
+  return {typ:'geraete',titel:DBX_TAB.geraete.n,spalten:[{t:'Wo',b:190,p:1,l:false},{t:'Seit',b:128,p:2,ab:true}],zeilen:z,gruppen:true,gruppenFest:true,suchText:'Nummer oder Bezeichnung ...',leer:'Keine Geraete angelegt.'};
+}
+async function dbxGeraetSatz(id){
+  var r=await Promise.all([dbxTabelle('geraete'),dbxAusleihen()]),g=r[0].find(function(x){return String(x.id)===String(id);});
+  if(!g)throw new Error('Eintrag nicht (mehr) vorhanden');
+  var l=r[1].filter(function(x){return String(x.geraet_id)===String(id);});
+  return {typ:'satz',titel:((g.inv_nr||'')+' '+(g.bezeichnung||'')).trim(),html:dbxKopfHtml(((g.inv_nr||'')+' '+(g.bezeichnung||'')).trim(),'Werkstatt-Geraet','')+dbxFelder(g,[])+
+    '<div class="dbx-abschnitt">Ausgaben</div>'+(l.length?dbxUnterTabelle('',l.map(function(x){return {Ausgegeben:dbxZeit(x.ausgegeben_am),An:dbxWo(x),Zurueck:x.zurueck_am?dbxZeit(x.zurueck_am):'noch draussen',Notiz:x.notiz};})):'<div class="dbx-feldbox dbx-leer">Noch nie ausgegeben</div>')+
+    '<div class="dbx-klein">Nach der Rueckgabe steht hier kein Name mehr.</div>'};
+}
+
+// ---- Einzelne Datensaetze ----
+function dbxSprung(a,pfad,text){a.spruenge.push(pfad);return '<button class="btn dbx-knopf" '+tsAttr('dbxSpringe('+(a.spruenge.length-1)+')')+'>'+_dfEsc(text)+'</button>';}
+function dbxSpringe(i){var p=_dbx.akt&&_dbx.akt.spruenge&&_dbx.akt.spruenge[i];if(p)dbxGehe(p);}
+function dbxKopfHtml(titel,unter,knoepfe){
+  return '<div class="dbx-satz-kopf"><div class="dbx-satz-t">'+_dfEsc(titel)+'</div>'+(unter?'<div class="dbx-satz-u">'+_dfEsc(unter)+'</div>':'')+(knoepfe?'<div class="dbx-knoepfe">'+knoepfe+'</div>':'')+'</div>';
+}
+function dbxPdfKnoepfe(b){
+  return '<button class="btn btn-p dbx-knopf" '+tsAttr('dbxAktPdf()')+'>Bericht als PDF ansehen</button>'+
+    (/^https?:\/\//i.test(b.pdf_url||'')?'<a class="btn btn-sky dbx-knopf" href="'+_dfEsc(b.pdf_url)+'" target="_blank" rel="noopener">Gesendetes PDF'+(b.foto_count?' mit '+dbxZahlText(b.foto_count,'Foto','Fotos'):'')+' (Drive) &#x279A;</a>':'');
+}
+function dbxAktPdf(){if(_dbx.akt&&_dbx.akt.bericht)pdfAnsehen(_dbx.akt.bericht,[_dbx.akt.bericht]);}
+// Werte fuer die Anzeige: Bilder und Links als solche, Listen als kleine Tabelle, alles andere als Text (immer maskiert)
+function dbxWertHtml(feld,v,namen){
+  if(typeof v==='string'){
+    if(/^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+\/=\s]+$/.test(v))return '<img class="dbx-bild" src="'+_dfEsc(v)+'" alt="'+_dfEsc(DBX_FELD[feld]||feld)+'">';
+    if(/^https?:\/\//i.test(v))return '<a class="dbx-link" href="'+_dfEsc(v)+'" target="_blank" rel="noopener">oeffnen &#x279A;</a>';
+  }
+  if(Array.isArray(v)&&v.some(function(x){return x&&typeof x==='object';}))return dbxUnterTabelle(feld,v,namen);
+  return _dfEsc(dbxText(feld,v,namen)).replace(/\n/g,'<br>');
+}
+// Liste von Objekten als Tabelle: bekannte Spalten zuerst, unbekannte dahinter, ganz leere Spalten weg
+function dbxUnterTabelle(feld,liste,namen){
+  var l=dbxListe(liste).filter(function(x){return x&&typeof x==='object'&&!(feld==='lieferungen'&&!dbxLiefVoll(x));}),def=DBX_UNTER[feld]||[],lab={},sp=def.map(function(d){lab[d[0]]=d[1];return d[0];});
+  l.forEach(function(x){Object.keys(x).forEach(function(k){if(sp.indexOf(k)<0&&k!=='lvId'&&!(k==='projektId'&&lab.projektNr))sp.push(k);});});
+  sp=sp.filter(function(k){return l.some(function(x){return !dbxLeer(x[k]);});});
+  if(!l.length||!sp.length)return '<div class="dbx-feldbox dbx-leer">keine Angaben</div>';
+  return '<div class="dbx-tabw"><table class="dbx-tab"><thead><tr>'+sp.map(function(k){return '<th>'+_dfEsc(lab[k]||DBX_FELD[k]||k)+'</th>';}).join('')+'</tr></thead><tbody>'+
+    l.map(function(x){return '<tr>'+sp.map(function(k){return '<td>'+_dfEsc(dbxText(k,x[k],namen)).replace(/\n/g,'<br>')+'</td>';}).join('')+'</tr>';}).join('')+'</tbody></table></div>';
+}
+// Alle Felder eines Datensatzes: erst die genannten Gruppen, dann der Rest, am Ende leere und technische Felder.
+// Passwort-Felder werden nie gezeigt.
+// opt.technisch = Felder nur unter "Technische Angaben", opt.lab = abweichende Beschriftung
+function dbxFelder(r,gruppen,namen,opt){
+  namen=namen||null;opt=opt||{};
+  var lab=function(k){return (opt.lab&&opt.lab[k])||DBX_FELD[k]||k;};
+  var nie={passwort_hash:1},doppelt=opt.technisch||[],tech=function(k){return k==='id'||k==='pdf_drive_id'||/_id$/.test(k);},gezeigt={},h='',leer=[];
+  var istTab=function(v){return Array.isArray(v)&&v.some(function(x){return x&&typeof x==='object';});};
+  var gruppe=function(titel,felder){
+    var kv='',tab='';
+    felder.forEach(function(k){
+      if(gezeigt[k]||nie[k]||doppelt.indexOf(k)>=0||!(k in r))return;
+      gezeigt[k]=true;
+      if(dbxLeer(r[k])){leer.push(lab(k));return;}
+      if(k==='bilder'&&typeof bilderHTML==='function')tab+='<div class="dbx-abschnitt">Bilder</div>'+bilderHTML(r[k]);
+      else if(istTab(r[k]))tab+='<div class="dbx-abschnitt">'+_dfEsc(lab(k))+'</div>'+dbxWertHtml(k,r[k],namen);
+      else kv+='<div class="dbx-f'+(dbxText(k,r[k],namen).length>70?' breit':'')+'"><div class="dbx-fl">'+_dfEsc(lab(k))+'</div><div class="dbx-fw">'+dbxWertHtml(k,r[k],namen)+'</div></div>';
+    });
+    if(kv)h+=(titel?'<div class="dbx-abschnitt">'+_dfEsc(titel)+'</div>':'')+'<div class="dbx-feldbox dbx-felder">'+kv+'</div>';
+    h+=tab;
+  };
+  (gruppen||[]).forEach(function(g){gruppe(g.t,g.f);});
+  // Verweise auf Mitarbeiter/Projekt mit Namen zeigen, wenn sie noch nicht genannt sind
+  var rest=Object.keys(r).filter(function(k){return !gezeigt[k]&&doppelt.indexOf(k)<0&&(!tech(k)||(namen&&dbxText(k,r[k],namen)!==String(r[k])&&!dbxLeer(r[k])));});
+  gruppe((gruppen||[]).length?'Weitere Angaben':'',rest);
+  if(leer.length)h+='<div class="dbx-klein">Ohne Eintrag: '+_dfEsc(leer.join(', '))+'</div>';
+  var t=Object.keys(r).filter(function(k){return (tech(k)||doppelt.indexOf(k)>=0)&&!dbxLeer(r[k]);});
+  if(t.length)h+='<details class="dbx-tech"><summary>Technische Angaben</summary>'+t.map(function(k){return '<div>'+_dfEsc(k)+': '+_dfEsc(String(r[k]))+'</div>';}).join('')+'</details>';
+  return h;
+}
+async function dbxBerichtSatz(id){
+  var r=await Promise.all([sb.from(tblBerichte()).select('*').eq('id',id).maybeSingle(),dbxNamen(),
+    dbxSicher(dbxLade('rueckfragen','*',function(q){return q.eq('bericht_id',String(id)).eq('test',TESTMODUS);},['erstellt_am','id'])),
+    dbxSicher(dbxLade('bericht_aenderungen','*',function(q){return q.eq('bericht_id',String(id));},['geaendert_am','id']))]);
+  if(r[0].error)throw new Error('Bericht nicht ladbar: '+(r[0].error.message||'Datenbankfehler'));
+  var b=r[0].data,namen=r[1];
+  if(!b)throw new Error('Bericht nicht (mehr) vorhanden');
+  var pn=dbxProjName(dbxProjKey(b,namen.idx),namen.idx);
+  var a={typ:'satz',titel:archDatum(b.datum)+' '+(b.mitarbeiter_name||''),bericht:String(b.id),spruenge:[]};
+  var zeigen=Object.assign({},b,{projekt:pn});delete zeigen.projekt_nr; // Nummer steht schon im Projektnamen
+  a.html=dbxKopfHtml((DBX_ROLLE[b.rolle]||'Tagesbericht')+' '+archDatum(b.datum),pn+' \u00B7 eingegeben von '+(b.mitarbeiter_name||'--')+(b.mitarbeiter_nr?' (#'+b.mitarbeiter_nr+')':''),dbxPdfKnoepfe(b))+
+    dbxFelder(zeigen,[
+      {t:'Bericht',f:['datum','projekt','rolle','baustelle','mitarbeiter_name','mitarbeiter_nr','erstellt_am','bauleiter','bauherr','besucher','projektnr_intern']},
+      {t:'Arbeitszeit',f:['von','bis','pause_min','fahrzeit_min','fahrt_status','netto_arbeit_h','netto_gesamt_h','fahrer_begruendung']},
+      {t:'',f:['zeit_rows','mach_rows']},
+      {t:'Arbeiten',f:['taetigkeiten','taetigkeit_text','besonder','steps','lieferungen','mengen','lv_rows','maengel']},
+      {t:'Sonstiges',f:['naechstes','bemerkungen','wetter','temperatur','boden','nied_mm','foto_count','zusatz_projekte']},
+      {t:'Stand der Bearbeitung',f:['gesendet','pdf_url','abgenommen','abgenommen_von','abgenommen_am','pl_notiz','bh_freigegeben','bh_freigegeben_von','bh_freigegeben_am','rueckfrage_offen','unterschrift_mitarbeiter','abgenommen_sig']}
+    ],namen,{lab:DBX_FELD_BER,technisch:['mitarbeiter_id','projekt_id'].concat(b.rolle==='va'?['pause_min','fahrzeit_min','fahrt_status']:[])}); // VA: im Kopf nur Vorgabewerte, die echten Zeiten stehen je Person
+  if(!r[2].ok)a.html+='<div class="dbx-hinweis dbx-rot">Rueckfragen nicht lesbar: '+_dfEsc(r[2].fehler)+'</div>';
+  else if(r[2].d.length)a.html+='<div class="dbx-abschnitt">Rueckfragen zu diesem Bericht</div>'+dbxUnterTabelle('',r[2].d.map(function(x){return {Wann:dbxZeit(x.erstellt_am),Art:(typeof RF_TYP!=='undefined'&&RF_TYP[x.typ])||x.typ,Von:x.von_name,An:x.an_name,Text:x.text,Stand:x.erledigt?'erledigt':'offen'};}));
+  if(!r[3].ok)a.html+='<div class="dbx-hinweis dbx-rot">Korrekturen nicht lesbar: '+_dfEsc(r[3].fehler)+'</div>';
+  else if(r[3].d.length)a.html+='<div class="dbx-abschnitt">Korrekturen durch das Buero</div>'+r[3].d.map(dbxAenderungHtml).join('');
+  return a;
+}
+async function dbxTeilSatz(ziel,art){
+  var t=String(ziel).split(':'),b=(await dbxBerichtMap())[t[0]],i=parseInt(t[1],10),namen=await dbxNamen();
+  var x=b?dbxListe(b[art])[i]:null;
+  if(!x)throw new Error('Eintrag nicht (mehr) vorhanden');
+  return {b:b,x:x,key:dbxProjKey(b,namen.idx),pn:dbxProjName(dbxProjKey(b,namen.idx),namen.idx),namen:namen};
+}
+function dbxTeilFelder(art,x){
+  var def=DBX_UNTER[art],o={};
+  def.forEach(function(d){o[d[1]]=x[d[0]];});
+  Object.keys(x).forEach(function(k){if(!def.some(function(d){return d[0]===k;}))o[k]=x[k];});
+  return o;
+}
+async function dbxLiefSatz(ziel){
+  var t=await dbxTeilSatz(ziel,'lieferungen'),l=t.x,b=t.b,a={typ:'satz',titel:(l.firma||'Lieferschein')+(l.ls?' '+l.ls:''),bericht:String(b.id),spruenge:[]};
+  var zum=dbxZumBericht(a,b,t.namen.idx);
+  a.html=dbxKopfHtml('Lieferschein'+(l.ls?' '+l.ls:'')+(l.firma?' - '+l.firma:''),archDatum(b.datum)+' \u00B7 '+t.pn,zum+dbxPdfKnoepfe(b))+
+    dbxFelder(Object.assign(dbxTeilFelder('lieferungen',l),{'Geliefert am':b.datum,'Projekt':t.pn,'Eingegeben von':b.mitarbeiter_name,'Eingegangen':b.erstellt_am}),[],t.namen)+
+    '<div class="dbx-klein">Ein Foto des Lieferscheins steht - falls gemacht - nur im gesendeten PDF, nicht in der Datenbank.</div>';
+  return a;
+}
+async function dbxMangelSatz(ziel){
+  var t=await dbxTeilSatz(ziel,'maengel'),b=t.b,a={typ:'satz',titel:t.x.typ||'Mangel',bericht:String(b.id),spruenge:[]};
+  var zum=dbxZumBericht(a,b,t.namen.idx);
+  a.html=dbxKopfHtml(t.x.typ||'Mangel',archDatum(b.datum)+' \u00B7 '+t.pn,zum+dbxPdfKnoepfe(b))+
+    dbxFelder(Object.assign(dbxTeilFelder('maengel',t.x),{'Gemeldet am':b.datum,'Projekt':t.pn,'Eingegeben von':b.mitarbeiter_name}),[],t.namen);
+  return a;
+}
+
+// ══ Oberflaeche ══
+// Kachel im Hauptmenue. weiter=true: im selben Ordner bleiben (Rueckkehr aus der Korrektur eines Berichts)
+async function openDatenbank(weiter){
+  if(!istMasterUser){toast('Die Datenbank-Ansicht gibt es nur mit Vollzugriff','err');return;}
+  ['admin-screen','pl-screen','ausb-screen','br-screen','menu-screen'].forEach(function(id){var el=document.getElementById(id);if(el)el.style.display='none';});
+  var pfad=weiter?_dbx.pfad.slice():[],verlauf=weiter?_dbx.verlauf:[];
+  dbxLeeren();
+  _dbx.verlauf=verlauf;
+  document.getElementById('dbx-user-name').textContent=currentUser.name;
+  document.getElementById('db-screen').style.display='flex';
+  await dbxGehe(pfad,{neu:true});
+}
+function dbxOffen(){var el=document.getElementById('db-screen');return !!(el&&el.style.display&&el.style.display!=='none');}
+// Alles aus dem Speicher nehmen (Abmelden, erneutes Oeffnen, Neu laden)
+function dbxLeeren(){
+  _dbx.lauf++;clearTimeout(_dbx.timer);
+  _dbx.pfad=[];_dbx.verlauf=[];_dbx.ans={};_dbx.fertig={};_dbx.daten={};_dbx.offen={};_dbx.suche='';_dbx.max=DBX_MAX;_dbx.akt=null;_dbx.sicht=[];_dbx.baum=[];_dbx.index=null;
+  ['dbx-baum','dbx-inhalt','dbx-pfad','dbx-status'].forEach(function(id){var el=document.getElementById(id);if(el)el.innerHTML='';});
+}
+async function dbxNeuLaden(){
+  var pfad=_dbx.pfad.slice(),verlauf=_dbx.verlauf,offen=_dbx.offen;
+  dbxLeeren();
+  _dbx.verlauf=verlauf;_dbx.offen=offen;
+  await dbxGehe(pfad,{neu:true});
+}
+function dbxHole(pfad){
+  var k=dbxKey(pfad);
+  if(!_dbx.ans[k]){
+    var p=dbxAnsicht(pfad);
+    _dbx.ans[k]=p;
+    p.then(function(a){if(_dbx.ans[k]===p)_dbx.fertig[k]=a;},function(){if(_dbx.ans[k]===p)delete _dbx.ans[k];}); // den Fehler zeigt dbxGehe an
+  }
+  return _dbx.ans[k];
+}
+async function dbxGehe(pfad,opt){
+  opt=opt||{};
+  var el=document.getElementById('dbx-inhalt');if(!el)return;
+  if(!opt.zurueck&&!opt.neu&&dbxKey(pfad)!==dbxKey(_dbx.pfad)){
+    _dbx.verlauf.push({pfad:_dbx.pfad,suche:_dbx.suche,max:_dbx.max,y:el.scrollTop});
+    if(_dbx.verlauf.length>80)_dbx.verlauf.shift();
+  }
+  clearTimeout(_dbx.timer);
+  _dbx.pfad=pfad.slice();_dbx.suche=opt.suche||'';_dbx.max=opt.max||DBX_MAX;_dbx.akt=null;
+  var lauf=++_dbx.lauf,i,a;
+  dbxKopf();
+  if(!_dbx.fertig[dbxKey(pfad)]){
+    el.innerHTML='<div class="empty"><div class="spin"></div></div>';
+    var st=document.getElementById('dbx-status');if(st)st.textContent='';
+  }
+  try{a=await dbxHole(pfad);}
+  catch(e){
+    if(lauf!==_dbx.lauf)return;
+    console.error('Datenbank-Ansicht: Ordner nicht ladbar',pfad,e);
+    el.innerHTML='<div class="dbx-hinweis dbx-rot">Konnte nicht geladen werden: '+_dfEsc(e.message||String(e))+'</div><button class="btn" '+tsAttr('dbxNeuLaden()')+'>Nochmal versuchen</button>';
+    toast('Konnte nicht geladen werden: '+(e.message||e),'err');
+    return;
+  }
+  if(lauf!==_dbx.lauf)return;
+  _dbx.akt=a;
+  if(a.zeilen)_dbx.offen[dbxKey(pfad)]=true;
+  dbxKopf();dbxInhalt();dbxBaumZeichnen();
+  el.scrollTop=opt.y||0;
+  // Ordner darueber fuer Baum und Pfadleiste nachladen (nach einem Sprung aus der Suche)
+  var neu=false;
+  for(i=0;i<pfad.length;i++){
+    var k=dbxKey(pfad.slice(0,i));
+    if(_dbx.fertig[k]&&_dbx.offen[k])continue;
+    try{await dbxHole(pfad.slice(0,i));neu=true;}
+    catch(e2){console.error('Datenbank-Ansicht: uebergeordneter Ordner nicht ladbar',pfad.slice(0,i),e2);}
+    if(lauf!==_dbx.lauf)return;
+    _dbx.offen[k]=true;
+  }
+  if(neu){dbxKopf();dbxBaumZeichnen();}
+}
+function dbxZurueck(){
+  var v=_dbx.verlauf.pop();
+  if(v)dbxGehe(v.pfad,{zurueck:true,suche:v.suche,max:v.max,y:v.y});
+}
+function dbxName(pfad){
+  if(!pfad.length)return 'Datenbank';
+  var a=_dbx.fertig[dbxKey(pfad)];if(a&&a.titel)return a.titel;
+  var e=_dbx.fertig[dbxKey(pfad.slice(0,-1))],z=e&&e.zeilen?e.zeilen.find(function(x){return x.ziel===pfad[pfad.length-1];}):null;
+  return z?z.name:'...';
+}
+// Leiste oben: Zurueck, Pfad, Suche
+function dbxKopf(){
+  var pf=document.getElementById('dbx-pfad'),z=document.getElementById('dbx-zurueck'),s=document.getElementById('dbx-suche');
+  if(z)z.disabled=!_dbx.verlauf.length;
+  if(pf){
+    var h='';
+    for(var i=0;i<=_dbx.pfad.length;i++){
+      var letzter=i===_dbx.pfad.length;
+      h+=(i?'<span class="dbx-pf-t">&#8250;</span>':'')+'<button class="dbx-pf'+(letzter?' act':'')+'" '+tsAttr('dbxPfadTap('+i+')')+'>'+_dfEsc(dbxName(_dbx.pfad.slice(0,i)))+'</button>';
+    }
+    pf.innerHTML=h;pf.scrollLeft=pf.scrollWidth;
+  }
+  if(s){
+    if(s.value!==_dbx.suche)s.value=_dbx.suche;
+    var ordner=!_dbx.akt||!!_dbx.akt.zeilen;
+    s.style.display=ordner?'':'none';
+    s.placeholder=!ordner?'':((_dbx.akt&&_dbx.akt.suchText)||'In diesem Ordner suchen ...');
+  }
+}
+function dbxPfadTap(i){if(i<_dbx.pfad.length)dbxGehe(_dbx.pfad.slice(0,i));}
+function dbxSucheTippt(v){
+  _dbx.suche=v||'';
+  clearTimeout(_dbx.timer);
+  _dbx.timer=setTimeout(function(){_dbx.max=DBX_MAX;dbxInhalt();var el=document.getElementById('dbx-inhalt');if(el)el.scrollTop=0;},180);
+}
+// Reine Funktion: welche Spalten passen neben den Namen? Hohes p faellt zuerst weg und steht dann in der zweiten Zeile.
+function dbxSpaltenWahl(spalten,breite){
+  var ix=spalten.map(function(s,i){return i;});
+  var frei=function(){return breite-ix.reduce(function(s,i){return s+spalten[i].b+16;},0);};
+  while(ix.length&&frei()<DBX_NAME_MIN){
+    var weg=ix.reduce(function(a,b){return (spalten[b].p||1)>=(spalten[a].p||1)?b:a;});
+    ix=ix.filter(function(i){return i!==weg;});
+  }
+  return ix;
+}
+function dbxSortWert(z,i){
+  var v=i<0?(z.ns!==undefined?z.ns:z.name):(z.s?z.s[i]:'');
+  if((v===null||v===undefined)&&z.w&&z.w[i])v=typeof z.w[i]==='object'?z.w[i].t:z.w[i];
+  return v;
+}
+// Reine Funktion: sortieren; leere Werte immer ans Ende. Bei festen Gruppen nur innerhalb der Gruppe.
+function dbxSortiert(zeilen,sort,fest){
+  if(!sort)return zeilen;
+  var gr={},n=0,f=sort.ab?-1:1;
+  if(fest)zeilen.forEach(function(z){if(gr[z.gruppe]===undefined)gr[z.gruppe]=n++;});
+  var leer=function(v){return v===null||v===undefined||v===''||(typeof v==='number'&&isNaN(v));};
+  return zeilen.map(function(z,i){return {z:z,i:i,v:dbxSortWert(z,sort.i)};}).sort(function(a,b){
+    if(fest&&gr[a.z.gruppe]!==gr[b.z.gruppe])return gr[a.z.gruppe]-gr[b.z.gruppe];
+    var la=leer(a.v),lb=leer(b.v);
+    if(la||lb)return la&&lb?a.i-b.i:(la?1:-1);
+    var r=(typeof a.v==='number'&&typeof b.v==='number')?a.v-b.v:String(a.v).localeCompare(String(b.v),'de',{numeric:true});
+    return r*f||a.i-b.i;
+  }).map(function(x){return x.z;});
+}
+// Reine Funktion: alle Suchworte muessen vorkommen
+function dbxGefiltert(zeilen,suche){
+  var w=dbxNorm(suche).split(' ').filter(Boolean);
+  if(!w.length)return zeilen;
+  return zeilen.filter(function(z){return w.every(function(x){return (z.such||'').indexOf(x)>=0;});});
+}
+function dbxSortiere(i){
+  var a=_dbx.akt;if(!a||!a.zeilen)return;
+  var typ=dbxSortTyp(a),s=_dbx.sort[typ],sp=i<0?null:a.spalten[i];
+  var start=!!(sp&&(sp.ab||sp.num));
+  _dbx.sort[typ]=(s&&s.i===i)?(s.ab===start?{i:i,ab:!start}:null):{i:i,ab:start}; // dritter Tipp = Ausgangsreihenfolge
+  dbxInhalt();
+}
+function dbxSortTyp(a){return a.typ+((a.typ==='start'&&dbxNorm(_dbx.suche).length>1)?':suche':'');}
+function dbxZelle(w){return w&&typeof w==='object'?w.h:_dfEsc(w);}
+function dbxInhalt(){
+  var el=document.getElementById('dbx-inhalt'),st=document.getElementById('dbx-status'),a=_dbx.akt;
+  if(!el||!a)return;
+  if(a.html!==undefined){_dbx.sicht=[];el.innerHTML='<div class="dbx-satz">'+a.html+'</div>';if(st)st.textContent='Nur ansehen';return;}
+  var ueberall=a.typ==='start'&&dbxNorm(_dbx.suche).length>1,spalten=ueberall?DBX_SP_SUCHE:a.spalten,sort=_dbx.sort[dbxSortTyp(a)];
+  if(sort&&sort.i>=spalten.length)sort=null;
+  var fest=ueberall||a.gruppenFest,alle=ueberall?dbxUeberall():a.zeilen;
+  var l=dbxSortiert(dbxGefiltert(alle,_dbx.suche),sort,fest),mitGruppen=(ueberall||a.gruppen)&&(!sort||fest)||a.gruppenFest;
+  var sicht=l.slice(0,_dbx.max);
+  if(ueberall){ // je Gruppe hoechstens 50 Treffer, sonst verdecken die Berichte alles andere
+    var zg={};sicht=[];
+    l.forEach(function(z){zg[z.gruppe]=(zg[z.gruppe]||0)+1;if(zg[z.gruppe]<=50*(_dbx.max/DBX_MAX))sicht.push(z);});
+  }
+  _dbx.sicht=sicht;
+  _dbx.breite=el.clientWidth;
+  var ix=dbxSpaltenWahl(spalten,_dbx.breite-24-34-74),raster='minmax(0,1fr)'+ix.map(function(i){return ' '+spalten[i].b+'px';}).join('')+' 58px';
+  var pfeil=function(i){return sort&&sort.i===i?(sort.ab?' &#9660;':' &#9650;'):'';};
+  var h=(a.hinweis&&!ueberall)?'<div class="dbx-hinweis">'+_dfEsc(a.hinweis)+'</div>':'';
+  if(!sicht.length)h+='<div class="dbx-hinweis">'+_dfEsc(_dbx.suche?'Nichts gefunden zu "'+_dbx.suche+'".':(a.leer||'Dieser Ordner ist leer.'))+'</div>';
+  else{
+    h+='<div class="dbx-liste" style="--dbx-r:'+raster+'"><div class="dbx-z dbx-zk"><button class="dbx-th" '+tsAttr('dbxSortiere(-1)')+'>Name'+pfeil(-1)+'</button>'+
+      ix.map(function(i){return '<button class="dbx-th'+(spalten[i].num?' num':'')+'" '+tsAttr('dbxSortiere('+i+')')+'>'+_dfEsc(spalten[i].t)+pfeil(i)+'</button>';}).join('')+'<span></span></div>';
+    var gAkt=null,zaehl={};
+    if(mitGruppen)l.forEach(function(z){zaehl[z.gruppe]=(zaehl[z.gruppe]||0)+1;});
+    sicht.forEach(function(z,i){
+      if(mitGruppen&&z.gruppe&&z.gruppe!==gAkt){gAkt=z.gruppe;h+='<div class="dbx-g">'+_dfEsc(gAkt)+' <span>'+zaehl[gAkt]+'</span></div>';}
+      var zusatz=spalten.map(function(s,si){
+        if(ix.indexOf(si)>=0||s.eng===false)return '';
+        var w=z.w[si];if(!w||(typeof w==='object'&&!w.t))return '';
+        return s.eng?_dfEsc(s.eng).split('#').join(dbxZelle(w)):(s.l===false?'':_dfEsc(s.t)+' ')+dbxZelle(w);
+      }).filter(Boolean);
+      var sub=(z.sub?[_dfEsc(z.sub)]:[]).concat(zusatz).join(' \u00B7 ');
+      h+='<div class="dbx-z dbx-ze'+(z.blass?' blass':'')+'" '+tsAttr('dbxTap('+i+')')+'><div class="dbx-n"><span class="dbx-ico i-'+z.ico+'">'+(DBX_ICO[z.ico]||DBX_ICO.satz)+'</span><div class="dbx-nt"><div class="dbx-n1">'+_dfEsc(z.name)+'</div>'+(sub?'<div class="dbx-n2">'+sub+'</div>':'')+'</div></div>'+
+        ix.map(function(si){return '<div class="dbx-w'+(spalten[si].num?' num':'')+'">'+dbxZelle(z.w[si])+'</div>';}).join('')+
+        (z.bericht?'<button class="dbx-pdf" ontouchstart="event.stopPropagation();tsTap(event,this,function(){dbxPdf('+i+')})" onclick="event.stopPropagation();tsKlick(function(){dbxPdf('+i+')})">PDF</button>':'<span class="dbx-pf-t">&#8250;</span>')+'</div>';
+    });
+    h+='</div>';
+    if(sicht.length<l.length)h+='<button class="btn dbx-mehr" '+tsAttr('dbxMehr()')+'>Weitere anzeigen ('+sicht.length+' von '+l.length+')</button>';
+  }
+  el.innerHTML=h;
+  if(st)st.textContent=(_dbx.suche?l.length+' von '+alle.length+' Elementen':dbxZahlText(l.length,'Element','Elemente'))+' \u00B7 nur ansehen';
+}
+function dbxMehr(){_dbx.max+=DBX_MAX;dbxInhalt();}
+function dbxTap(i){var z=_dbx.sicht[i];if(z)dbxGehe(z.pfad||_dbx.pfad.concat([z.ziel]));}
+function dbxPdf(i){
+  var z=_dbx.sicht[i];if(!z||!z.bericht)return;
+  var ids=[];_dbx.sicht.forEach(function(x){if(x.bericht&&ids.indexOf(x.bericht)<0)ids.push(x.bericht);});
+  pdfAnsehen(z.bericht,ids);
+}
+// Ordnerbaum links (ab etwa iPad-Breite sichtbar)
+function dbxBaumZeichnen(){
+  var el=document.getElementById('dbx-baum');if(!el)return;
+  var akt=dbxKey(_dbx.pfad),h='',kn=[];
+  // Ist rechts ein Datensatz offen, bleibt im Baum sein Ordner markiert
+  if(_dbx.akt&&!_dbx.akt.zeilen)akt=dbxKey(_dbx.pfad.slice(0,-1));
+  var zeile=function(p,name,tiefe,blatt,offen,blass){
+    var k=dbxKey(p),i=kn.length;kn.push(p);
+    h+='<div class="dbx-b'+(k===akt?' act':'')+(blass?' blass':'')+'" style="padding-left:'+(4+tiefe*14)+'px">'+
+      (blatt?'<span class="dbx-bp"></span>':'<button class="dbx-bp" aria-label="Auf- oder zuklappen" '+tsAttr('dbxBaumKlapp('+i+')')+'>'+(offen?'&#9662;':'&#9656;')+'</button>')+
+      '<button class="dbx-bn" '+tsAttr('dbxBaumTap('+i+')')+'><span class="dbx-ico i-ordner">'+DBX_ICO.ordner+'</span><span>'+_dfEsc(name)+'</span></button></div>';
+  };
+  var ebene=function(p,tiefe){
+    var a=_dbx.fertig[dbxKey(p)];if(!a||!a.zeilen)return;
+    a.zeilen.forEach(function(z){
+      if(z.art!=='ordner')return;
+      var q=p.concat([z.ziel]),offen=!z.blatt&&!!_dbx.offen[dbxKey(q)]&&!!_dbx.fertig[dbxKey(q)];
+      zeile(q,z.name,tiefe,z.blatt,offen,z.blass);
+      if(offen)ebene(q,tiefe+1);
+    });
+  };
+  zeile([],'Datenbank',0,true,true,false);
+  ebene([],1);
+  _dbx.baum=kn;
+  var y=el.scrollTop;
+  el.innerHTML=h;el.scrollTop=y;
+  var m=el.querySelector('.dbx-b.act');
+  if(m&&(m.offsetTop<el.scrollTop||m.offsetTop+m.offsetHeight>el.scrollTop+el.clientHeight))el.scrollTop=Math.max(0,m.offsetTop-el.clientHeight/3);
+}
+function dbxBaumTap(i){var p=_dbx.baum[i];if(p)dbxGehe(p);}
+async function dbxBaumKlapp(i){
+  var p=_dbx.baum[i];if(!p)return;
+  var k=dbxKey(p);
+  if(_dbx.offen[k]&&_dbx.fertig[k]){_dbx.offen[k]=false;dbxBaumZeichnen();return;}
+  _dbx.offen[k]=true;
+  try{await dbxHole(p);}
+  catch(e){_dbx.offen[k]=false;console.error('Datenbank-Ansicht: Ordner im Baum nicht ladbar',p,e);toast('Ordner nicht ladbar: '+(e.message||e),'err');return;}
+  dbxBaumZeichnen();
+}
+// Geraet gedreht / Fenster verkleinert: Spalten neu verteilen
+window.addEventListener('resize',function(){
+  if(!dbxOffen()||!_dbx.akt||!_dbx.akt.zeilen)return;
+  var el=document.getElementById('dbx-inhalt');
+  if(el&&Math.abs(el.clientWidth-_dbx.breite)>8){var y=el.scrollTop;dbxInhalt();el.scrollTop=y;}
+});
 
 // ══════ SITZUNG (seit v22) ══════
 // Sitzung abgelaufen oder auf dem Server beendet -> zurueck zur Anmeldung. Entwuerfe liegen im Browser und bleiben.
