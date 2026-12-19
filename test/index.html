@@ -1005,6 +1005,7 @@ body.bas-nach .content{padding-bottom:180px;}
     <button class="hbtn menu-hbtn" style="display:none" ontouchstart="tsTap(event,this,function(){zumMenue()})" onclick="tsKlick(function(){zumMenue()})">Menue</button>
     <button class="hbtn" ontouchstart="tsTap(event,this,function(){doLogout()})" onclick="tsKlick(function(){doLogout()})">Abmelden</button>
   </div>
+  <div id="dbx-rueck" style="display:none;align-items:center;gap:10px;padding:8px 12px;background:var(--skyg);border-bottom:1px solid var(--sky);font-size:12px"><button class="btn btn-sky" ontouchstart="tsTap(event,this,function(){dbxMaskeZurueck()})" onclick="tsKlick(function(){dbxMaskeZurueck()})">&#8592; Zurueck zur Datenbank</button></div>
   <div class="ab-seg" id="admin-bereiche"></div>
   <div class="admin-tabs">
     <div class="admin-tab act" id="atab-frei" ontouchstart="tsTap(event,this,function(){showAdminTab('frei')})" onclick="tsKlick(function(){showAdminTab('frei')})">Freigabe</div>
@@ -1219,6 +1220,8 @@ body.bas-nach .content{padding-bottom:180px;}
   </div>
 </div>
 
+<div id="mo-pw" style="position:fixed;inset:0;background:rgba(0,0,0,.9);z-index:10020;display:none;align-items:center;justify-content:center;padding:16px"></div>
+
 <div id="mo-erst-login" style="position:fixed;inset:0;background:rgba(0,0,0,.9);z-index:700;display:none;align-items:center;justify-content:center;padding:16px;">
   <div style="background:var(--s1);border:2px solid var(--gd);border-radius:8px;padding:24px;width:min(540px,95vw);max-height:92vh;overflow-y:auto">
     <div style="font-weight:700;font-size:18px;color:var(--c);margin-bottom:6px">Datenschutz-Information</div>
@@ -1349,6 +1352,9 @@ const sb=createClient(SUPA_URL,SUPA_KEY,{auth:{persistSession:true,autoRefreshTo
 const ANMELDUNG_DOMAIN='@ma.klei-app.de';
 // Mitarbeiternummer -> Konto-Adresse. Muss genau intern.klei_mail() in der Datenbank entsprechen.
 function kleiMail(nr){return 'ma-'+String(nr==null?'':nr).trim().replace(/[^A-Za-z0-9]/g,'-').toLowerCase()+ANMELDUNG_DOMAIN;}
+// Mitarbeiternummern sind immer vierstellig mit fuehrenden Nullen (v41, 18.12.2026): 42 -> 0042. Laengere Nummern
+// und Nummern mit Buchstaben bleiben unveraendert.
+function maNr4(nr){const s=String(nr==null?'':nr).trim();return /^\d{1,3}$/.test(s)?('000'+s).slice(-4):s;}
 
 const TAETIGKEITEN=['Vorbereitung','Baustelle allgemein','Abbruch','Erdarbeiten','Entwaesserung','Elektro','Unterbau','Einfassung','Wegebau','Treppen','Mauern','Vegetation','Rasen','Pflege'];
 const TAETIGKEITEN_WS=['Werkstatt allgemein','Oelwechsel','Reparatur','Wartung','Inspektion','Reifenwechsel','Reinigung','Reparaturfahrt','Sonstiges'];
@@ -1604,7 +1610,9 @@ async function doLogin(){
   btn.innerHTML='<div class="spin"></div>';btn.disabled=true;
   try{
     // Seit v22: Supabase Auth. Konto-Adresse aus der Mitarbeiternummer, Passwort wie bisher.
-    const an=await sb.auth.signInWithPassword({email:kleiMail(nr),password:pw});
+    let an=await sb.auth.signInWithPassword({email:kleiMail(maNr4(nr)),password:pw});
+    // Nummer in der Datenbank noch ohne fuehrende Nullen (SQL v41 nicht eingespielt): wie eingetippt versuchen
+    if(an.error&&maNr4(nr)!==nr&&(an.error.status===400||/invalid login credentials/i.test(an.error.message||'')))an=await sb.auth.signInWithPassword({email:kleiMail(nr),password:pw});
     if(an.error){
       console.error('Anmeldung fehlgeschlagen:',an.error);
       const falsch=an.error.status===400||/invalid login credentials/i.test(an.error.message||'');
@@ -1612,6 +1620,7 @@ async function doLogin(){
       errEl.textContent=falsch?'Falsche Mitarbeiternummer oder Passwort':(gesperrt?'Zugang gesperrt - bitte im Buero melden':'Anmeldung nicht moeglich: '+(an.error.message||'Serverfehler'));
       btn.innerHTML='Anmelden';btn.disabled=false;return;
     }
+    _pwAnmeldung=pw;
     const data=await eigeneZeileLaden(an.data.user.id);
     if(!data){errEl.textContent='Konto ist nicht (mehr) aktiv - bitte im Buero melden';btn.innerHTML='Anmelden';btn.disabled=false;return;}
     await nachAnmeldung(data);
@@ -1627,6 +1636,7 @@ async function eigeneZeileLaden(uid){
   }
   if(!r.data||r.data.aktiv===false){await sitzungBeenden();return null;}
   delete r.data.passwort_hash;
+  r.data.mitarbeiter_nr=maNr4(r.data.mitarbeiter_nr);
   return r.data;
 }
 async function sitzungBeenden(){
@@ -1641,7 +1651,7 @@ async function nachAnmeldung(data){
     masterPruefen(data);
     unterschriftData=data.unterschrift_data||null;
     document.getElementById('login-screen').style.display='none';
-    if(data.rolle==='scanner'){await gqNurStart();return;} // Ausleih-Scanner: kein Menue, keine Module
+    if(data.rolle==='scanner'){_pwAnmeldung=null;await gqNurStart();return;} // Ausleih-Scanner: kein Menue, keine Module
     await loadProjekte();
     await loadProjektNutzung();
     const mods=userModule(data);
@@ -1649,7 +1659,7 @@ async function nachAnmeldung(data){
     document.querySelectorAll('.menu-hbtn').forEach(b=>b.style.display=mitMenue?'':'none');
     if(mitMenue)openMenu();
     else await openModul(mods[0]);
-    setTimeout(()=>dsgPruefen(),400);
+    setTimeout(()=>{pwPruefen().catch(e=>{_pwAnmeldung=null;console.error('Eigenes Passwort',e);});dsgPruefen();},400);
   }
 }
 document.getElementById('login-pw').addEventListener('keydown',e=>{if(e.key==='Enter')doLogin();});
@@ -1666,6 +1676,7 @@ async function doLogout(nurLokal,hinweis){
   istMasterUser=false;istAdminEcht=false;masterEchteRolle=null;
   TESTMODUS=false;_testGasOk=false;testmodusBanner();
   laufTest=null;tEdit=null;matEditId=null;bhEditId=null;bhArbeit=null;AUSB_MAT=[];AUSB_TESTS=[];AUSB_ABG=[];AUSB_BH=[];
+  dbxMaskeEnde();pwSchliessen();
   dbxLeeren();
   ['admin-screen','pl-screen','menu-screen','ausb-screen','br-screen','db-screen'].forEach(id=>document.getElementById(id).style.display='none');
   document.getElementById('login-screen').style.display='flex';
@@ -1827,6 +1838,7 @@ function openProfil(){
     '<button class="btn btn-p" style="font-size:11px" ontouchstart="tsTap(event,this,function(){saveSig()})" onclick="tsKlick(function(){saveSig()})">Speichern</button>'+
     '<button class="btn" style="font-size:11px" ontouchstart="tsTap(event,this,function(){clearSigPad()})" onclick="tsKlick(function(){clearSigPad()})">Loeschen</button>'+
     '</div></div>'+
+    '<div style="margin-top:20px;padding-top:14px;border-top:1px solid var(--b)"><button class="btn" style="width:100%;font-size:12px;justify-content:center" '+tsAttr('closeMo(\'mo-profil\');pwOeffnen(false)')+'>Passwort aendern</button></div>'+
     '<div style="margin-top:20px;padding-top:14px;border-top:1px solid var(--b)">'+
     '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:9px;color:var(--m);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px">Datenschutz &amp; Information</div>'+
     '<button class="btn" style="width:100%;font-size:12px;justify-content:center" ontouchstart="tsTap(event,this,function(){closeMo(\'mo-profil\');setTimeout(openDatenschutz,200)})" onclick="tsKlick(function(){closeMo(\'mo-profil\');setTimeout(openDatenschutz,200)})">Datenschutz-Informationen anzeigen</button>'+
@@ -1937,6 +1949,7 @@ function openAdmin(bereich){
   showAdminTab(adminSichtbareTabs(currentUser.rolle,adminBereichAkt)[0]);
 }
 function showAdminTab(name){
+  dbxMaskeEnde();
   // Liegt der Tab in einem anderen Bereich, wird der Bereich mit umgeschaltet (sonst waere der Tab-Reiter unsichtbar)
   const zielBereich=adminBereichVonTab(name);
   if(currentUser&&currentUser.rolle!=='verwaltung'&&zielBereich&&zielBereich!==adminBereichAkt){
@@ -2944,7 +2957,7 @@ async function renderAdminMA(){
     '<div class="row"><div class="fg w50"><label>Qualifikation</label><select id="new-ma-qual">'+maQualiOptionen('Facharbeiter GaLa')+'</select></div>'+
     '<div class="fg w50"><label>Rolle</label><select id="new-ma-rolle">'+maRolleOptionen('arbeiter')+'</select></div></div>'+
     '<div class="row"><div class="fg w100"><label>Modul-Freigaben</label><div style="display:flex;gap:14px;flex-wrap:wrap;padding:6px 0">'+modCheckboxHTML('new-ma-mod',['tagesberichte'])+'</div></div></div>'+
-    '<div class="row"><div class="fg w50"><label>Passwort</label><input id="new-ma-pw" placeholder="Initiales Passwort" type="text"></div></div>'+
+    '<div class="row"><div class="fg w50"><label>Startpasswort</label><input id="new-ma-pw" placeholder="nur fuer den Anfang" type="text"></div></div>'+
     '<button class="btn btn-sky" ontouchstart="tsTap(event,this,function(){adminAddMA()})" onclick="tsKlick(function(){adminAddMA()})">+ Mitarbeiter anlegen</button></div>'+
     '<div class="a-sec"><div class="a-sec-title">Alle Mitarbeiter (<span id="ma-count">...</span>)</div>'+
     '<div style="font-size:11px;color:var(--m);margin:-4px 0 10px;line-height:1.5">&quot;In Namensliste&quot; = erscheint bei Vorarbeitern und im Assistenten zur Auswahl. Ausblenden aendert nichts an Zugang und alten Berichten. Verwaltung und Bauleiter sind standardmaessig ausgeblendet.</div><div id="ma-list"><div class="empty"><div class="spin"></div></div></div></div>';
@@ -2959,6 +2972,7 @@ async function renderAdminMA(){
     '<span class="ma-rolle '+ma.rolle+'">'+_dfEsc((MA_ROLLEN.find(function(x){return x[0]===ma.rolle;})||[0,ma.rolle])[1])+'</span>'+
     (function(){var an=maInAuswahl(ma);return '<button class="btn '+(an?'btn-sky':'')+'" style="font-size:10px;padding:5px 8px;min-width:118px'+(ma.aktiv===false?';opacity:.5':'')+'" title="Steht diese Person in der Namensliste der Berichte?" '+tsAttr('toggleMAauswahl(\''+ma.id+'\','+an+')')+'>'+(an?'&#x2713; In Namensliste':'Ausgeblendet')+'</button>';})()+
     (ma.rolle==='vorarbeiter'?(function(){var ohne=ma.ohne_assistent===true;return '<button class="btn '+(ohne?'':'btn-sky')+'" style="font-size:10px;padding:5px 8px;min-width:104px'+(ohne?';color:var(--earth);border-color:var(--earth)':'')+'" title="Startet beim neuen Bericht der Assistent oder direkt das Formular?" '+tsAttr('toggleMAassistent(\''+ma.id+'\','+ohne+')')+'>'+(ohne?'Ohne Assistent':'&#x2713; Assistent')+'</button>';})():'')+
+    '<button class="btn" style="font-size:10px;padding:5px 8px" title="Passwort zuruecksetzen" '+tsAttr('pwZuruecksetzen(\''+ma.id+'\')')+'>Passwort</button>'+
     '<button class="btn" style="font-size:10px;padding:5px 8px" ontouchstart="tsTap(event,this,function(){editMA(\''+ma.id+'\')})" onclick="tsKlick(function(){editMA(\''+ma.id+'\')})">Bearb.</button>'+
     '<button class="btn '+(ma.aktiv?'btn-r':'btn-sky')+'" style="font-size:10px;padding:5px 8px" ontouchstart="tsTap(event,this,function(){toggleMAaktiv(\''+ma.id+'\','+ma.aktiv+')})" onclick="tsKlick(function(){toggleMAaktiv(\''+ma.id+'\','+ma.aktiv+')})">'+
     (ma.aktiv?'Deakt.':'Aktiv.')+'</button></div>'
@@ -2983,7 +2997,7 @@ async function dsgUebersichtRender(el,maListe){
 }
 
 async function adminAddMA(){
-  const nr=document.getElementById('new-ma-nr').value.trim(),name=document.getElementById('new-ma-name').value.trim();
+  const nr=maNr4(document.getElementById('new-ma-nr').value),name=document.getElementById('new-ma-name').value.trim();
   const kuerzel=document.getElementById('new-ma-kuerzel').value.trim(),qual=document.getElementById('new-ma-qual').value;
   const rolle=document.getElementById('new-ma-rolle').value,pw=document.getElementById('new-ma-pw').value.trim();
   if(!nr||!name||!pw){toast('Nummer, Name und Passwort erforderlich','err');return;}
@@ -3025,16 +3039,16 @@ async function editMA(id){
     '<div class="fg w33"><label>Neues Passwort</label><input id="edit-pw-'+id+'" placeholder="Leer = unveraendert" type="text"></div></div>'+
     '<div class="row"><div class="fg w100"><label>Modul-Freigaben</label><div style="display:flex;gap:14px;flex-wrap:wrap;padding:6px 0">'+modCheckboxHTML('edit-mod-'+id,userModule(data))+'</div></div></div>'+
     '<div style="display:flex;gap:6px"><button class="btn btn-sky" ontouchstart="tsTap(event,this,function(){saveEditMA(\''+id+'\')})" onclick="tsKlick(function(){saveEditMA(\''+id+'\')})">Speichern</button>'+
-    '<button class="btn" ontouchstart="tsTap(event,this,function(){renderAdminMA()})" onclick="tsKlick(function(){renderAdminMA()})">Abbrechen</button></div></div>';
+    '<button class="btn" '+tsAttr('dbxMaskeAbbruch(renderAdminMA)')+'>Abbrechen</button></div></div>';
 }
 
 async function saveEditMA(id){
   const nnEl=document.getElementById('edit-nachname-'+id);
-  const updates={mitarbeiter_nr:document.getElementById('edit-nr-'+id).value.trim(),name:document.getElementById('edit-name-'+id).value.trim(),nachname:nnEl?nnEl.value.trim():'',kuerzel:document.getElementById('edit-kuerzel-'+id).value.trim(),qualifikation:document.getElementById('edit-qual-'+id).value,rolle:document.getElementById('edit-rolle-'+id).value,module:modCheckboxLesen('edit-mod-'+id)};
+  const updates={mitarbeiter_nr:maNr4(document.getElementById('edit-nr-'+id).value),name:document.getElementById('edit-name-'+id).value.trim(),nachname:nnEl?nnEl.value.trim():'',kuerzel:document.getElementById('edit-kuerzel-'+id).value.trim(),qualifikation:document.getElementById('edit-qual-'+id).value,rolle:document.getElementById('edit-rolle-'+id).value,module:modCheckboxLesen('edit-mod-'+id)};
   const pw=document.getElementById('edit-pw-'+id).value.trim();if(pw)updates.passwort_hash=pw;
   const{error}=await sb.from('mitarbeiter').update(updates).eq('id',id);
   if(error){toast('Fehler: '+error.message,'err');return;}
-  toast('Gespeichert','ok');renderAdminMA();
+  toast('Gespeichert','ok');if(await dbxMaskeFertig())return;renderAdminMA();
 }
 async function toggleMAauswahl(id,istDrin){
   var r=await sb.from('mitarbeiter').update({in_auswahl:!istDrin}).eq('id',id);
@@ -3193,7 +3207,7 @@ async function editProj(id){
     '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:9px;color:var(--m);margin-bottom:8px">Leitmenge = die eine kennzeichnende Menge der Baustelle (Platzflaeche, Pflasterflaeche, Erdmasse). Start und Ende steuern die Auslastungsvorschau.</div>'+
     '<div id="ep-leist-wrap-'+id+'" style="display:'+(istPflege?'block':'none')+'"><div class="fg w100"><label>Leistungen (eine pro Zeile)</label><textarea id="ep-leist-'+id+'" style="min-height:90px">'+leistText+'</textarea></div></div>'+
     '<div style="display:flex;gap:6px"><button class="btn btn-sky" ontouchstart="tsTap(event,this,function(){saveEditProj(\''+id+'\')})" onclick="tsKlick(function(){saveEditProj(\''+id+'\')})">Speichern</button>'+
-    '<button class="btn" ontouchstart="tsTap(event,this,function(){renderAdminProj()})" onclick="tsKlick(function(){renderAdminProj()})">Abbrechen</button></div></div>';
+    '<button class="btn" '+tsAttr('dbxMaskeAbbruch(renderAdminProj)')+'>Abbrechen</button></div></div>';
 }
 function toggleEpLeist(id){const kat=document.getElementById('ep-kat-'+id)?.value;const wrap=document.getElementById('ep-leist-wrap-'+id);if(wrap)wrap.style.display=kat==='pflege'?'block':'none';}
 async function saveEditProj(id){
@@ -3212,7 +3226,7 @@ async function saveEditProj(id){
     plan_start:lesen('pstart')||null,
     plan_ende:lesen('pende')||null}).eq('id',id);
   if(r.error){console.error('Projekt speichern fehlgeschlagen:',r.error);toast('Speichern fehlgeschlagen: '+(r.error.message||''),'err');return;}
-  await loadProjekte();toast('Gespeichert','ok');renderAdminProj();
+  await loadProjekte();toast('Gespeichert','ok');if(await dbxMaskeFertig())return;renderAdminProj();
 }
 // Archivieren = aktiv:false (das alte "Loeschen" tat schon genau das, nur ohne Weg zurueck)
 async function adminArchivProj(id,archivieren){
@@ -3297,7 +3311,7 @@ async function editFZ(id){
   const el=document.getElementById('fz-item-'+id);
   el.innerHTML=buildFZFormHTML('efz-'+id).replace('placeholder="KS-AB 123"','value="'+fz.kennzeichen+'"').replace('placeholder="Bagger Kette 5to"','value="'+(fz.typ||'')+'"')+
     '<div style="display:flex;gap:6px"><button class="btn btn-ws" ontouchstart="tsTap(event,this,function(){saveEditFZ(\''+id+'\')})" onclick="tsKlick(function(){saveEditFZ(\''+id+'\')})">Speichern</button>'+
-    '<button class="btn" ontouchstart="tsTap(event,this,function(){renderAdminFZ()})" onclick="tsKlick(function(){renderAdminFZ()})">Abbrechen</button></div>';
+    '<button class="btn" '+tsAttr('dbxMaskeAbbruch(renderAdminFZ)')+'>Abbrechen</button></div>';
   setTimeout(()=>{
     const p='efz-'+id;
     if(document.getElementById(p+'-hs'))document.getElementById(p+'-hs').value=fz.hersteller||'';
@@ -3313,8 +3327,9 @@ async function editFZ(id){
 
 async function saveEditFZ(id){
   const d=getFZFormData('efz-'+id);
-  await sb.from('fahrzeuge').update(d).eq('id',id);
-  await loadFahrzeuge();toast('Gespeichert','ok');renderAdminFZ();
+  const r=await sb.from('fahrzeuge').update(d).eq('id',id);
+  if(r.error){console.error('Fahrzeug speichern fehlgeschlagen:',r.error);toast('Speichern fehlgeschlagen: '+r.error.message,'err');return;}
+  await loadFahrzeuge();toast('Gespeichert','ok');if(await dbxMaskeFertig())return;renderAdminFZ();
 }
 async function delFZ(id){if(!confirm('Fahrzeug loeschen?'))return;await sb.from('fahrzeuge').update({aktiv:false}).eq('id',id);await loadFahrzeuge();toast('Geloescht','err');renderAdminFZ();}
 
@@ -4323,7 +4338,7 @@ function expMonatsGrenzen(monat){
 // Eigene Berichte (AR/WS, VA ohne Zeiten): eine Zeile aus dem Bericht, Fahrzeit aus fahrzeit_min + fahrt_status.
 function expLohnZeilen(berichte,maListe,projekte){
   const nrNachName={};
-  (maListe||[]).forEach(function(m){const k=expNorm(m.name);if(k&&m.mitarbeiter_nr!=null&&m.mitarbeiter_nr!=='')nrNachName[k]=String(m.mitarbeiter_nr);});
+  (maListe||[]).forEach(function(m){const k=expNorm(m.name);if(k&&m.mitarbeiter_nr!=null&&m.mitarbeiter_nr!=='')nrNachName[k]=maNr4(m.mitarbeiter_nr);});
   function projName(id,nr){
     const l=projekte||[];
     for(let i=0;i<l.length;i++){if((id&&l[i].id===id)||(nr&&l[i].nr===nr))return l[i].name||'';}
@@ -4347,6 +4362,7 @@ function expLohnZeilen(berichte,maListe,projekte){
         const k=expNorm(t.name);
         let nr=(t.personalNr!=null&&t.personalNr!=='')?String(t.personalNr):(nrNachName[k]||'');
         if(!nr&&k===expNorm(b.mitarbeiter_name)&&b.mitarbeiter_nr)nr=String(b.mitarbeiter_nr);
+        nr=maNr4(nr);
         const art=t.fahrt||'fahrer';
         const fzMin=nkNum(t.fahrzeitMin);
         const arbeit=nkNum(t.nettoArbeit);
@@ -4371,7 +4387,7 @@ function expLohnZeilen(berichte,maListe,projekte){
       const g=nkNum(b.netto_gesamt_h);
       // aus den gespeicherten Werten, damit alte Berichte (Beifahrer 50%) und neue zusammenpassen
       const fahrtH=(g>0&&g>=arbeit)?Math.round((g-arbeit)*100)/100:(fzMin/60)*(SATZ[art]!=null?SATZ[art]:1);
-      zeilen.push({monat:monat,datum:b.datum,name:String(b.mitarbeiter_name||'').trim(),maNr:b.mitarbeiter_nr?String(b.mitarbeiter_nr):(nrNachName[expNorm(b.mitarbeiter_name)]||''),
+      zeilen.push({monat:monat,datum:b.datum,name:String(b.mitarbeiter_name||'').trim(),maNr:b.mitarbeiter_nr?maNr4(b.mitarbeiter_nr):(nrNachName[expNorm(b.mitarbeiter_name)]||''),
         projektId:b.projekt_id||'',projektNr:b.projekt_nr||'',projektName:projName(b.projekt_id,b.projekt_nr),
         von:expHHMM(b.von),bis:expHHMM(b.bis),pauseMin:nkNum(b.pause_min),arbeitH:arbeit,fahrtArt:art,fahrzeitMin:fzMin,fahrtH:fahrtH,gesamtH:g>0?g:(arbeit+fahrtH),
         rolle:b.rolle||'',erfasstVon:b.mitarbeiter_name||'',eigen:true,hinweis:'',
@@ -7973,7 +7989,7 @@ function ewBearbeite(datum){
 }
 function ewAbbrechen(){
   if(_ewEdit&&_ewEdit.geaendert&&!confirm('Aenderungen an diesem Tag verwerfen?'))return;
-  _ewEdit=null;ewRender();
+  _ewEdit=null;if(_dbx.maske){dbxMaskeFertig();return;}ewRender();
 }
 function ewEditHTML(){
   var ed=_ewEdit,d=ewDatum(ed.datum);
@@ -8250,6 +8266,7 @@ async function ewSpeichern(){
     await ewLade();
     var tagEl=document.getElementById('eint-tag');if(tagEl){tagEl.value=datum;eintZeigeTag();}
     if(datum===todayStr())await ladeEinteilungHeute();
+    await dbxMaskeFertig();
   }catch(e){
     console.error('Wochenplan: Speichern fehlgeschlagen:',e);
     toast('FEHLER: '+(e.message||String(e)),'err');
@@ -12173,7 +12190,7 @@ function wsBaueZeitRows(rows,eigen,findMA){
   if(!rows.length)return [];
   const mk=function(name,qual,von,bis,pause,netto,nr){
     return {name:name,qual:qual||'',von:von,bis:bis,pause:String(pause),nettoArbeit:netto,fahrt:'fahrer',fahrzeitMin:'0',fahrtAnteil:'0,00',gesamt:netto,
-      projektNr:eigen.projektNr||'',projektId:eigen.projektId||'',tae:'',personalNr:(nr!=null?String(nr):'')};
+      projektNr:eigen.projektNr||'',projektId:eigen.projektId||'',tae:'',personalNr:(nr!=null?maNr4(nr):'')};
   };
   const out=[mk(eigen.name,eigen.qual,eigen.von,eigen.bis,eigen.pause,eigen.netto,eigen.nr)];
   rows.forEach(function(r){
@@ -12954,7 +12971,7 @@ const MASTER_ROLLEN_SUB={
 };
 function masterPanelHTML(){
   const akt=currentUser?currentUser.rolle:'';
-  return '<div class="mk-gruppe">'+(istMasterUser?'Vollzugriff #'+MASTER_NR:'Admin')+'</div>'+
+  return '<div class="mk-gruppe">'+(istMasterUser?'Vollzugriff #'+maNr4(MASTER_NR):'Admin')+'</div>'+
     '<div class="mr-card">'+
     '<div class="mr-title">Ansicht wechseln</div>'+
     '<div class="mr-grid">'+
@@ -13478,6 +13495,7 @@ async function openModul(k){
   else await initApp();
 }
 function zumMenue(){
+  dbxMaskeEnde();
   ['admin-screen','pl-screen','ausb-screen','br-screen','db-screen'].forEach(id=>{const el=document.getElementById(id);if(el)el.style.display='none';});
   openMenu();
 }
@@ -15005,7 +15023,7 @@ function gqBearbeiten(){
   gqKarteRender();
   gqZurKarte();
 }
-function gqBearbeitenAbbrechen(){GQ_BEARBEITEN=false;gqKarteRender();}
+function gqBearbeitenAbbrechen(){GQ_BEARBEITEN=false;if(_dbx.maske){GQ_AKTIV_ID=null;dbxMaskeFertig();return;}gqKarteRender();}
 function gqBearbeitenRender(el,g){
   el.innerHTML='<div class="a-sec" style="border-width:2px">'+
     '<div style="font-size:16px;font-weight:700;margin-bottom:10px">Geraet bearbeiten</div>'+
@@ -15043,6 +15061,7 @@ async function gqBearbeitenSpeichern(){
   }
   if(!r.data||!r.data.length){toast('Geraet nicht mehr vorhanden - Liste wird neu geladen','err');GQ_BEARBEITEN=false;if(await gqLaden())gqRender();return;}
   GQ_BEARBEITEN=false;
+  if(_dbx.maske){GQ_AKTIV_ID=null;toast(nrNeu?'Gespeichert - Nummer geaendert, bitte neues Etikett drucken':'Gespeichert',nrNeu?'err':'ok');await dbxMaskeFertig();return;}
   if(!(await gqLaden()))return;
   gqRender();
   gqZurKarte();
@@ -15508,7 +15527,7 @@ function bkLesen(){
     if(nm!==undefined&&nm&&nm!==t.name){
       t.name=nm;
       const ma=(MALISTE||[]).find(function(m){return m.name===nm;});
-      if(ma&&ma.mitarbeiter_nr)t.personalNr=String(ma.mitarbeiter_nr);else delete t.personalNr;
+      if(ma&&ma.mitarbeiter_nr)t.personalNr=maNr4(ma.mitarbeiter_nr);else delete t.personalNr;
       if(ma&&ma.qualifikation)t.qual=ma.qualifikation;
     }
     const prv=bkWert('bk-zr-pr-'+i);
@@ -15917,7 +15936,7 @@ document.addEventListener('visibilitychange',function(){
   else gqScanStop();
 });
 
-// ══════ DATENBANK: DATEN-EXPLORER (v38, 18.12.2026) ══════
+// ══════ DATENBANK: DATEN-EXPLORER (v38, 18.12.2026; v40: mit Notizen an Berichten) ══════
 // Ansicht wie im Windows-Explorer ueber alles, was in der Datenbank steht: links der Ordnerbaum, rechts der Inhalt.
 // Projekte mit Tagesberichten, Lieferscheinen, Einteilung und Maengeln, dazu alle Einteilungen, Rueckfragen,
 // Stammdaten, Werkstatt, Ausbildung und die uebrigen Tabellen. Kachel "Datenbank" im Hauptmenue, nur Vollzugriff (#117).
@@ -15927,7 +15946,7 @@ document.addEventListener('visibilitychange',function(){
 // einen Ordner {titel,spalten,zeilen} oder einen Datensatz {titel,html}. Baum und Liste nutzen dieselbe Quelle.
 var DBX_MAX=200;        // Zeilen je Liste, danach Knopf "Weitere anzeigen"
 var DBX_NAME_MIN=230;   // so breit bleibt die Namensspalte mindestens, sonst fallen Spalten in die zweite Zeile
-var _dbx={pfad:[],verlauf:[],ans:{},fertig:{},daten:{},offen:{},sort:{},suche:'',max:DBX_MAX,lauf:0,akt:null,sicht:[],baum:[],index:null,timer:null,breite:0};
+var _dbx={pfad:[],verlauf:[],ans:{},fertig:{},daten:{},offen:{},sort:{},suche:'',max:DBX_MAX,lauf:0,akt:null,sicht:[],baum:[],index:null,nz:null,timer:null,breite:0};
 var DBX_ICO={
   ordner:'<svg viewBox="0 0 24 24"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.3l2 2.2h8.7A1.5 1.5 0 0 1 21 8.7v9.3a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18z"/></svg>',
   bericht:'<svg viewBox="0 0 24 24"><path d="M6 3.5h8.5L18.5 7.5v13h-12.5z"/><path d="M14.5 3.5v4h4"/><path d="M9 12h6.5M9 15.5h6.5"/></svg>',
@@ -15947,7 +15966,7 @@ var DBX_FELD={id:'Datensatz-Nr.',datum:'Datum',erstellt_am:'Angelegt am',mitarbe
   wetter:'Wetter',temperatur:'Temperatur',boden:'Boden',nied_mm:'Niederschlag (mm)',von:'Beginn',bis:'Ende',pause_min:'Pause (min)',fahrzeit_min:'Fahrzeit (min)',fahrt_status:'Fahrt',netto_arbeit_h:'Arbeitszeit (h)',netto_gesamt_h:'Gesamt (h)',
   zeit_rows:'Zeiten je Person',mach_rows:'Geraete und Fahrzeuge',steps:'Arbeitsschritte',lieferungen:'Lieferscheine / Material',mengen:'Mengen',lv_rows:'LV-Positionen',maengel:'Maengel',zusatz_projekte:'Weitere Projekte',taetigkeiten:'Taetigkeiten',taetigkeit_text:'Beschreibung',
   besonder:'Besonderheiten',naechstes:'Naechste Schritte',bemerkungen:'Bemerkungen',fahrer_begruendung:'Begruendung mehr Fahrer',foto_count:'Fotos (nur im PDF)',baustelle:'Baustelle / Bereich',projektnr_intern:'Projekt-Nr. intern',bauleiter:'Bauleiter',bauherr:'Bauherr',besucher:'Besucher',
-  gesendet:'Gesendet',pdf_url:'Gesendetes PDF',pdf_drive_id:'Drive-Nr. des PDF',unterschrift_mitarbeiter:'Unterschrift Ersteller',abgenommen:'Abgenommen',abgenommen_von:'Abgenommen von',abgenommen_am:'Abgenommen am',abgenommen_sig:'Unterschrift Abnahme',pl_notiz:'Notiz Projektleiter',
+  gesendet:'Gesendet',pdf_url:'Gesendetes PDF',pdf_drive_id:'Drive-Nr. des PDF',unterschrift_mitarbeiter:'Unterschrift Ersteller',abgenommen:'Abgenommen',abgenommen_von:'Abgenommen von',abgenommen_am:'Abgenommen am',abgenommen_sig:'Unterschrift Abnahme',pl_notiz:'Notiz Bauleiter',
   bh_freigegeben:'Freigegeben',bh_freigegeben_von:'Freigegeben von',bh_freigegeben_am:'Freigegeben am',rueckfrage_offen:'Rueckfrage offen',korrektur_grund:'Grund der Korrektur',ai_analyse:'Analyse (Altfeld)',
   nr:'Projekt-Nr.',name:'Name',nachname:'Nachname',kuerzel:'Kuerzel',qualifikation:'Qualifikation',aktiv:'Aktiv',module:'Module',in_auswahl:'In Namensliste',ohne_assistent:'Ohne Assistent',datenschutz_bestaetigt_am:'Datenschutz bestaetigt am',unterschrift_data:'Unterschrift',ist_zentral_sig:'Zentrale Unterschrift',
   kategorie:'Kategorie',leistungen:'Leistungen',plan_stunden:'Plan-Stunden',auftragssumme:'Auftragssumme (EUR)',leitmenge:'Leitmenge',leitmenge_eh:'Einheit Leitmenge',plan_start:'Planung Start',plan_ende:'Planung Ende',
@@ -15973,7 +15992,7 @@ var DBX_UNTER={
 };
 // ---- Tabellen, die als einfache Liste gezeigt werden: n=Anzeigename, titel/sub=Felder fuer die zwei Zeilen, sp=Spalten [Feld,Titel,Breite] ----
 var DBX_TAB={
-  mitarbeiter:{n:'Mitarbeiter',quelle:'mitarbeiter_auswahl',voll:true,ico:'person',ord:['nachname','name','id'],titel:['name'],sub:['qualifikation'],sp:[['mitarbeiter_nr','Nr.',64],['rolle','Rolle',110],['kuerzel','Kuerzel',76]],
+  mitarbeiter:{n:'Mitarbeiter',quelle:'mitarbeiter_auswahl',voll:true,ico:'person',ord:['nachname','name','id'],titel:['name'],sub:['qualifikation'],sp:[['mitarbeiter_nr','Nr.',64],['rolle','Rolle',170],['kuerzel','Kuerzel',76]],
     felder:[{t:'Person',f:['name','nachname','mitarbeiter_nr','kuerzel','qualifikation','rolle','aktiv','erstellt_am']},{t:'In der App',f:['module','in_auswahl','ohne_assistent','datenschutz_bestaetigt_am','ist_zentral_sig','unterschrift_data']}]},
   fahrzeuge:{n:'Fahrzeuge',ord:['kennzeichen','id'],titel:['kennzeichen'],sub:['typ','hersteller','baujahr'],sp:[['tuev_datum','TUEV',96],['kilometerstand','km',86]],
     felder:[{t:'Fahrzeug',f:['kennzeichen','typ','hersteller','baujahr','geraet_nr','aktiv','erstellt_am']},{t:'Stand und Termine',f:['kilometerstand','betriebsstunden','tuev_datum','inspektion_datum','inspektion_km','maengel','notizen']}]},
@@ -15982,6 +16001,7 @@ var DBX_TAB={
   datenschutz_bestaetigungen:{n:'Datenschutz-Bestaetigungen',ord:['-bestaetigt_am','id'],titel:['mitarbeiter_id'],sub:[],sp:[['fassung','Fassung',90],['bestaetigt_am','Bestaetigt am',124]]},
   rueckfragen:{n:'Rueckfragen und Antworten'},
   bericht_aenderungen:{n:'Korrekturen durch das Buero'},
+  bericht_notizen:{n:'Notizen an Berichten (nur Buero)',ord:['erstellt_am','id']},
   geraete:{n:'Kleingeraete und Werkzeug'},
   ausbildung_material:{n:'Lernmaterial',ord:['kategorie','titel','id'],titel:['titel'],sub:['beschreibung'],sp:[['kategorie','Kategorie',130],['erstellt_am','Angelegt',124]]},
   ausbildung_tests:{n:'Tests',ord:['kategorie','titel','id'],titel:['titel'],sub:['beschreibung'],sp:[['kategorie','Kategorie',130],['erstellt_am','Angelegt',124]]},
@@ -16006,7 +16026,7 @@ var DBX_TAB={
   berichte_test:{n:'Testberichte (Testmodus)',ord:['-datum','id'],titel:['datum'],sub:['mitarbeiter_name','projekt_nr'],sp:[['netto_gesamt_h','Stunden',80],['erstellt_am','Eingegangen',124]]}
 };
 var DBX_GRUPPEN={
-  rf:{n:'Rueckfragen und Korrekturen',sub:'Fragen an Mitarbeiter, Antworten, Protokoll der Buero-Korrekturen',t:['rueckfragen','bericht_aenderungen']},
+  rf:{n:'Rueckfragen und Korrekturen',sub:'Fragen, Antworten, Notizen und Protokoll der Buero-Korrekturen',t:['rueckfragen','bericht_notizen','bericht_aenderungen']},
   stamm:{n:'Stammdaten',sub:'Mitarbeiter, Fahrzeuge, E-Mail-Empfaenger',t:['mitarbeiter','fahrzeuge','email_empfaenger','einteilung_aliase','datenschutz_bestaetigungen']},
   werk:{n:'Werkstatt',sub:'Kleingeraete und wo sie gerade sind',t:['geraete']},
   ausb:{n:'Ausbildung',sub:'Lernmaterial, Tests, Abgaben, Berichtshefte',t:['ausbildung_material','ausbildung_tests','ausbildung_abgaben','ausbildung_berichtsheft']},
@@ -16014,6 +16034,12 @@ var DBX_GRUPPEN={
 };
 
 // ══ Laden (nur lesend) ══
+// Fehler mit Klartext; fehlt=true, wenn es die Tabelle in dieser Datenbank (noch) nicht gibt
+function dbxFehler(tabelle,r){
+  var e=new Error('Tabelle '+tabelle+': '+(r.error.message||('nicht lesbar (HTTP '+r.status+')')));
+  e.fehlt=r.status===404||r.error.code==='42P01'||r.error.code==='PGRST205';
+  return e;
+}
 // Alle Zeilen in 1000er-Bloecken. ordnung: Felder, '-' davor = absteigend. Fehler gehen als Meldung nach oben.
 async function dbxLade(tabelle,spalten,filter,ordnung){
   var alle=[];
@@ -16022,7 +16048,7 @@ async function dbxLade(tabelle,spalten,filter,ordnung){
     if(filter)q=filter(q);
     (ordnung||['id']).forEach(function(o){var ab=o.charAt(0)==='-';q=q.order(ab?o.substring(1):o,{ascending:!ab,nullsFirst:false});});
     var r=await q.range(start,start+999);
-    if(r.error)throw new Error('Tabelle '+tabelle+': '+(r.error.message||'Datenbankfehler'));
+    if(r.error)throw dbxFehler(tabelle,r);
     var d=r.data||[];
     for(var i=0;i<d.length;i++)alle.push(d[i]);
     if(d.length<1000)break;
@@ -16041,7 +16067,10 @@ function dbxDaten(key,laden){
 // Teil-Ladung, die den Rest der Ansicht nicht verhindern soll: Fehler wird gemeldet und in der Zeile angezeigt
 async function dbxSicher(p){
   try{return {ok:true,d:await p};}
-  catch(e){console.error('Datenbank-Ansicht: Teil nicht lesbar:',e);return {ok:false,fehler:e.message||String(e),d:null};}
+  catch(e){
+    if(e.fehlt)console.info('Datenbank-Ansicht: '+e.message);else console.error('Datenbank-Ansicht: Teil nicht lesbar:',e);
+    return {ok:false,fehlt:!!e.fehlt,fehler:e.message||String(e),d:null};
+  }
 }
 // Anzahl Zeilen; -1 = Tabelle gibt es in dieser Datenbank nicht. Die Zahl steht in einer Kopfzeile der Antwort (Content-Range);
 // gibt der Server sie nicht an den Browser weiter, werden die Zeilen gezaehlt (nur das Schluesselfeld laden).
@@ -16050,8 +16079,9 @@ async function dbxAnzahl(tabelle,filter){
   if(filter)q=filter(q);
   var r=await q.limit(1);
   if(r.error){
-    if(r.status===404||r.error.code==='42P01'||r.error.code==='PGRST205')return -1;
-    throw new Error('Tabelle '+tabelle+': '+(r.error.message||('nicht lesbar (HTTP '+r.status+')')));
+    var f=dbxFehler(tabelle,r);
+    if(f.fehlt)return -1;
+    throw f;
   }
   if(typeof r.count==='number'&&!isNaN(r.count))return r.count;
   return (await dbxLade(tabelle,idf,filter,[idf])).length;
@@ -16060,14 +16090,41 @@ function dbxBerichte(){return dbxDaten('ber',function(){return dbxLade(tblBerich
 function dbxProjekte(){return dbxDaten('proj',function(){return dbxLade('projekte','*',null,['nr','id']);});}
 function dbxLeute(){return dbxDaten('leute',function(){return dbxLade('mitarbeiter_auswahl','id,name,nachname,mitarbeiter_nr,kuerzel,qualifikation,rolle,aktiv',null,['id']);});}
 function dbxImporte(){return dbxDaten('imp',function(){return dbxLade('einteilung_importe','*',null,['-datum','-importiert_am','id']);});}
+// Echt- oder Testdaten: je nach Testmodus
+function dbxFilter(t){
+  if(t==='rueckfragen'||t==='bericht_notizen')return function(q){return q.eq('test',!!TESTMODUS);};
+  if(t==='bericht_aenderungen')return function(q){return q.eq('tabelle',tblBerichte());};
+  return null;
+}
 function dbxTabelle(t){
   return dbxDaten('t:'+t,function(){
-    var c=DBX_TAB[t],f=null;
-    if(t==='rueckfragen')f=function(q){return q.eq('test',TESTMODUS);};
-    if(t==='bericht_aenderungen')f=function(q){return q.eq('tabelle',tblBerichte());};
+    var c=DBX_TAB[t],f=dbxFilter(t);
     if(t==='berichte_test')return dbxLade('berichte_test',DBX_BER_SPALTEN,null,c.ord);
     return dbxLade(c.quelle||t,'*',f,c.ord||['id']);
   });
+}
+
+// Interne Notizen an Berichten (Tabelle seit v38) - einmal laden. null = die Tabelle gibt es in dieser Datenbank noch nicht.
+function dbxNotizen(){
+  return dbxDaten('notiz',async function(){
+    try{return await dbxTabelle('bericht_notizen');}
+    catch(e){if(e.fehlt)return null;throw e;}
+  });
+}
+// Zeichen "Notiz (n)" in den Berichtslisten wie in den anderen Listen (nzZeichen seit v38), aber mit eigener Zaehlung aus einer
+// einzigen Abfrage. Fehlt die Funktion oder die Tabelle, bleiben die Zeichen weg.
+async function dbxNotizLaden(){
+  return typeof nzZeichen==='function'&&typeof _nz!=='undefined'&&_nz.anzahl?dbxSicher(dbxNotizen()):{ok:true,d:null};
+}
+function dbxNotizZaehlen(r){
+  if(!r.d||(_dbx.nz&&_dbx.nz.von===r.d))return;
+  var m={};r.d.forEach(function(x){var k=String(x.bericht_id);m[k]=(m[k]||0)+1;});
+  _dbx.nz={von:r.d,zahl:m};
+  _nz.anzahl={}; // gemeinsamen Zwischenspeicher leeren: was danach drinsteht (z.B. eine gerade geschriebene Notiz), ist neuer
+}
+function dbxNotizMarke(id){
+  if(!_dbx.nz)return '';
+  return '<span class="nz-mark" data-nz="'+_dfEsc(id)+'" data-nzok="1">'+nzZeichen(_nz.anzahl[id]!==undefined?_nz.anzahl[id]:(_dbx.nz.zahl[id]||0))+'</span>';
 }
 
 // ══ Kleine Helfer (reine Funktionen) ══
@@ -16081,6 +16138,7 @@ function dbxMonatName(m){var p=String(m||'').split('-');var i=parseInt(p[1],10)-
 function dbxZahlText(n,einzahl,mehrzahl){return n+' '+(n===1?einzahl:mehrzahl);}
 function dbxStd(v){var n=parseFloat(v);return isNaN(n)?'':(Math.round(n*100)/100).toFixed(2).replace('.',',');}
 function dbxListe(v){return Array.isArray(v)?v:[];}
+function dbxKurz(t){t=String(t==null?'':t);return t.length>160?t.substring(0,160)+' ...':t;} // lange Texte in Listen kuerzen, geoeffnet steht alles da
 function dbxLeer(v){return v===null||v===undefined||v===''||(Array.isArray(v)&&!v.length)||(typeof v==='object'&&!Array.isArray(v)&&!Object.keys(v).length);}
 function dbxKey(p){return JSON.stringify(p);}
 function dbxChip(txt,art){return {h:'<span class="dbx-chip '+art+'">'+_dfEsc(txt)+'</span>',t:txt};}
@@ -16154,7 +16212,7 @@ function dbxMangelZeilen(bs,idx){
   (bs||[]).forEach(function(b){
     dbxMangelListe(b).forEach(function(x){
       var m=x.m;
-      out.push({art:'datei',ico:'mangel',ziel:b.id+':'+x.i,bericht:String(b.id),name:(m.typ||'Mangel')+(m.schwere?' ('+m.schwere+')':''),sub:m.txt||m.massnahme||'',gruppe:dbxMonatName(b.datum),
+      out.push({art:'datei',ico:'mangel',ziel:b.id+':'+x.i,bericht:String(b.id),name:(m.typ||'Mangel')+(m.schwere?' ('+m.schwere+')':''),sub:dbxKurz(m.txt||m.massnahme),gruppe:dbxMonatName(b.datum),
         w:[archDatum(b.datum),b.mitarbeiter_name||'--'],s:[String(b.datum||''),b.mitarbeiter_name||''],such:dbxNorm([m.typ,m.schwere,m.txt,m.massnahme,archDatum(b.datum),b.mitarbeiter_name].join(' '))});
     });
   });
@@ -16189,7 +16247,7 @@ async function dbxAnsicht(p){
   throw new Error('Unbekannter Ordner');
 }
 async function dbxStart(){
-  var r=await Promise.all([dbxSicher(dbxProjekte()),dbxSicher(dbxBerichte()),dbxSicher(dbxImporte())]);
+  var r=await Promise.all([dbxSicher(dbxProjekte()),dbxSicher(dbxBerichte()),dbxSicher(dbxImporte()),dbxNotizLaden()]);
   var ps=r[0],bs=r[1],im=r[2],idx=dbxProjIdx(ps.d||[]);
   var tage={};(im.d||[]).forEach(function(i){tage[i.datum]=true;});
   var anz=function(x,f){return x.ok?{ok:true,d:f(x.d)}:x;};
@@ -16201,6 +16259,7 @@ async function dbxStart(){
   ];
   Object.keys(DBX_GRUPPEN).forEach(function(g){z.push(dbxOrdner(g,DBX_GRUPPEN[g].n,DBX_GRUPPEN[g].sub,dbxZahlText(DBX_GRUPPEN[g].t.length,'Ordner','Ordner')));});
   _dbx.index=(ps.ok&&bs.ok)?{ps:ps.d,bs:bs.d,idx:idx,zeilen:null}:null;
+  dbxNotizZaehlen(r[3]);
   return {typ:'start',titel:'Datenbank',suchText:'Alles durchsuchen ...',spalten:DBX_SP_INHALT,zeilen:z,
     hinweis:(TESTMODUS?'TESTMODUS: Tagesberichte und Lieferscheine kommen aus der Test-Tabelle. ':'')+'Hier steht alles, was in der App eingegeben wurde - von dir und von allen anderen. Nur zum Ansehen, es wird nichts geaendert.'};
 }
@@ -16216,7 +16275,8 @@ function dbxUeberall(){
   return x.zeilen;
 }
 var DBX_SP_SUCHE=[{t:'Datum',b:96,p:2,l:false,ab:true},{t:'Eingegeben von',b:150,p:3,l:false}];
-function dbxBerOrdner(titel,bs,idx,mitProjekt,hinweis){
+async function dbxBerOrdner(titel,bs,idx,mitProjekt,hinweis){
+  dbxNotizZaehlen(await dbxNotizLaden());
   return {typ:'ber',titel:titel,spalten:DBX_SP_BER,zeilen:dbxBerZeilen(bs,idx,mitProjekt),gruppen:true,hinweis:hinweis||'',leer:'Keine Tagesberichte in diesem Ordner.'};
 }
 async function dbxLiefOrdner(bs,mitProjekt){
@@ -16263,7 +16323,7 @@ async function dbxAnsichtProjekt(p){
     var er=await dbxEintProjekt(key,pr);
     return p.length>3?dbxEintTag(p[3],er.filter(function(e){return e.datum===p[3];}),key):dbxEintTageOrdner('Einteilung',er,null);
   }
-  if(p[2]==='daten'&&pr)return {typ:'satz',titel:'Projektdaten',html:dbxKopfHtml(dbxProjName(key,idx),pr.aktiv===false?'Archiviertes Projekt':'Aktives Projekt','')+dbxFelder(pr,[{t:'Projekt',f:['nr','name','kategorie','aktiv','fahrzeit_min','erstellt_am']},{t:'Planung',f:['plan_stunden','plan_start','plan_ende','auftragssumme','leitmenge','leitmenge_eh']},{t:'Leistungen',f:['leistungen']}])};
+  if(p[2]==='daten'&&pr)return {typ:'satz',titel:'Projektdaten',html:dbxKopfHtml(dbxProjName(key,idx),pr.aktiv===false?'Archiviertes Projekt':'Aktives Projekt',dbxBearbKnopf('dbxMaske(\'proj\',\''+_dfEsc(pr.id)+'\')'))+dbxFelder(pr,[{t:'Projekt',f:['nr','name','kategorie','aktiv','fahrzeit_min','erstellt_am']},{t:'Planung',f:['plan_stunden','plan_start','plan_ende','auftragssumme','leitmenge','leitmenge_eh']},{t:'Leistungen',f:['leistungen']}])};
   throw new Error('Unbekannter Ordner');
 }
 function dbxLv(pid){return dbxDaten('lv:'+pid,function(){return dbxLade('lv_positionen','*',function(q){return q.eq('projekt_id',pid);},['sort','pos_nr','id']);});}
@@ -16356,7 +16416,7 @@ async function dbxEintTag(tag,rows,projKey){
     return n?_dfEsc(n):'<span class="dbx-rot" title="Name nicht zugeordnet">'+_dfEsc(e.alias_roh||'?')+' (?)</span>';
   };
   var gr=dbxEintGruppen(rows),bau=gr.filter(function(g){return g.typ!=='abwesenheit';}),abw=gr.filter(function(g){return g.typ==='abwesenheit';});
-  var h=dbxKopfHtml('Einteilung '+archDatum(tag),dbxZahlText(bau.length,'Baustelle / Aufgabe','Baustellen / Aufgaben'),projKey?dbxSprung(a,['eint',tag.substring(0,7),tag],'Ganzen Tag ansehen'):'');
+  var h=dbxKopfHtml('Einteilung '+archDatum(tag),dbxZahlText(bau.length,'Baustelle / Aufgabe','Baustellen / Aufgaben'),(projKey?dbxSprung(a,['eint',tag.substring(0,7),tag],'Ganzen Tag ansehen'):'')+dbxBearbKnopf('dbxMaske(\'eint\',\''+_dfEsc(tag)+'\')',projKey?'Ganzen Tag bearbeiten':'Tag bearbeiten'));
   if(!gr.length)h+='<div class="dbx-hinweis">Fuer diesen Tag sind keine Zeilen mehr gespeichert.</div>';
   h+='<div class="dbx-karten">'+bau.map(function(g){
     var z=g.z,key=dbxProjKey(z,idx),fz=dbxEintFahrzeuge(g);
@@ -16381,12 +16441,7 @@ async function dbxAnsichtTabellen(p){
   var g=DBX_GRUPPEN[p[0]];
   if(p.length===1){
     var tab=g.t.filter(function(t){return !(t==='berichte_test'&&TESTMODUS);});
-    var n=await Promise.all(tab.map(function(t){
-      var f=null;
-      if(t==='rueckfragen')f=function(q){return q.eq('test',TESTMODUS);};
-      if(t==='bericht_aenderungen')f=function(q){return q.eq('tabelle',tblBerichte());};
-      return dbxSicher(dbxAnzahl(t,f));
-    }));
+    var n=await Promise.all(tab.map(function(t){return dbxSicher(dbxAnzahl(t,dbxFilter(t)));}));
     var z=tab.map(function(t,i){
       return dbxOrdner(t,DBX_TAB[t].n,p[0]==='rest'?t:'',dbxInhaltText(n[i],'Eintrag','Eintraege'),{blatt:true,anz:n[i].ok?n[i].d:1,blass:n[i].ok&&n[i].d<1,s:[n[i].ok?n[i].d:-2]});
     });
@@ -16400,6 +16455,7 @@ async function dbxAnsichtTabellen(p){
   if(!DBX_TAB[t])throw new Error('Unbekannter Ordner');
   if(t==='rueckfragen')return p.length>2?dbxRueckfrageSatz(p[2]):dbxRueckfragenOrdner();
   if(t==='bericht_aenderungen')return p.length>2?dbxAenderungSatz(p[2]):dbxAenderungenOrdner();
+  if(t==='bericht_notizen')return p.length>2?dbxNotizSatz(p[2]):dbxNotizenOrdner();
   if(t==='geraete')return p.length>2?dbxGeraetSatz(p[2]):dbxGeraeteOrdner();
   if(p.length>2)return dbxTabSatz(t,p[2],null);
   return dbxTabOrdner(t,DBX_TAB[t].n,await dbxTabelle(t));
@@ -16422,6 +16478,7 @@ function dbxText(feld,v,namen){
     if(/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/.test(v))return dbxZeit(v);
     if(/^\d{2}:\d{2}:\d{2}$/.test(v))return v.substring(0,5);
     if(feld==='rolle'&&DBX_ROLLE[v])return DBX_ROLLE[v];
+    if(feld==='rolle'||feld==='von_rolle'){var ro=MA_ROLLEN.find(function(x){return x[0]===v;});if(ro)return ro[1];}
     if(v.indexOf('data:image/')===0)return '(Bild)';
     return v;
   }
@@ -16435,7 +16492,7 @@ async function dbxTabOrdner(t,titel,rows){
   var zeilen=rows.map(function(r){
     var f=function(l){return (l||[]).map(function(k){return dbxText(k,r[k],namen);}).filter(Boolean);};
     var name=f(c.titel).join(' ')||'(ohne Bezeichnung)',sub=f(c.sub).join(' \u00B7 ');
-    return {art:'datei',ico:c.ico||'satz',ziel:String(r[idf]),name:name,sub:sub.length>160?sub.substring(0,160)+' ...':sub,gruppe:hatInaktiv?(r.aktiv===false?'Nicht mehr aktiv':'Aktiv'):'',blass:r.aktiv===false,
+    return {art:'datei',ico:c.ico||'satz',ziel:String(r[idf]),name:name,sub:dbxKurz(sub),gruppe:hatInaktiv?(r.aktiv===false?'Nicht mehr aktiv':'Aktiv'):'',blass:r.aktiv===false,
       w:c.sp.map(function(s){return dbxText(s[0],r[s[0]],namen);}),s:c.sp.map(function(s){var v=r[s[0]];return typeof v==='number'||typeof v==='boolean'?v:(/_id$/.test(s[0])?dbxText(s[0],v,namen):v);}),
       such:dbxNorm([name,sub].concat(c.sp.map(function(s){return dbxText(s[0],r[s[0]],namen);})).join(' '))};
   });
@@ -16453,7 +16510,7 @@ async function dbxTabSatz(t,id,rows){
   if(!r)throw new Error('Eintrag nicht (mehr) vorhanden');
   var namen=await dbxNamen();
   var titel=(c.titel||[]).map(function(k){return dbxText(k,r[k],namen);}).filter(Boolean).join(' ')||DBX_TAB[t].n;
-  return {typ:'satz',titel:titel,html:dbxKopfHtml(titel,DBX_TAB[t].n,'')+dbxFelder(r,c.felder||[],namen,t==='berichte_test'?{lab:DBX_FELD_BER}:null)};
+  return {typ:'satz',titel:titel,html:dbxKopfHtml(titel,DBX_TAB[t].n,dbxSatzKnopf(t,r))+dbxFelder(r,c.felder||[],namen,t==='berichte_test'?{lab:DBX_FELD_BER}:null)};
 }
 
 // ---- Rueckfragen, Korrekturen, Geraete ----
@@ -16464,7 +16521,7 @@ async function dbxRueckfragenOrdner(){
   return {typ:'rf',titel:DBX_TAB.rueckfragen.n,spalten:[{t:'Von',b:140,p:2},{t:'An',b:140,p:3},{t:'Stand',b:88,p:4,l:false},{t:'Geschrieben',b:128,p:1,l:false,ab:true}],gruppen:true,leer:'Keine Rueckfragen gespeichert.',
     zeilen:rows.map(function(r){
       var art=(typeof RF_TYP!=='undefined'&&RF_TYP[r.typ])||r.typ||'Nachricht';
-      return {art:'datei',ico:'satz',ziel:String(r.id),name:art,sub:r.text||'',gruppe:dbxMonatName(r.erstellt_am),w:[r.von_name||'--',r.an_name||'--',r.erledigt?dbxChip('erledigt','gruen'):dbxChip('offen','rot'),dbxZeit(r.erstellt_am)],
+      return {art:'datei',ico:'satz',ziel:String(r.id),name:art,sub:dbxKurz(r.text),gruppe:dbxMonatName(r.erstellt_am),w:[r.von_name||'--',r.an_name||'--',r.erledigt?dbxChip('erledigt','gruen'):dbxChip('offen','rot'),dbxZeit(r.erstellt_am)],
         s:[r.von_name||'',r.an_name||'',r.erledigt?1:0,r.erstellt_am||''],such:dbxNorm([art,r.text,r.von_name,r.an_name,r.bericht_projekt,fmtD(r.bericht_datum)].join(' '))};
     })};
 }
@@ -16478,13 +16535,31 @@ async function dbxRueckfrageSatz(id){
     dbxFelder(r,[{t:'Nachricht',f:['text','von_name','an_name','erstellt_am','erledigt','erledigt_am']}],namen);
   return a;
 }
+async function dbxNotizenOrdner(){
+  var rows=await dbxTabelle('bericht_notizen'),bm=await dbxBerichtMap(),idx=dbxProjIdx(await dbxProjekte());
+  rows=rows.slice().sort(function(a,b){return String(b.erstellt_am).localeCompare(String(a.erstellt_am));});
+  return {typ:'notiz',titel:DBX_TAB.bericht_notizen.n,spalten:[{t:'Geschrieben von',b:150,p:1,l:false},{t:'Wann',b:128,p:2,l:false,ab:true}],gruppen:true,leer:'Keine Notizen gespeichert.',
+    zeilen:rows.map(function(r){
+      var zu=dbxBerichtText(bm[r.bericht_id],idx);
+      return {art:'datei',ico:'satz',ziel:String(r.id),name:dbxKurz(r.text)||'(leer)',sub:zu,gruppe:dbxMonatName(r.erstellt_am),w:[r.von_name||'--',dbxZeit(r.erstellt_am)],s:[r.von_name||'',r.erstellt_am||''],such:dbxNorm([r.text,zu,r.von_name].join(' '))};
+    })};
+}
+async function dbxNotizSatz(id){
+  var r=(await dbxTabelle('bericht_notizen')).find(function(x){return String(x.id)===String(id);});
+  if(!r)throw new Error('Eintrag nicht (mehr) vorhanden');
+  var bm=await dbxBerichtMap(),namen=await dbxNamen(),a={typ:'satz',titel:'Notiz '+dbxZeit(r.erstellt_am),spruenge:[]};
+  a.html=dbxKopfHtml('Notiz an einem Bericht',dbxBerichtText(bm[r.bericht_id],namen.idx),dbxZumBericht(a,bm[r.bericht_id],namen.idx))+
+    dbxFelder(r,[{t:'Notiz',f:['text','von_name','von_rolle','erstellt_am']}],namen,{lab:{erstellt_am:'Geschrieben am'}});
+  return a;
+}
+function dbxBerichtText(b,idx){return b?'Bericht '+archDatum(b.datum)+' von '+(b.mitarbeiter_name||'--')+' \u00B7 '+dbxProjName(dbxProjKey(b,idx),idx):'Bericht nicht mehr vorhanden';}
 async function dbxAenderungenOrdner(){
   var rows=await dbxTabelle('bericht_aenderungen'),bm=await dbxBerichtMap(),idx=dbxProjIdx(await dbxProjekte());
   rows=rows.slice().sort(function(a,b){return String(b.geaendert_am).localeCompare(String(a.geaendert_am));});
   return {typ:'aend',titel:DBX_TAB.bericht_aenderungen.n,spalten:[{t:'Geaendert von',b:150,p:1,l:false},{t:'Wann',b:128,p:2,l:false,ab:true}],gruppen:true,leer:'Keine Korrekturen gespeichert.',
     zeilen:rows.map(function(r){
       var b=bm[r.bericht_id],was=Object.keys(r.aenderungen||{}).filter(function(k){return AEND_OHNE.indexOf(k)<0;}).map(function(k){return AEND_FELD[k]||DBX_FELD[k]||k;}).join(', ')||'Aenderung';
-      var zu=b?'Bericht '+archDatum(b.datum)+' von '+(b.mitarbeiter_name||'--')+' \u00B7 '+dbxProjName(dbxProjKey(b,idx),idx):'Bericht nicht mehr vorhanden';
+      var zu=dbxBerichtText(b,idx);
       return {art:'datei',ico:'satz',ziel:String(r.id),name:was,sub:zu,gruppe:dbxMonatName(r.geaendert_am),w:[r.von_name||'--',dbxZeit(r.geaendert_am)],s:[r.von_name||'',r.geaendert_am||''],such:dbxNorm([was,zu,r.von_name,r.grund].join(' '))};
     })};
 }
@@ -16517,7 +16592,7 @@ async function dbxGeraetSatz(id){
   var r=await Promise.all([dbxTabelle('geraete'),dbxAusleihen()]),g=r[0].find(function(x){return String(x.id)===String(id);});
   if(!g)throw new Error('Eintrag nicht (mehr) vorhanden');
   var l=r[1].filter(function(x){return String(x.geraet_id)===String(id);});
-  return {typ:'satz',titel:((g.inv_nr||'')+' '+(g.bezeichnung||'')).trim(),html:dbxKopfHtml(((g.inv_nr||'')+' '+(g.bezeichnung||'')).trim(),'Werkstatt-Geraet','')+dbxFelder(g,[])+
+  return {typ:'satz',titel:((g.inv_nr||'')+' '+(g.bezeichnung||'')).trim(),html:dbxKopfHtml(((g.inv_nr||'')+' '+(g.bezeichnung||'')).trim(),'Werkstatt-Geraet',g.aktiv===false?'':dbxBearbKnopf('dbxMaske(\'geraet\',\''+_dfEsc(g.id)+'\')'))+dbxFelder(g,[])+
     '<div class="dbx-abschnitt">Ausgaben</div>'+(l.length?dbxUnterTabelle('',l.map(function(x){return {Ausgegeben:dbxZeit(x.ausgegeben_am),An:dbxWo(x),Zurueck:x.zurueck_am?dbxZeit(x.zurueck_am):'noch draussen',Notiz:x.notiz};})):'<div class="dbx-feldbox dbx-leer">Noch nie ausgegeben</div>')+
     '<div class="dbx-klein">Nach der Rueckgabe steht hier kein Name mehr.</div>'};
 }
@@ -16584,14 +16659,15 @@ function dbxFelder(r,gruppen,namen,opt){
 async function dbxBerichtSatz(id){
   var r=await Promise.all([sb.from(tblBerichte()).select('*').eq('id',id).maybeSingle(),dbxNamen(),
     dbxSicher(dbxLade('rueckfragen','*',function(q){return q.eq('bericht_id',String(id)).eq('test',TESTMODUS);},['erstellt_am','id'])),
-    dbxSicher(dbxLade('bericht_aenderungen','*',function(q){return q.eq('bericht_id',String(id));},['geaendert_am','id']))]);
+    dbxSicher(dbxLade('bericht_aenderungen','*',function(q){return q.eq('bericht_id',String(id));},['geaendert_am','id'])),
+    dbxSicher(dbxNotizen())]);
   if(r[0].error)throw new Error('Bericht nicht ladbar: '+(r[0].error.message||'Datenbankfehler'));
   var b=r[0].data,namen=r[1];
   if(!b)throw new Error('Bericht nicht (mehr) vorhanden');
   var pn=dbxProjName(dbxProjKey(b,namen.idx),namen.idx);
   var a={typ:'satz',titel:archDatum(b.datum)+' '+(b.mitarbeiter_name||''),bericht:String(b.id),spruenge:[]};
   var zeigen=Object.assign({},b,{projekt:pn});delete zeigen.projekt_nr; // Nummer steht schon im Projektnamen
-  a.html=dbxKopfHtml((DBX_ROLLE[b.rolle]||'Tagesbericht')+' '+archDatum(b.datum),pn+' \u00B7 eingegeben von '+(b.mitarbeiter_name||'--')+(b.mitarbeiter_nr?' (#'+b.mitarbeiter_nr+')':''),dbxPdfKnoepfe(b))+
+  a.html=dbxKopfHtml((DBX_ROLLE[b.rolle]||'Tagesbericht')+' '+archDatum(b.datum),pn+' \u00B7 eingegeben von '+(b.mitarbeiter_name||'--')+(b.mitarbeiter_nr?' (#'+b.mitarbeiter_nr+')':''),dbxPdfKnoepfe(b)+dbxBerichtBearb(b.id))+
     dbxFelder(zeigen,[
       {t:'Bericht',f:['datum','projekt','rolle','baustelle','mitarbeiter_name','mitarbeiter_nr','erstellt_am','bauleiter','bauherr','besucher','projektnr_intern']},
       {t:'Arbeitszeit',f:['von','bis','pause_min','fahrzeit_min','fahrt_status','netto_arbeit_h','netto_gesamt_h','fahrer_begruendung']},
@@ -16600,6 +16676,9 @@ async function dbxBerichtSatz(id){
       {t:'Sonstiges',f:['naechstes','bemerkungen','wetter','temperatur','boden','nied_mm','foto_count','zusatz_projekte']},
       {t:'Stand der Bearbeitung',f:['gesendet','pdf_url','abgenommen','abgenommen_von','abgenommen_am','pl_notiz','bh_freigegeben','bh_freigegeben_von','bh_freigegeben_am','rueckfrage_offen','unterschrift_mitarbeiter','abgenommen_sig']}
     ],namen,{lab:DBX_FELD_BER,technisch:['mitarbeiter_id','projekt_id'].concat(b.rolle==='va'?['pause_min','fahrzeit_min','fahrt_status']:[])}); // VA: im Kopf nur Vorgabewerte, die echten Zeiten stehen je Person
+  var nz=(r[4].d||[]).filter(function(x){return String(x.bericht_id)===String(id);});
+  if(!r[4].ok)a.html+='<div class="dbx-hinweis dbx-rot">Notizen nicht lesbar: '+_dfEsc(r[4].fehler)+'</div>';
+  else if(nz.length)a.html+='<div class="dbx-abschnitt">Notizen (nur Buero)</div>'+dbxUnterTabelle('',nz.map(function(x){return {Wann:dbxZeit(x.erstellt_am),Von:x.von_name,Notiz:x.text};}));
   if(!r[2].ok)a.html+='<div class="dbx-hinweis dbx-rot">Rueckfragen nicht lesbar: '+_dfEsc(r[2].fehler)+'</div>';
   else if(r[2].d.length)a.html+='<div class="dbx-abschnitt">Rueckfragen zu diesem Bericht</div>'+dbxUnterTabelle('',r[2].d.map(function(x){return {Wann:dbxZeit(x.erstellt_am),Art:(typeof RF_TYP!=='undefined'&&RF_TYP[x.typ])||x.typ,Von:x.von_name,An:x.an_name,Text:x.text,Stand:x.erledigt?'erledigt':'offen'};}));
   if(!r[3].ok)a.html+='<div class="dbx-hinweis dbx-rot">Korrekturen nicht lesbar: '+_dfEsc(r[3].fehler)+'</div>';
@@ -16621,7 +16700,7 @@ function dbxTeilFelder(art,x){
 async function dbxLiefSatz(ziel){
   var t=await dbxTeilSatz(ziel,'lieferungen'),l=t.x,b=t.b,a={typ:'satz',titel:(l.firma||'Lieferschein')+(l.ls?' '+l.ls:''),bericht:String(b.id),spruenge:[]};
   var zum=dbxZumBericht(a,b,t.namen.idx);
-  a.html=dbxKopfHtml('Lieferschein'+(l.ls?' '+l.ls:'')+(l.firma?' - '+l.firma:''),archDatum(b.datum)+' \u00B7 '+t.pn,zum+dbxPdfKnoepfe(b))+
+  a.html=dbxKopfHtml('Lieferschein'+(l.ls?' '+l.ls:'')+(l.firma?' - '+l.firma:''),archDatum(b.datum)+' \u00B7 '+t.pn,zum+dbxPdfKnoepfe(b)+dbxBerichtBearb(b.id))+
     dbxFelder(Object.assign(dbxTeilFelder('lieferungen',l),{'Geliefert am':b.datum,'Projekt':t.pn,'Eingegeben von':b.mitarbeiter_name,'Eingegangen':b.erstellt_am}),[],t.namen)+
     '<div class="dbx-klein">Ein Foto des Lieferscheins steht - falls gemacht - nur im gesendeten PDF, nicht in der Datenbank.</div>';
   return a;
@@ -16629,7 +16708,7 @@ async function dbxLiefSatz(ziel){
 async function dbxMangelSatz(ziel){
   var t=await dbxTeilSatz(ziel,'maengel'),b=t.b,a={typ:'satz',titel:t.x.typ||'Mangel',bericht:String(b.id),spruenge:[]};
   var zum=dbxZumBericht(a,b,t.namen.idx);
-  a.html=dbxKopfHtml(t.x.typ||'Mangel',archDatum(b.datum)+' \u00B7 '+t.pn,zum+dbxPdfKnoepfe(b))+
+  a.html=dbxKopfHtml(t.x.typ||'Mangel',archDatum(b.datum)+' \u00B7 '+t.pn,zum+dbxPdfKnoepfe(b)+dbxBerichtBearb(b.id))+
     dbxFelder(Object.assign(dbxTeilFelder('maengel',t.x),{'Gemeldet am':b.datum,'Projekt':t.pn,'Eingegeben von':b.mitarbeiter_name}),[],t.namen);
   return a;
 }
@@ -16650,7 +16729,7 @@ function dbxOffen(){var el=document.getElementById('db-screen');return !!(el&&el
 // Alles aus dem Speicher nehmen (Abmelden, erneutes Oeffnen, Neu laden)
 function dbxLeeren(){
   _dbx.lauf++;clearTimeout(_dbx.timer);
-  _dbx.pfad=[];_dbx.verlauf=[];_dbx.ans={};_dbx.fertig={};_dbx.daten={};_dbx.offen={};_dbx.suche='';_dbx.max=DBX_MAX;_dbx.akt=null;_dbx.sicht=[];_dbx.baum=[];_dbx.index=null;
+  _dbx.pfad=[];_dbx.verlauf=[];_dbx.ans={};_dbx.fertig={};_dbx.daten={};_dbx.offen={};_dbx.suche='';_dbx.max=DBX_MAX;_dbx.akt=null;_dbx.sicht=[];_dbx.baum=[];_dbx.index=null;_dbx.nz=null;
   ['dbx-baum','dbx-inhalt','dbx-pfad','dbx-status'].forEach(function(id){var el=document.getElementById(id);if(el)el.innerHTML='';});
 }
 async function dbxNeuLaden(){
@@ -16671,6 +16750,7 @@ function dbxHole(pfad){
 async function dbxGehe(pfad,opt){
   opt=opt||{};
   var el=document.getElementById('dbx-inhalt');if(!el)return;
+  dbxMaskeEnde();
   if(!opt.zurueck&&!opt.neu&&dbxKey(pfad)!==dbxKey(_dbx.pfad)){
     _dbx.verlauf.push({pfad:_dbx.pfad,suche:_dbx.suche,max:_dbx.max,y:el.scrollTop});
     if(_dbx.verlauf.length>80)_dbx.verlauf.shift();
@@ -16790,7 +16870,7 @@ function dbxZelle(w){return w&&typeof w==='object'?w.h:_dfEsc(w);}
 function dbxInhalt(){
   var el=document.getElementById('dbx-inhalt'),st=document.getElementById('dbx-status'),a=_dbx.akt;
   if(!el||!a)return;
-  if(a.html!==undefined){_dbx.sicht=[];el.innerHTML='<div class="dbx-satz">'+a.html+'</div>';if(st)st.textContent='Nur ansehen';return;}
+  if(a.html!==undefined){_dbx.sicht=[];el.innerHTML='<div class="dbx-satz">'+a.html+'</div>';if(st)st.textContent='';return;}
   var ueberall=a.typ==='start'&&dbxNorm(_dbx.suche).length>1,spalten=ueberall?DBX_SP_SUCHE:a.spalten,sort=_dbx.sort[dbxSortTyp(a)];
   if(sort&&sort.i>=spalten.length)sort=null;
   var fest=ueberall||a.gruppenFest,alle=ueberall?dbxUeberall():a.zeilen;
@@ -16819,7 +16899,7 @@ function dbxInhalt(){
         return s.eng?_dfEsc(s.eng).split('#').join(dbxZelle(w)):(s.l===false?'':_dfEsc(s.t)+' ')+dbxZelle(w);
       }).filter(Boolean);
       var sub=(z.sub?[_dfEsc(z.sub)]:[]).concat(zusatz).join(' \u00B7 ');
-      h+='<div class="dbx-z dbx-ze'+(z.blass?' blass':'')+'" '+tsAttr('dbxTap('+i+')')+'><div class="dbx-n"><span class="dbx-ico i-'+z.ico+'">'+(DBX_ICO[z.ico]||DBX_ICO.satz)+'</span><div class="dbx-nt"><div class="dbx-n1">'+_dfEsc(z.name)+'</div>'+(sub?'<div class="dbx-n2">'+sub+'</div>':'')+'</div></div>'+
+      h+='<div class="dbx-z dbx-ze'+(z.blass?' blass':'')+'" '+tsAttr('dbxTap('+i+')')+'><div class="dbx-n"><span class="dbx-ico i-'+z.ico+'">'+(DBX_ICO[z.ico]||DBX_ICO.satz)+'</span><div class="dbx-nt"><div class="dbx-n1">'+_dfEsc(z.name)+(z.ico==='bericht'?dbxNotizMarke(z.bericht):'')+'</div>'+(sub?'<div class="dbx-n2">'+sub+'</div>':'')+'</div></div>'+
         ix.map(function(si){return '<div class="dbx-w'+(spalten[si].num?' num':'')+'">'+dbxZelle(z.w[si])+'</div>';}).join('')+
         (z.bericht?'<button class="dbx-pdf" ontouchstart="event.stopPropagation();tsTap(event,this,function(){dbxPdf('+i+')})" onclick="event.stopPropagation();tsKlick(function(){dbxPdf('+i+')})">PDF</button>':'<span class="dbx-pf-t">&#8250;</span>')+'</div>';
     });
@@ -16827,7 +16907,7 @@ function dbxInhalt(){
     if(sicht.length<l.length)h+='<button class="btn dbx-mehr" '+tsAttr('dbxMehr()')+'>Weitere anzeigen ('+sicht.length+' von '+l.length+')</button>';
   }
   el.innerHTML=h;
-  if(st)st.textContent=(_dbx.suche?l.length+' von '+alle.length+' Elementen':dbxZahlText(l.length,'Element','Elemente'))+' \u00B7 nur ansehen';
+  if(st)st.textContent=(_dbx.suche?l.length+' von '+alle.length+' Elementen':dbxZahlText(l.length,'Element','Elemente'));
 }
 function dbxMehr(){_dbx.max+=DBX_MAX;dbxInhalt();}
 function dbxTap(i){var z=_dbx.sicht[i];if(z)dbxGehe(z.pfad||_dbx.pfad.concat([z.ziel]));}
@@ -16881,6 +16961,176 @@ window.addEventListener('resize',function(){
   var el=document.getElementById('dbx-inhalt');
   if(el&&Math.abs(el.clientWidth-_dbx.breite)>8){var y=el.scrollTop;dbxInhalt();el.scrollTop=y;}
 });
+
+// ══════ DATENBANK: BEARBEITEN UEBER DIE VORHANDENEN MASKEN (v42, 19.12.2026) ══════
+// Die Ansicht "Datenbank" schreibt selbst nichts. Der Knopf oeffnet die normale Maske; nach Speichern oder Abbrechen
+// geht es zurueck in denselben Ordner. _dbx.maske ist nur gesetzt, solange so eine Maske offen ist.
+function dbxBearbKnopf(aufruf,text){return '<button class="btn btn-sky dbx-knopf" '+tsAttr(aufruf)+'>'+_dfEsc(text||'Bearbeiten')+'</button>';}
+function dbxBerichtBearb(id){return dbxBearbKnopf('fremdBearbeiten(\''+_dfEsc(id)+'\')','Bericht bearbeiten');}
+function dbxSatzKnopf(t,r){
+  if(t==='mitarbeiter')return dbxBearbKnopf('dbxMaske(\'ma\',\''+_dfEsc(r.id)+'\')');
+  if(t==='fahrzeuge'&&r.aktiv!==false)return dbxBearbKnopf('dbxMaske(\'fz\',\''+_dfEsc(r.id)+'\')');
+  if(t==='email_empfaenger')return dbxBearbKnopf('dbxMaske(\'email\',\'\')','In der Verwaltung aendern');
+  return '';
+}
+function dbxMaskeLeiste(){
+  var el=document.getElementById('dbx-rueck');if(el)el.style.display=_dbx.maske?'flex':'none';
+}
+function dbxMaskeEnde(){if(_dbx.maske){_dbx.maske=null;dbxMaskeLeiste();}}
+function dbxMaskeAbbruch(sonst){if(_dbx.maske)dbxMaskeFertig();else sonst();}
+// Nach Speichern/Abbrechen: true = wir sind zurueck in der Datenbank-Ansicht, die Verwaltung muss nichts neu zeichnen
+async function dbxMaskeFertig(){
+  if(!_dbx.maske)return false;
+  dbxMaskeEnde();
+  await openDatenbank(true);
+  return true;
+}
+function dbxMaskeZurueck(){
+  if(typeof _ewEdit!=='undefined'&&_ewEdit&&_ewEdit.geaendert&&!confirm('Aenderungen an diesem Tag verwerfen?'))return;
+  if(typeof _ewEdit!=='undefined')_ewEdit=null;
+  dbxMaskeFertig();
+}
+// Wartet, bis die Verwaltung fertig gezeichnet hat (die Listen laden nebenher)
+async function dbxWarte(pruef){
+  for(var i=0;i<150;i++){var x=pruef();if(x)return x;await new Promise(function(r){setTimeout(r,80);});}
+  return null;
+}
+async function dbxMaske(art,id){
+  if(!istMasterUser||!dbxOffen()||_dbx.maske)return;
+  if(_fremd){toast('Es ist noch ein Bericht in Bearbeitung - bitte erst speichern oder abbrechen','err');return;}
+  if(art==='geraet'){await dbxGeraetMaske(id);return;}
+  var el=null,tab={ma:'ma',proj:'proj',fz:'fz',email:'email',eint:'eint'}[art],meine={art:art};
+  try{
+    if(art==='eint'){_ewMontag=ewMontagVon(id);_ewDaten={};if(typeof _eintUnter!=='undefined')_eintUnter='plan';}
+    document.getElementById('db-screen').style.display='none';
+    openAdmin(art==='eint'?'tb':'verw');
+    if(art!=='ma')showAdminTab(tab);
+    _dbx.maske=meine;dbxMaskeLeiste();
+    var da=function(){return _dbx.maske!==meine;};
+    if(art==='email')return;
+    if(art==='eint'){
+      el=await dbxWarte(function(){return da()||document.querySelector('#eint-woche .ew-grid');});
+      if(da())return;
+      if(!el)throw new Error('Wochenplan nicht geladen');
+      ewBearbeite(id);
+      return;
+    }
+    var liste={ma:'ma-list',proj:'proj-list',fz:'fz-list'}[art],vor={ma:'ma-item-',proj:'proj-item-',fz:'fz-item-'}[art];
+    await dbxWarte(function(){var l=document.getElementById(liste);return da()||(l&&!l.querySelector('.spin'));});
+    if(da())return;
+    if(art==='proj'&&!document.getElementById(vor+id)){ // archivierte Projekte sind sonst ausgefiltert
+      var f=document.getElementById('proj-arch-filter');if(f)f.value='';
+      filterProjListe();
+    }
+    el=document.getElementById(vor+id);
+    if(!el)throw new Error('Eintrag nicht in der Liste gefunden');
+    await ({ma:editMA,proj:editProj,fz:editFZ}[art])(id);
+    if(da())return;
+    el=document.getElementById(vor+id);if(el&&el.scrollIntoView)el.scrollIntoView({block:'center'});
+  }catch(e){
+    console.error('Datenbank-Ansicht: Maske nicht geoeffnet',art,e);
+    toast('Maske konnte nicht geoeffnet werden: '+(e.message||String(e)),'err');
+    if(_dbx.maske===meine)await dbxMaskeFertig();
+  }
+}
+async function dbxGeraetMaske(id){
+  var lauf=_dbx.lauf;
+  if(!(await gqLaden())||lauf!==_dbx.lauf)return;
+  GQ_AKTIV_ID=id;GQ_BEARBEITEN=false;
+  var g=gqAktiv();
+  if(!g){GQ_AKTIV_ID=null;toast('Geraet nicht mehr vorhanden oder ausgemustert','err');return;}
+  gqKarteRender(); // raeumt eine alte Bearbeiten-Karte in der Werkstatt-Ansicht weg (gleiche Feld-Namen)
+  _dbx.maske={art:'geraet'};
+  gqBearbeitenRender(document.getElementById('dbx-inhalt'),g);
+}
+
+// ══════ EIGENES PASSWORT (v42, braucht SQL v42) ══════
+// Vom Buero gesetzte Passwoerter sind Startpasswoerter: nach der Anmeldung wird ein eigenes verlangt.
+var PW_MIN=8,_pwAnmeldung=null,_pwPflicht=false;
+function pwFehlt(e){return !!e&&(e.code==='PGRST202'||e.code==='42883');}
+async function pwPruefen(){
+  if(!currentUser||currentUser.rolle==='scanner'){_pwAnmeldung=null;return;}
+  var r=await sb.rpc('klei_passwort_wechsel_noetig');
+  if(r.error){
+    _pwAnmeldung=null;
+    if(pwFehlt(r.error))console.info('Eigenes Passwort: SQL v42 ist in dieser Datenbank noch nicht eingespielt');
+    else console.error('Eigenes Passwort nicht pruefbar:',r.error);
+    return;
+  }
+  if(r.data===true&&currentUser)pwOeffnen(true);else _pwAnmeldung=null;
+}
+function pwFeld(id,text,auto){return '<div class="fg w100" style="margin-bottom:10px"><label>'+text+'</label><input type="password" id="'+id+'" autocomplete="'+auto+'" autocapitalize="none" style="font-size:16px"></div>';}
+function pwKasten(h){
+  var el=document.getElementById('mo-pw');
+  el.innerHTML='<div style="background:var(--s1);border:2px solid var(--gd);border-radius:8px;padding:22px;width:min(420px,95vw);max-height:92vh;overflow-y:auto">'+h+'</div>';
+  el.style.display='flex';
+}
+function pwOeffnen(pflicht){
+  _pwPflicht=!!pflicht;
+  var alt=!(pflicht&&_pwAnmeldung); // gerade mit dem Startpasswort angemeldet: nicht noch einmal fragen
+  pwKasten('<div style="font-weight:700;font-size:18px;color:var(--c);margin-bottom:8px">'+(pflicht?'Eigenes Passwort festlegen':'Passwort aendern')+'</div>'+
+    '<div style="font-size:13px;line-height:1.5;color:var(--t);margin-bottom:14px">'+(pflicht?'Du hast ein Startpasswort vom Buero. Bitte lege jetzt dein eigenes fest. ':'')+'Mindestens '+PW_MIN+' Zeichen. Das Buero kann es nicht lesen, nur zuruecksetzen.</div>'+
+    (alt?pwFeld('pw-alt',pflicht?'Startpasswort vom Buero':'Bisheriges Passwort','current-password'):'')+
+    pwFeld('pw-neu','Neues Passwort','new-password')+pwFeld('pw-neu2','Neues Passwort wiederholen','new-password')+
+    '<label style="display:flex;gap:8px;align-items:center;font-size:13px;margin-bottom:10px;text-transform:none;letter-spacing:0"><input type="checkbox" id="pw-zeigen" style="width:20px;height:20px" onchange="pwZeigen(this.checked)">Passwort anzeigen</label>'+
+    '<div id="pw-fehler" style="font-size:13px;color:var(--r);min-height:18px;margin-bottom:8px"></div>'+
+    '<button class="btn btn-p" id="pw-ok" style="width:100%;padding:14px;font-size:14px;justify-content:center" '+tsAttr('pwSpeichern()')+'>Passwort speichern</button>'+
+    '<button class="btn" style="width:100%;margin-top:8px;font-size:12px;justify-content:center" '+tsAttr(pflicht?'pwAbmelden()':'pwSchliessen()')+'>'+(pflicht?'Abmelden':'Abbrechen')+'</button>');
+}
+function pwZeigen(an){['pw-alt','pw-neu','pw-neu2'].forEach(function(id){var el=document.getElementById(id);if(el)el.type=an?'text':'password';});}
+function pwSchliessen(){
+  _pwAnmeldung=null;_pwPflicht=false;
+  var el=document.getElementById('mo-pw');if(el){el.style.display='none';el.innerHTML='';}
+}
+function pwAbmelden(){pwSchliessen();doLogout();}
+// Grund, warum das neue Passwort nicht geht ('' = in Ordnung)
+function pwMangel(neu,neu2,alt,nr){
+  if(neu.length<PW_MIN)return 'Mindestens '+PW_MIN+' Zeichen';
+  if(neu!==neu2)return 'Die beiden neuen Passwoerter sind nicht gleich';
+  if(neu===alt)return 'Bitte ein anderes Passwort als bisher waehlen';
+  if(/^(.)\1+$/.test(neu)||'01234567890123456789'.indexOf(neu)>=0||(/^\d+$/.test(neu)&&Number(neu)===Number(nr)))return 'Dieses Passwort ist zu leicht zu erraten';
+  return '';
+}
+var _pwBusy=false;
+async function pwSpeichern(){
+  if(_pwBusy||!currentUser)return;
+  var f=document.getElementById('pw-fehler'),a=document.getElementById('pw-alt'),btn=document.getElementById('pw-ok');
+  var alt=a?a.value.trim():(_pwAnmeldung||''),neu=document.getElementById('pw-neu').value.trim(),neu2=document.getElementById('pw-neu2').value.trim();
+  f.textContent=a&&!alt?'Bitte das bisherige Passwort eingeben':pwMangel(neu,neu2,alt,currentUser.mitarbeiter_nr);
+  if(f.textContent)return;
+  _pwBusy=true;btn.disabled=true;
+  try{
+    var r=await sb.rpc('klei_passwort_aendern',{p_alt:alt,p_neu:neu});
+    if(r.error){
+      console.error('Passwort aendern:',r.error);
+      f.textContent=pwFehlt(r.error)?'Geht noch nicht: In der Datenbank fehlt SQL v42':(r.error.message||'Fehler beim Speichern');
+      return;
+    }
+    pwSchliessen();
+    toast('Dein neues Passwort gilt ab sofort','ok');
+  }catch(e){console.error('Passwort aendern:',e);f.textContent='Nicht gespeichert: '+(e.message||String(e));}
+  finally{_pwBusy=false;btn.disabled=false;}
+}
+// Startpasswort: 8 Zeichen ohne Verwechslungsgefahr (kein 0/o, 1/l/i)
+function pwStartNeu(){
+  var z='abcdefghjkmnpqrstuvwxyz',d='23456789',a=new Uint32Array(8),s='';
+  crypto.getRandomValues(a);
+  for(var i=0;i<8;i++){var v=i<4?z:d;s+=v.charAt(a[i]%v.length);}
+  return s;
+}
+async function pwZuruecksetzen(id){
+  if(!currentUser||currentUser.rolle!=='admin')return;
+  var q=await sb.from('mitarbeiter').select('id,name,mitarbeiter_nr,rolle,aktiv').eq('id',id).maybeSingle();
+  if(q.error||!q.data){toast('Mitarbeiter nicht ladbar'+(q.error?': '+q.error.message:''),'err');return;}
+  if(String(id)===String(currentUser.id)){pwOeffnen(false);return;} // eigenes Konto: normal aendern
+  if(!confirm('Passwort von '+q.data.name+' zuruecksetzen? Das bisherige gilt dann nicht mehr. Du bekommst ein Startpasswort zum Weitergeben.'))return;
+  var pw=pwStartNeu(),r=await sb.from('mitarbeiter').update({passwort_hash:pw}).eq('id',id).select('id');
+  if(r.error||!r.data||!r.data.length){console.error('Passwort zuruecksetzen:',r.error);toast('Nicht zurueckgesetzt: '+(r.error?r.error.message:'keine Berechtigung'),'err');return;}
+  pwKasten('<div style="font-weight:700;font-size:18px;color:var(--c);margin-bottom:8px">Startpasswort</div>'+
+    '<div style="font-size:13px;line-height:1.5;margin-bottom:12px">Fuer '+_dfEsc(q.data.name)+', Mitarbeiternummer <b>'+_dfEsc(maNr4(q.data.mitarbeiter_nr))+'</b>. Wird nur jetzt angezeigt.'+(q.data.rolle==='scanner'?'':' Bei der naechsten Anmeldung legt die Person ein eigenes fest.')+'</div>'+
+    '<div id="pw-start" style="font-family:\'IBM Plex Mono\',monospace;font-size:26px;font-weight:700;letter-spacing:2px;text-align:center;padding:14px;border:1px solid var(--b);border-radius:6px;background:var(--s3);color:var(--c);margin-bottom:12px;user-select:all;-webkit-user-select:all">'+pw+'</div>'+
+    '<button class="btn btn-p" style="width:100%;padding:14px;font-size:14px;justify-content:center" '+tsAttr('pwSchliessen()')+'>Notiert, schliessen</button>');
+}
 
 // ══════ SITZUNG (seit v22) ══════
 // Sitzung abgelaufen oder auf dem Server beendet -> zurueck zur Anmeldung. Entwuerfe liegen im Browser und bleiben.
