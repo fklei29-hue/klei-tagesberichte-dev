@@ -48,7 +48,13 @@ body{background:var(--bg);color:var(--t);font-family:'IBM Plex Sans',sans-serif;
 .pdfv-knoepfe{display:flex;gap:6px;flex-wrap:wrap;}
 .pdfv-knoepfe .btn{min-height:40px;font-size:12px;padding:8px 12px;}
 .pdfv-knoepfe .btn:disabled{opacity:.35;}
-#pdfv-seiten{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:10px;padding-bottom:calc(10px + env(safe-area-inset-bottom));}
+#pdfv-mitte{flex:1;min-height:0;display:flex;flex-direction:column;}
+#pdfv-notizen{background:var(--s1);color:var(--t);border-bottom:1px solid var(--b);padding:8px 12px;max-height:42vh;overflow:auto;-webkit-overflow-scrolling:touch;flex:none;}
+@media(min-width:1000px){#pdfv-mitte{flex-direction:row-reverse;}#pdfv-notizen{width:340px;max-height:none;border-bottom:0;border-left:1px solid var(--b);padding:12px 14px calc(12px + env(safe-area-inset-bottom));}}
+.nz-eintrag{border-left:3px solid var(--sky);padding:4px 8px;margin-bottom:8px;font-size:12px;line-height:1.45;}
+.nz-eintrag.nz-neu{border-left-color:var(--g);background:var(--s3);}
+.nz-kopf{font-family:'IBM Plex Mono',monospace;font-size:9px;color:var(--m);}
+#pdfv-seiten{flex:1;min-width:0;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;padding:10px;padding-bottom:calc(10px + env(safe-area-inset-bottom));}
 #pdfv-seiten canvas{display:block;margin:0 auto 12px;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.35);}
 .pdfv-meldung{color:#fff;text-align:center;font-size:14px;padding:40px 16px;}
 .pdfv-fehler{color:#ffd2c4;}
@@ -1672,6 +1678,7 @@ async function doLogout(nurLokal,hinweis){
   try{if(!nurLokal)await sitzungBeenden();}finally{_abmeldungLaeuft=false;}
   stopVAAutoSave();
   gqNurEnde();
+  nzLeeren();
   _fremd=null;currentUser=null;reports=[];currentId=null;currentRole=null;unterschriftData=null;_inbox=[];_inboxAnzahl=0;_inboxGemeldet=false;inboxBadges();document.body.classList.remove('ar-ui');document.body.classList.remove('va-ui');bearbeitungAnzeigen();fabSetzen();
   istMasterUser=false;istAdminEcht=false;masterEchteRolle=null;
   TESTMODUS=false;_testGasOk=false;testmodusBanner();
@@ -1983,6 +1990,7 @@ function showAdminTab(name){
 // der Bericht geoeffnet wurde (Ordner, Freigabe, Berichte, Zeiten).
 var _pdfv={liste:[],idx:-1,doc:null,data:null,pdf:null,zoom:1,lauf:0};
 var PDFV_ZOOM=[1,1.5,2];
+var PDFV_BREITE_MAX=1000; // groesste Seitenbreite in der Grundstufe (CSS-Pixel)
 var PDFV_MAX_PIXEL=10000000; // je Seite; iOS begrenzt die Canvas-Groesse
 // Erzeugt das PDF eines gespeicherten Berichts mit der Unterschrift des Erstellers.
 // Die Unterschrift wird nur lokal fuer dieses PDF ermittelt - NIE in unterschriftData (Sitzung) schreiben.
@@ -2011,11 +2019,11 @@ function pdfvOverlay(){
     '<button class="btn" id="pdfv-weiter" '+tsAttr('pdfvBlaettern(1)')+'>Naechster &#8250;</button>'+
     '<button class="btn" id="pdfv-zoom" '+tsAttr('pdfvZoom()')+'>Groesser</button>'+
     '<button class="btn" id="pdfv-laden" '+tsAttr('pdfvHerunterladen()')+'>Herunterladen</button>'+
+    '<button class="btn" id="pdfv-drive" style="display:none" '+tsAttr('pdfvDrive()')+'>Gesendetes PDF (mit Fotos)</button>'+
     '<button class="btn" id="pdfv-korr" style="display:none" '+tsAttr('bkOeffnen()')+'>Korrigieren</button>'+
     '<button class="btn" id="pdfv-nz" style="display:none" '+tsAttr('nzPanelUmschalten()')+'>Notizen</button>'+
     '<button class="btn btn-p" '+tsAttr('pdfvSchliessen()')+'>Schliessen</button></div></div>'+
-    '<div id="pdfv-notizen" style="display:none;background:var(--s1);color:var(--t);border-bottom:1px solid var(--b);padding:8px 12px;max-height:42vh;overflow:auto"></div>'+
-    '<div id="pdfv-seiten"></div>';
+    '<div id="pdfv-mitte"><div id="pdfv-notizen" style="display:none"></div><div id="pdfv-seiten"></div></div>';
   document.body.appendChild(mo);
   return mo;
 }
@@ -2036,6 +2044,8 @@ function pdfvKnoepfe(){
   if(w){w.disabled=_pdfv.idx>=n-1;w.style.display=n>1?'':'none';}
   if(zo)zo.textContent=_pdfv.zoom>=PDFV_ZOOM[PDFV_ZOOM.length-1]?'Kleiner':'Groesser';
   if(dl)dl.disabled=!_pdfv.doc;
+  const dr=document.getElementById('pdfv-drive');
+  if(dr)dr.style.display=pdfvDriveUrl()?'':'none';
   const kb=document.getElementById('pdfv-korr');
   if(kb)kb.style.display=(bkDarf()&&_pdfv.data)?'':'none';
 }
@@ -2046,7 +2056,7 @@ function pdfvMeldung(txt,fehler){
 async function pdfvLaden(){
   const lauf=++_pdfv.lauf,id=_pdfv.liste[_pdfv.idx];
   _pdfv.doc=null;_pdfv.data=null;_pdfv.pdf=null;
-  const nzp=document.getElementById('pdfv-notizen');if(nzp){nzp.style.display='none';nzp.innerHTML='';}
+  nzPanelVorbereiten();
   const t=document.getElementById('pdfv-titel'),u=document.getElementById('pdfv-unter');
   if(t)t.textContent='Bericht wird geladen ...';
   if(u)u.textContent=_pdfv.liste.length>1?('Bericht '+(_pdfv.idx+1)+' von '+_pdfv.liste.length):'';
@@ -2094,7 +2104,9 @@ async function pdfvZeichnen(lauf){
   const s=document.getElementById('pdfv-seiten'),pdf=_pdfv.pdf;
   if(!s||!pdf)return;
   s.innerHTML='';
-  const breite=Math.max(260,s.clientWidth-20);
+  _pdfv.breite=s.clientWidth;
+  // Am Computer nicht ueber die ganze Bildschirmbreite strecken: so bleibt mehr vom Bericht auf einmal sichtbar ("Groesser" geht weiter)
+  const breite=Math.min(PDFV_BREITE_MAX,Math.max(260,s.clientWidth-20));
   const dpr=Math.min(window.devicePixelRatio||1,2);
   try{
     for(let p=1;p<=pdf.numPages;p++){
@@ -2144,6 +2156,7 @@ function pdfvSchliessen(){
   const s=document.getElementById('pdfv-seiten');if(s)s.innerHTML=''; // Speicher der Seitenbilder freigeben
   if(_pdfv.pdf&&_pdfv.pdf.destroy){try{_pdfv.pdf.destroy();}catch(e){console.error('PDF-Ansicht: pdf.js-Dokument nicht freigegeben',e);}}
   _pdfv.pdf=null;_pdfv.doc=null;_pdfv.data=null;
+  nzPanelVorbereiten(); // angefangene Notiz merken, Abgleich fuer diesen Bericht beenden
 }
 
 // ══════ BERICHTE-ORDNER (Admin und Buchhaltung) ══════
@@ -9260,6 +9273,7 @@ async function filterPLBer(){
   if(proj)q=q.eq('projekt_id',proj);if(status==='offen')q=q.eq('abgenommen',false);if(status==='abgenommen')q=q.eq('abgenommen',true);
   const{data}=await q;
   const el=document.getElementById('pl-ber-list');
+  _plIds.ber=(data||[]).map(function(b){return String(b.id);});
   if(!data?.length){el.innerHTML='<div style="color:var(--m);font-size:10px;padding:12px">Keine Berichte</div>';return;}
   el.innerHTML=data.map(b=>
     '<div class="pl-bericht '+(b.abgenommen?'abgenommen':'')+'" ontouchstart="tsTap(event,this,function(){plOpenBericht(\''+b.id+'\')})" onclick="tsKlick(function(){plOpenBericht(\''+b.id+'\')})">'+
@@ -9311,29 +9325,22 @@ async function plToggleAbnahme(id,aktuell){
   plListenNeu();
 }
 
-async function plOpenBericht(id){
-  const{data}=await sb.from(tblBerichte()).select('*').eq('id',id).single();if(!data)return;
-  if(data.pdf_url){
-    if(confirm('Drive-Link oeffnen?'))window.open(data.pdf_url,'_blank');
-    return;
-  }
-  const notiz=prompt('Notiz (leer = ueberspringen):','');
-  if(notiz!==null&&notiz.trim())await notizSpeichernText(id,notiz);
-  toast('PDF wird erstellt...','info');
-  try{
-    // Unterschrift des Erstellers nur lokal fuer dieses PDF ermitteln - NIE in die Sitzungsvariable
-    // unterschriftData schreiben (sonst unterschreibt der Admin/Projektleiter danach mit fremder Unterschrift).
-    let sigMA=data.unterschrift_mitarbeiter||null;
-    if(!sigMA&&data.mitarbeiter_id){
-      sigMA=await unterschriftVon(data.mitarbeiter_id);
-    }
-    const reportForPDF={...data,role:data.rolle,name:data.mitarbeiter_name,projektNr:data.projekt_nr,zeitRows:data.zeit_rows,machRows:data.mach_rows,zusatzProjekte:data.zusatz_projekte,
-      sig_mitarbeiter:sigMA,sig_bauleiter:data.abgenommen_sig||null,sigStrict:true};
-    const doc=await generatePDF(reportForPDF);
-    doc.save(buildPDFName(data));
-    toast('PDF gespeichert','ok');filterPLBer();
-  }catch(e){toast('Fehler: '+e.message,'err');}
+// Bauleiter (v44): Bericht in der App ansehen, Notizen daneben, blaettern in der gerade offenen Liste.
+// Das gesendete PDF auf Drive (mit den Fotos) ist dort ueber einen eigenen Knopf erreichbar.
+var _plIds={ber:[],offen:[],proj:[]};
+function plOpenBericht(id){
+  var ids=null;
+  ['ber','offen','proj'].forEach(function(k){
+    var p=document.getElementById('appanel-'+k);
+    if(p&&p.classList.contains('act')&&_plIds[k].indexOf(String(id))>=0)ids=_plIds[k];
+  });
+  pdfAnsehen(id,ids);
 }
+function pdfvDriveUrl(){
+  var d=_pdfv.data,u=d&&d.pdf_url?String(d.pdf_url):'';
+  return currentUser&&currentUser.rolle==='projektleiter'&&u.indexOf('https://')===0?u:'';
+}
+function pdfvDrive(){var u=pdfvDriveUrl();if(u)window.open(u,'_blank');}
 
 async function renderPLProj(){
   const el=document.getElementById('appanel-proj');
@@ -9349,12 +9356,13 @@ async function loadProjektBerichte(projektId){
   const{data}=await sb.from(tblBerichte()).select('*').eq('projekt_id',projektId).order('datum',{ascending:false}).limit(100);
   const proj=projektFind(p=>p.id===projektId);
   const el=document.getElementById('pl-proj-berichte');
+  _plIds.proj=(data||[]).map(function(b){return String(b.id);});
   if(!data?.length){el.innerHTML='<div style="color:var(--m);font-size:10px;padding:8px">Keine Berichte</div>';return;}
   const totalH=data.reduce((s,b)=>s+(parseFloat(b.netto_gesamt_h||b.netto_arbeit_h||0)),0);
   el.innerHTML='<div class="a-sec"><div class="a-sec-title earth">'+(proj?.name||'Projekt')+' — '+data.length+' Berichte — '+totalH.toFixed(1)+'h</div>'+
     data.map(b=>'<div style="display:flex;align-items:center;gap:8px;padding:8px;background:var(--s3);border:1px solid var(--b);border-radius:var(--rad);margin-bottom:4px;cursor:pointer;flex-wrap:wrap" ontouchstart="tsTap(event,this,function(){plOpenBericht(\''+b.id+'\')})" onclick="tsKlick(function(){plOpenBericht(\''+b.id+'\')})">'+
       '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:9px;color:var(--g);width:70px">'+fmtD(b.datum)+'</div>'+
-      '<div style="flex:1"><div style="font-size:12px;font-weight:600;color:var(--c)">'+b.mitarbeiter_name+'</div>'+
+      '<div style="flex:1"><div style="font-size:12px;font-weight:600;color:var(--c)">'+_dfEsc(b.mitarbeiter_name||'')+nzPlatz(b.id)+'</div>'+
       '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:9px;color:var(--m)">'+fmtStd(b.netto_gesamt_h||b.netto_arbeit_h)+' h · '+(b.rolle==='va'?'VA':'AR')+'</div></div>'+
       (b.pdf_url?'<a href="'+b.pdf_url+'" target="_blank" style="font-family:\'IBM Plex Mono\',monospace;font-size:9px;color:var(--sky)" ontouchstart="event.stopPropagation()" onclick="event.stopPropagation()">Drive</a>':'')+
       (b.abgenommen?'<span style="font-family:\'IBM Plex Mono\',monospace;font-size:8px;color:var(--g)">&#x2713;</span>':'')+
@@ -9366,11 +9374,12 @@ async function renderPLOffen(){
   const el=document.getElementById('appanel-offen');
   el.innerHTML='<div style="color:var(--m);font-size:10px;padding:8px"><div class="spin"></div></div>';
   const{data}=await sb.from(tblBerichte()).select('*').eq('abgenommen',false).order('datum',{ascending:false}).limit(100);
+  _plIds.offen=(data||[]).map(function(b){return String(b.id);});
   if(!data?.length){el.innerHTML='<div class="a-sec"><div class="a-sec-title earth">Offene Berichte</div><div style="color:var(--gl);font-size:12px;padding:8px">Alle abgenommen ✓</div></div>';return;}
   el.innerHTML='<div class="a-sec"><div class="a-sec-title earth">Offene Berichte ('+data.length+')</div>'+
     data.map(b=>'<div class="pl-bericht" ontouchstart="tsTap(event,this,function(){plOpenBericht(\''+b.id+'\')})" onclick="tsKlick(function(){plOpenBericht(\''+b.id+'\')})">'+
       '<div class="pl-bericht-header"><div>'+
-      '<div style="font-size:12px;font-weight:600;color:var(--c)">'+b.mitarbeiter_name+'</div>'+
+      '<div style="font-size:12px;font-weight:600;color:var(--c)">'+_dfEsc(b.mitarbeiter_name||'')+nzPlatz(b.id)+'</div>'+
       '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:9px;color:var(--g)">'+fmtD(b.datum)+' · '+b.projekt_nr+'</div></div>'+
       '<div class="pl-check" '+plCheckAttr('plToggleAbnahme(\''+b.id+'\',false)')+'></div>'+
       '</div></div>'
@@ -16066,33 +16075,84 @@ async function bkSpeichern(){
   if(aktiv('apanel-arch')&&typeof archLaden==='function')archLaden();
   if(aktiv('apanel-ber')&&document.getElementById('ber-list')&&_berIds.length)filterBer();
 }
-// ══════ NOTIZEN AN BERICHTEN (v38, 18.12.2026) ══════
+// ══════ NOTIZEN AN BERICHTEN (v38, 18.12.2026; v44, 20.12.2026: neben dem Bericht, laufender Abgleich) ══════
 // Nur Buero intern: Bauleiter (Rolle projektleiter), Verwaltung, Admin lesen und schreiben (Tabelle bericht_notizen,
 // Rechte in der Datenbank). Der Verfasser sieht sie nicht. In allen Listen markiert ein Zeichen "Notiz (n)" Berichte
-// mit Notizen; in der PDF-Ansicht stehen sie unter dem Kopf und es koennen neue geschrieben werden.
-var _nz={anzahl:{},offen:false};
+// mit Notizen; in der PDF-Ansicht stehen sie am Computer und am iPad quer rechts neben dem Bericht, sonst darueber.
+// Die Notizen sind NIE Teil des PDFs (auch nicht beim Herunterladen oder Versenden) - sie duerfen nicht zum Kunden.
+// Abgleich: Es arbeiten mehrere Leute gleichzeitig. Offener Bericht alle 15 s, Zeichen in den Listen alle 30 s, dazu
+// sofort beim Zurueckwechseln in die App. Was gerade getippt wird, bleibt dabei unberuehrt (eigenes Textfeld).
+var NZ_TAKT=15000;          // Takt fuer den offenen Bericht; jeder zweite Takt auch die Listen
+var NZ_BREIT=1000;          // ab dieser Fensterbreite stehen die Notizen rechts neben dem Bericht
+var NZ_PAUSE=60000;         // nach einem Fehler: so lange keine neue Abfrage fuer die Listen
+var _nz={anzahl:{},stand:{},offen:null,id:null,liste:[],bekannt:null,abruf:0,schreib:0,zeit:null,gestoert:false,entwurf:{},fehlerBis:0,gemeldet:false,takt:0,busy:false,sofort:0};
 function notizDarf(){const r=(typeof masterEchteRolle!=='undefined'&&masterEchteRolle)||(currentUser&&currentUser.rolle);return r==='projektleiter'||r==='verwaltung'||r==='admin';}
 function nzPlatz(id){return '<span class="nz-mark" data-nz="'+_dfEsc(String(id||''))+'"></span>';}
 function nzZeichen(n){return n?'<span style="font-family:\'IBM Plex Mono\',monospace;font-size:9px;font-weight:600;padding:1px 7px;border-radius:8px;background:rgba(61,143,168,.18);color:var(--sky);margin-left:6px;white-space:nowrap">&#128221; Notiz'+(n>1?' ('+n+')':'')+'</span>':'';}
-// Alle Platzhalter im Dokument fuellen (eine Abfrage je 200 Berichte, Ergebnis gemerkt)
-var _nzLaeuft=false;
-async function notizMarkierungen(){
-  if(_nzLaeuft||!currentUser||!notizDarf())return;
-  const els=[...document.querySelectorAll('.nz-mark[data-nz]:not([data-nzok])')];
+// Abmelden: nichts vom vorigen Konto behalten (auch keine angefangene Notiz)
+function nzLeeren(){_nz.anzahl={};_nz.stand={};_nz.offen=null;_nz.id=null;_nz.liste=[];_nz.bekannt=null;_nz.abruf++;_nz.schreib++;_nz.entwurf={};_nz.fehlerBis=0;_nz.gemeldet=false;}
+// Notizen je Bericht zaehlen (200 Berichte je Abfrage, Antworten in 1000er-Bloecken)
+async function nzZaehlen(ids){
+  const z={};
+  for(let i=0;i<ids.length;i+=200){
+    const teil=ids.slice(i,i+200);
+    teil.forEach(function(id){z[id]=0;});
+    for(let von=0;;von+=1000){
+      const r=await sb.from('bericht_notizen').select('id,bericht_id').in('bericht_id',teil).eq('test',!!TESTMODUS).order('id',{ascending:true}).range(von,von+999);
+      if(r.error)throw new Error(r.error.message);
+      (r.data||[]).forEach(function(x){const k=String(x.bericht_id);z[k]=(z[k]||0)+1;});
+      if(!r.data||r.data.length<1000)break;
+    }
+  }
+  return z;
+}
+// Fehler beim Zaehlen: eine Meldung, dann Pause. Ohne Pause loest die Meldung (neues Element auf der Seite) ueber den
+// Beobachter sofort die naechste Abfrage aus - das lief vor v44 als Dauerschleife.
+function nzListenFehler(e){
+  console.error('Notizen: Zeichen in den Listen nicht ladbar',e);
+  _nz.fehlerBis=Date.now()+NZ_PAUSE;
+  if(!_nz.gemeldet){_nz.gemeldet=true;toast('Notizen konnten nicht geladen werden: '+(e.message||String(e)),'err');}
+}
+function nzMarkeSetzen(e){
+  const id=e.getAttribute('data-nz'),h=nzZeichen(_nz.anzahl[id]||0);
+  if(e.getAttribute('data-nzok')!=='1'||e._nzStand!==_nz.anzahl[id]){e.innerHTML=h;e._nzStand=_nz.anzahl[id];}
+  e.setAttribute('data-nzok','1');
+}
+// Neue Platzhalter fuellen. alle=true: auch die schon gefuellten Zeichen gegen die Datenbank abgleichen.
+var _nzLaeuft=false,_nzNochmal=false;
+async function notizMarkierungen(alle){
+  if(!currentUser||!notizDarf())return;
+  if(_nzLaeuft){_nzNochmal=true;return;}
+  if(Date.now()<_nz.fehlerBis)return;
+  const els=[...document.querySelectorAll(alle?'.nz-mark[data-nz]':'.nz-mark[data-nz]:not([data-nzok])')];
   if(!els.length)return;
   _nzLaeuft=true;
   try{
-    const fehlt=[];
-    els.forEach(function(e){const id=e.getAttribute('data-nz');if(id&&_nz.anzahl[id]===undefined&&fehlt.indexOf(id)<0)fehlt.push(id);});
-    for(let i=0;i<fehlt.length;i+=200){
-      const teil=fehlt.slice(i,i+200);
-      const r=await sb.from('bericht_notizen').select('bericht_id').in('bericht_id',teil).eq('test',!!TESTMODUS).range(0,9999);
-      if(r.error){console.error('Notizen: Markierung nicht ladbar',r.error);toast('Notizen konnten nicht geladen werden: '+r.error.message,'err');return;}
-      teil.forEach(function(id){_nz.anzahl[id]=0;});
-      (r.data||[]).forEach(function(x){_nz.anzahl[String(x.bericht_id)]=(_nz.anzahl[String(x.bericht_id)]||0)+1;});
+    const jetzt=Date.now(),holen={};
+    els.forEach(function(e){const id=e.getAttribute('data-nz');if(id&&(alle||_nz.anzahl[id]===undefined||jetzt-(_nz.stand[id]||0)>NZ_TAKT))holen[id]=1;});
+    const ids=Object.keys(holen);
+    if(ids.length){
+      const schreib=_nz.schreib;
+      let z;
+      try{z=await nzZaehlen(ids);}
+      catch(e){nzListenFehler(e);return;}
+      _nz.fehlerBis=0;_nz.gemeldet=false;
+      // Inzwischen selbst geschrieben oder geloescht: diese Zaehlung ist aelter als der eigene Stand, gleich neu holen
+      if(schreib!==_nz.schreib){_nzNochmal=true;return;}
+      ids.forEach(function(id){_nz.anzahl[id]=z[id]||0;_nz.stand[id]=Date.now();});
     }
-    els.forEach(function(e){const id=e.getAttribute('data-nz');e.innerHTML=nzZeichen(_nz.anzahl[id]||0);e.setAttribute('data-nzok','1');});
-  }finally{_nzLaeuft=false;}
+    els.forEach(nzMarkeSetzen);
+  }finally{
+    _nzLaeuft=false;
+    if(_nzNochmal){_nzNochmal=false;setTimeout(function(){notizMarkierungen().catch(nzListenFehler);},50);}
+  }
+}
+// Nach eigenem Speichern/Loeschen: Zeichen dieses Berichts ueberall neu holen
+function nzMarkeVeraltet(id){
+  _nz.schreib++;
+  delete _nz.anzahl[String(id)];
+  document.querySelectorAll('.nz-mark[data-nz="'+String(id)+'"]').forEach(function(e){e.removeAttribute('data-nzok');});
+  notizMarkierungen().catch(nzListenFehler);
 }
 // Listen werden an vielen Stellen neu aufgebaut - ein Beobachter fuellt neue Platzhalter automatisch
 var _nzTimer=null;
@@ -16100,9 +16160,24 @@ function nzBeobachten(){
   if(typeof MutationObserver==='undefined'||window._nzObs)return;
   window._nzObs=new MutationObserver(function(){
     if(_nzTimer)clearTimeout(_nzTimer);
-    _nzTimer=setTimeout(function(){notizMarkierungen().catch(function(e){console.error('Notizen: Markierung fehlgeschlagen',e);});},250);
+    _nzTimer=setTimeout(function(){notizMarkierungen().catch(nzListenFehler);},250);
   });
   window._nzObs.observe(document.body,{childList:true,subtree:true});
+  // Laufender Abgleich mit den Kollegen
+  setInterval(function(){nzAbgleich(false);},NZ_TAKT);
+  document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')nzAbgleich(true);});
+  window.addEventListener('focus',function(){nzAbgleich(true);});
+}
+async function nzAbgleich(sofort){
+  if(!currentUser||!notizDarf()||document.visibilityState==='hidden'||_nz.busy)return;
+  if(sofort){if(Date.now()-_nz.sofort<3000)return;_nz.sofort=Date.now();}
+  else _nz.takt++;
+  _nz.busy=true;
+  try{
+    if(_nz.id&&_pdfv.data&&String(_pdfv.data.id)===_nz.id)await nzHolen(_pdfv.data);
+    if(sofort||_nz.takt%2===0)await notizMarkierungen(true);
+  }catch(e){nzListenFehler(e);}
+  finally{_nz.busy=false;}
 }
 function nzZeit(t){const d=new Date(t);if(isNaN(d.getTime()))return '';const z=function(n){return (n<10?'0':'')+n;};return z(d.getDate())+'.'+z(d.getMonth()+1)+'.'+d.getFullYear()+' '+z(d.getHours())+':'+z(d.getMinutes());}
 async function notizenLaden(id){
@@ -16117,44 +16192,121 @@ async function notizSpeichernText(id,text){
   const r=await sb.from('bericht_notizen').insert({bericht_id:String(id),text:t,test:!!TESTMODUS}).select('id');
   if(r.error){console.error('Notiz speichern fehlgeschlagen',r.error);toast('Notiz nicht gespeichert: '+r.error.message,'err');return false;}
   if(!r.data||!r.data.length){toast('Notiz nicht gespeichert (keine Berechtigung)','err');return false;}
-  delete _nz.anzahl[String(id)];
-  document.querySelectorAll('.nz-mark[data-nz="'+String(id)+'"]').forEach(function(e){e.removeAttribute('data-nzok');});
-  notizMarkierungen().catch(function(e){console.error(e);});
+  nzMarkeVeraltet(id);
   toast('Notiz gespeichert','ok');
   return true;
 }
 // ---- PDF-Ansicht: Notizen-Bereich ----
-function nzPanelUmschalten(){_nz.offen=!_nz.offen;const d=_pdfv.data;if(d)nzPanelLaden(d);}
+// Breites Fenster: rechts neben dem Bericht, von Anfang an offen. Schmal (Handy, iPad hoch): darueber, zugeklappt.
+function nzBreit(){return window.innerWidth>=NZ_BREIT;}
+function nzIstOffen(){return _nz.offen===null?nzBreit():_nz.offen;}
+function nzEntwurfMerken(){
+  const ta=document.getElementById('pdfv-nz-text');
+  if(ta&&_nz.id){if(ta.value.trim())_nz.entwurf[_nz.id]=ta.value;else delete _nz.entwurf[_nz.id];}
+}
+// Vor dem Laden eines Berichts: Platz schon einnehmen, damit die Seite gleich in der richtigen Breite gezeichnet wird
+function nzPanelVorbereiten(){
+  const p=document.getElementById('pdfv-notizen'),kb=document.getElementById('pdfv-nz');
+  if(!p)return;
+  nzEntwurfMerken();
+  _nz.abruf++;_nz.id=null;_nz.liste=[];_nz.bekannt=null;_nz.zeit=null;_nz.gestoert=false;
+  p.innerHTML='';
+  if(kb){kb.style.display='none';kb.disabled=false;}
+  const neben=notizDarf()&&nzBreit()&&nzIstOffen();
+  p.style.display=neben?'block':'none';
+  if(neben)p.innerHTML='<div style="font-size:11px;color:var(--m)">Notizen werden geladen ...</div>';
+}
+function nzPanelUmschalten(){
+  nzEntwurfMerken();
+  _nz.offen=!nzIstOffen();
+  nzPanelZeichnen();
+  pdfvBreitePruefen();
+}
 async function nzPanelLaden(d){
   const p=document.getElementById('pdfv-notizen'),kb=document.getElementById('pdfv-nz');
   if(!p)return;
   if(!notizDarf()||!d||!d.id){p.style.display='none';p.innerHTML='';if(kb)kb.style.display='none';return;}
-  let liste=[];
-  try{liste=await notizenLaden(d.id);}
-  catch(e){console.error('Notizen nicht ladbar',e);toast('Notizen nicht ladbar: '+e.message,'err');}
-  if(!_pdfv.data||String(_pdfv.data.id)!==String(d.id))return; // inzwischen weitergeblaettert
+  _nz.id=String(d.id);
+  await nzHolen(d);
+}
+// Notizen des offenen Berichts holen und nur die Liste neu zeichnen - das Textfeld bleibt, wie es ist
+async function nzHolen(d){
+  const lauf=++_nz.abruf,id=String(d.id);
+  let liste=null;
+  try{liste=await notizenLaden(id);}
+  catch(e){
+    console.error('Notizen nicht ladbar',e);
+    if(lauf!==_nz.abruf||_nz.id!==id)return;
+    if(!_nz.gestoert&&!_nz.zeit)toast('Notizen nicht ladbar: '+e.message,'err');
+    _nz.gestoert=true;nzPanelZeichnen();return;
+  }
+  if(lauf!==_nz.abruf||_nz.id!==id)return; // weitergeblaettert oder inzwischen neuer geladen
   const alt=d.pl_notiz?[{text:d.pl_notiz,von_name:'Bauleiter (alte Notiz)',von_rolle:'',erstellt_am:null,alt:true}]:[];
-  const alle=alt.concat(liste);
-  if(kb){kb.style.display='';kb.innerHTML='Notizen'+(alle.length?' ('+alle.length+')':'');kb.className='btn'+(alle.length?' btn-sky':'');}
-  if(!_nz.offen&&!alle.length){p.style.display='none';p.innerHTML='';return;}
-  if(!_nz.offen){p.style.display='block';p.innerHTML='<div style="font-size:12px;color:var(--c)">&#128221; '+alle.length+' Notiz'+(alle.length===1?'':'en')+' (intern) <button class="btn" style="font-size:10px;padding:3px 8px;margin-left:6px" '+tsAttr('nzPanelUmschalten()')+'>anzeigen</button></div>';return;}
-  const ich=currentUser?String(currentUser.id):'';
+  if(!_nz.bekannt){_nz.bekannt={};liste.forEach(function(n){_nz.bekannt[n.id]=1;});} // was beim Oeffnen schon da war, ist nicht "neu"
+  _nz.liste=alt.concat(liste);_nz.zeit=new Date();_nz.gestoert=false;
+  nzPanelZeichnen();
+}
+function nzStandText(){
+  const z=_nz.zeit,n=function(x){return (x<10?'0':'')+x;};
+  const t=z?n(z.getHours())+':'+n(z.getMinutes())+':'+n(z.getSeconds()):'';
+  if(_nz.gestoert)return '<span style="color:var(--r)">Kein Abgleich'+(t?' - Stand '+t:'')+'</span>';
+  return t?'Stand '+t:'';
+}
+function nzListeHtml(){
+  const ich=currentUser?String(currentUser.id):'',admin=(masterEchteRolle||currentUser.rolle)==='admin';
+  if(!_nz.liste.length)return '<div style="font-size:11px;color:var(--m);margin-bottom:6px">'+(_nz.zeit?'Noch keine Notiz.':'Notizen konnten nicht geladen werden.')+'</div>';
+  return _nz.liste.map(function(n){
+    const neu=!n.alt&&_nz.bekannt&&!_nz.bekannt[n.id]&&String(n.von_id)!==ich;
+    return '<div class="nz-eintrag'+(neu?' nz-neu':'')+'">'+
+      '<div class="nz-kopf">'+(neu?'<b style="color:var(--g)">NEU</b> ':'')+_dfEsc(n.von_name||'--')+(n.von_rolle?' ('+_dfEsc(RF_ROLLE[n.von_rolle]||n.von_rolle)+')':'')+(n.erstellt_am?' &middot; '+nzZeit(n.erstellt_am):'')+
+      (!n.alt&&(String(n.von_id)===ich||admin)?' <span style="color:var(--r);cursor:pointer;margin-left:6px" '+tsAttr('notizLoeschen(\''+_dfEsc(n.id)+'\')')+'>&#x2715; loeschen</span>':'')+'</div>'+
+      '<div style="white-space:pre-wrap;overflow-wrap:anywhere">'+_dfEsc(n.text)+'</div></div>';
+  }).join('');
+}
+function nzPanelZeichnen(){
+  const p=document.getElementById('pdfv-notizen'),kb=document.getElementById('pdfv-nz');
+  if(!p||!_nz.id||!currentUser)return;
+  const n=_nz.liste.length,offen=nzIstOffen();
+  if(kb){kb.style.display='';kb.innerHTML='Notizen'+(n?' ('+n+')':'');kb.className='btn'+(n?' btn-sky':'');}
+  if(!offen){
+    if(!n||nzBreit()){p.style.display='none';p.innerHTML='';return;}
+    p.style.display='block';
+    p.innerHTML='<div style="font-size:12px;color:var(--c)">&#128221; '+n+' Notiz'+(n===1?'':'en')+' (intern) <button class="btn" style="font-size:10px;padding:3px 8px;margin-left:6px" '+tsAttr('nzPanelUmschalten()')+'>anzeigen</button></div>';
+    return;
+  }
   p.style.display='block';
-  p.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><b style="font-size:12px">Notizen (intern - nur Bauleiter, Buchhaltung, Admin)</b>'+
-    '<button class="btn" style="font-size:10px;padding:3px 8px" '+tsAttr('nzPanelUmschalten()')+'>zuklappen</button></div>'+
-    (alle.length?alle.map(function(n){
-      return '<div style="border-left:3px solid var(--sky);padding:4px 8px;margin-bottom:6px;font-size:12px;line-height:1.45">'+
-        '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:9px;color:var(--m)">'+_dfEsc(n.von_name||'--')+(n.von_rolle?' ('+_dfEsc(RF_ROLLE[n.von_rolle]||n.von_rolle)+')':'')+(n.erstellt_am?' &middot; '+nzZeit(n.erstellt_am):'')+
-        (!n.alt&&(String(n.von_id)===ich||(masterEchteRolle||currentUser.rolle)==='admin')?' <span style="color:var(--r);cursor:pointer;margin-left:6px" '+tsAttr('notizLoeschen(\''+_dfEsc(n.id)+'\')')+'>&#x2715; loeschen</span>':'')+'</div>'+
-        '<div style="white-space:pre-wrap">'+_dfEsc(n.text)+'</div></div>';
-    }).join(''):'<div style="font-size:11px;color:var(--m);margin-bottom:6px">Noch keine Notiz.</div>')+
-    '<textarea id="pdfv-nz-text" maxlength="2000" placeholder="Neue Notiz (z.B. Nummer pruefen, mit Bauleiter klaeren ...)" style="min-height:54px;width:100%"></textarea>'+
-    '<button class="btn btn-p" style="margin-top:6px" '+tsAttr('notizAusAnsicht()')+'>Notiz speichern</button>';
+  let l=document.getElementById('pdfv-nz-liste');
+  if(!l){
+    p.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="font-size:13px">Notizen (intern)</b>'+
+      '<button class="btn" style="font-size:10px;padding:3px 8px" '+tsAttr('nzPanelUmschalten()')+'>zuklappen</button></div>'+
+      '<div style="font-size:10px;color:var(--m);margin:2px 0 8px;line-height:1.4">Nur Bauleiter, Buchhaltung, Admin. Steht nie im PDF. <span id="pdfv-nz-stand"></span></div>'+
+      '<div id="pdfv-nz-liste"></div>'+
+      '<textarea id="pdfv-nz-text" maxlength="2000" placeholder="Neue Notiz (z.B. Nummer pruefen, mit Bauleiter klaeren ...)" style="min-height:72px;width:100%"></textarea>'+
+      '<button class="btn btn-p" id="pdfv-nz-speichern" style="margin-top:6px" '+tsAttr('notizAusAnsicht()')+'>Notiz speichern</button>';
+    const ta=document.getElementById('pdfv-nz-text');
+    if(_nz.entwurf[_nz.id])ta.value=_nz.entwurf[_nz.id];
+    l=document.getElementById('pdfv-nz-liste');
+  }
+  const h=nzListeHtml();
+  if(l._nzHtml!==h){l.innerHTML=h;l._nzHtml=h;}
+  const st=document.getElementById('pdfv-nz-stand');if(st)st.innerHTML=nzStandText();
 }
 async function notizAusAnsicht(){
   const d=_pdfv.data;if(!d)return;
-  const ta=document.getElementById('pdfv-nz-text');
-  if(await notizSpeichernText(d.id,ta?ta.value:''))nzPanelLaden(d);
+  const ta=document.getElementById('pdfv-nz-text'),k=document.getElementById('pdfv-nz-speichern');
+  if(!ta||(k&&k.disabled))return;
+  const text=ta.value,id=String(d.id);
+  if(k)k.disabled=true; // kein doppeltes Speichern beim zweiten Antippen
+  try{
+    if(await notizSpeichernText(id,text)){
+      delete _nz.entwurf[id];
+      if(_nz.id===id){
+        if(ta.value===text)ta.value='';
+        await nzHolen(d);
+      }
+    }
+  }catch(e){console.error('Notiz speichern fehlgeschlagen',e);toast('Notiz nicht gespeichert: '+(e.message||String(e)),'err');}
+  finally{if(k)k.disabled=false;}
 }
 async function notizLoeschen(nid){
   if(!confirm('Notiz loeschen?'))return;
@@ -16162,9 +16314,23 @@ async function notizLoeschen(nid){
   if(r.error){toast('Notiz nicht geloescht: '+r.error.message,'err');return;}
   if(!r.data||!r.data.length){toast('Notiz nicht geloescht (nur eigene, Admin alle)','err');return;}
   const d=_pdfv.data;
-  if(d){delete _nz.anzahl[String(d.id)];document.querySelectorAll('.nz-mark[data-nz="'+String(d.id)+'"]').forEach(function(e){e.removeAttribute('data-nzok');});notizMarkierungen().catch(function(e){console.error(e);});nzPanelLaden(d);}
+  if(d){nzMarkeVeraltet(d.id);await nzHolen(d);}
   toast('Notiz geloescht','info');
 }
+// Seiten neu zeichnen, wenn sich der Platz dafuer geaendert hat (Notizen auf/zu, Fenstergroesse, iPad gedreht)
+function pdfvBreitePruefen(){
+  const s=document.getElementById('pdfv-seiten');
+  if(!s||!_pdfv.pdf||!_pdfv.breite||Math.abs(s.clientWidth-_pdfv.breite)<24)return;
+  const anteil=s.scrollHeight?s.scrollTop/s.scrollHeight:0;
+  pdfvZeichnen(++_pdfv.lauf).then(function(){if(anteil)s.scrollTop=Math.round(anteil*s.scrollHeight);});
+}
+var _pdfvResize=null;
+window.addEventListener('resize',function(){
+  const mo=document.getElementById('mo-pdfv');
+  if(!mo||mo.style.display==='none'||!_pdfv.data)return;
+  if(_pdfvResize)clearTimeout(_pdfvResize);
+  _pdfvResize=setTimeout(function(){nzPanelZeichnen();pdfvBreitePruefen();},250);
+});
 
 // ══════ BUERO-KORREKTUR IM ORIGINAL-FORMULAR (17.12.2026) ══════
 // Verwaltung/Admin oeffnen einen fremden Bericht in der Maske seiner Rolle (Vorarbeiter / Arbeiter / Werkstatt),
