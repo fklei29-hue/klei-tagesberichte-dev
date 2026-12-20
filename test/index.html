@@ -12038,13 +12038,17 @@ function buildUI(){
     tabs.innerHTML=
       '<div class="tab act ws-tab" id="tab-quick" ontouchstart="tsTap(event,this,function(){showTab(\'quick\')})" onclick="tsKlick(function(){showTab(\'quick\')})">Werkstatt</div>'+
       '<div class="tab ws-tab" id="tab-fzliste" ontouchstart="tsTap(event,this,function(){showTab(\'fzliste\')})" onclick="tsKlick(function(){showTab(\'fzliste\')})">Fahrzeuge</div>'+
-      '<div class="tab ws-tab" id="tab-geraete" ontouchstart="tsTap(event,this,function(){showTab(\'geraete\')})" onclick="tsKlick(function(){showTab(\'geraete\')})">Geraete</div>'+
+      '<div class="tab ws-tab" id="tab-geraete" ontouchstart="tsTap(event,this,function(){showTab(\'geraete\')})" onclick="tsKlick(function(){showTab(\'geraete\')})">QR-Geraete</div>'+
+      '<div class="tab ws-tab" id="tab-gid" ontouchstart="tsTap(event,this,function(){showTab(\'gid\')})" onclick="tsKlick(function(){showTab(\'gid\')})">ID-Geraete</div>'+
+      '<div class="tab ws-tab" id="tab-gverw" ontouchstart="tsTap(event,this,function(){showTab(\'gverw\')})" onclick="tsKlick(function(){showTab(\'gverw\')})">Geraeteverwaltung</div>'+
       '<div class="tab ws-tab" id="tab-kalender" ontouchstart="tsTap(event,this,function(){showTab(\'kalender\')})" onclick="tsKlick(function(){showTab(\'kalender\')})">Kalender</div>'+
       '<div class="tab ws-tab" id="tab-details" ontouchstart="tsTap(event,this,function(){showTab(\'details\')})" onclick="tsKlick(function(){showTab(\'details\')})">Details</div>';
     content.innerHTML=
       '<div class="panel act" id="panel-quick">'+buildWS()+'</div>'+
       '<div class="panel" id="panel-fzliste"><div id="fzliste-content"></div></div>'+
       '<div class="panel" id="panel-geraete"><div id="geraete-content"></div></div>'+
+      '<div class="panel" id="panel-gid"><div id="gid-content"></div></div>'+
+      '<div class="panel" id="panel-gverw"><div id="gverw-content"></div></div>'+
       '<div class="panel" id="panel-kalender"><div id="kalender-content"></div></div>'+
       '<div class="panel" id="panel-details"><div id="detailContent"><div class="empty"><div class="ei">&#128203;</div><div class="et">Bericht waehlen</div></div></div></div>';
     setTimeout(()=>initWSForm(),100);
@@ -12908,7 +12912,9 @@ function showTab(name){
   if(name==='zeit')setTimeout(updateSplitInfo,100);
   if(name==='kalender'){kalMonat=new Date().getMonth();kalJahr=new Date().getFullYear();buildKalender();}
   if(name==='fzliste')buildFZListe();
-  if(name==='geraete')gqBuild();
+  if(name==='geraete')gqBuild('qr');
+  if(name==='gid')gqBuild('id');
+  if(name==='gverw')gqBuild('verw');
   
 }
 
@@ -14650,7 +14656,7 @@ var GQ_LETZTES_ZIEL={typ:'fahrzeug',id:''}; // letzte Ausgabe, wird vorbelegt (m
 var GQ_LINK_PREFIX='https://klei-app.de/?geraet=';
 var GQ_PERSON_FRIST_TAGE=90;  // so lange nach der Rueckgabe bleibt der Personenbezug in der Historie
 var _gqSkripte={};            // datei -> {ok, fehler, cbs}
-var _gqScan={stream:null,aktiv:false,raf:0,letzter:0};
+var _gqScan={stream:null,aktiv:false,raf:0,letzter:0,modus:'',feld:'',serieGesehen:{},serieZahl:0,dm:null,dmFehler:false};
 var _gqAufgeraeumt=false;
 
 // ---- Bibliothek aus dem eigenen Repo nachladen ----
@@ -14670,6 +14676,9 @@ function gqLadeSkript(datei,istDa,cb){
 // ---- Reine Hilfsfunktionen (ohne Browser testbar) ----
 // Text aus dem QR-Code -> Inventarnummer. Eigene Etiketten tragen den Link ...?geraet=NR,
 // fremde Etiketten (von der Rolle) irgendeinen Text: dann ist der ganze Text die Nummer.
+// Text aus dem Code -> Nummer bzw. Sticker-Code. Eigene Etiketten tragen den Link ...?geraet=NR.
+// Fremde Codes (Bosch-ID-Sticker, Etiketten von der Rolle): ist es ein Link, zaehlt der letzte Teil
+// (letzter Abfragewert, sonst letzter Pfadteil), sonst der ganze Text.
 function gqCodeAusText(txt){
   var s=String(txt==null?'':txt).trim();
   var i=s.indexOf('geraet=');
@@ -14678,10 +14687,30 @@ function gqCodeAusText(txt){
     var j=s.search(/[&#]/);
     if(j>-1)s=s.substring(0,j);
     try{s=decodeURIComponent(s);}catch(e){console.error('Geraete: Code nicht dekodierbar, nehme Rohtext',e);}
+  }else if(/^https?:\/\//i.test(s)){
+    var ohneAnker=s.split('#')[0];
+    var teile=ohneAnker.split('?');
+    var wert='';
+    if(teile.length>1){
+      var paare=teile[1].split('&').filter(function(p){return p.indexOf('=')>-1&&p.split('=')[1];});
+      if(paare.length)wert=paare[paare.length-1].split('=').slice(1).join('=');
+    }
+    if(!wert){
+      var pfad=teile[0].replace(/^https?:\/\/[^\/]*/i,'').split('/').filter(function(p){return p;});
+      if(pfad.length)wert=pfad[pfad.length-1];
+    }
+    if(wert){try{s=decodeURIComponent(wert);}catch(e){console.error('Geraete: Code im Link nicht dekodierbar, nehme Rohtext',e);s=wert;}}
   }
   s=s.replace(/\s+/g,' ').trim();
   if(s.length>80)s=s.substring(0,80);
   return s;
+}
+// Art des gelesenen Codes: 'nummer' = eigenes Etikett (Link mit geraet= oder G-Nummer), sonst 'sticker'
+function gqCodeArt(txt){
+  var s=String(txt==null?'':txt).trim();
+  if(s.indexOf('geraet=')>-1)return 'nummer';
+  if(/^G-\d+$/i.test(s))return 'nummer';
+  return 'sticker';
 }
 function gqLinkFuer(invNr){return GQ_LINK_PREFIX+encodeURIComponent(String(invNr));}
 // Naechste freie Nummer im Format G-0001 (hoechste vorhandene G-Nummer + 1)
@@ -14696,11 +14725,12 @@ function gqNaechsteNr(liste){
   return 'G-'+z;
 }
 function gqNorm(s){return String(s==null?'':s).trim().toLowerCase();}
+// Geraet zu einem Code: passt die Nummer (eigenes Etikett) oder der Bosch-ID-Sticker
 function gqFinde(invNr,liste){
   var q=gqNorm(invNr);
   if(!q)return null;
   var l=liste||GQ_GERAETE;
-  for(var i=0;i<l.length;i++){if(gqNorm(l[i].inv_nr)===q)return l[i];}
+  for(var i=0;i<l.length;i++){if(gqNorm(l[i].inv_nr)===q||(l[i].sticker_code&&gqNorm(l[i].sticker_code)===q))return l[i];}
   return null;
 }
 // Nummer schon belegt (aktiv oder ausgemustert)? ausserId = das Geraet, das gerade bearbeitet wird
@@ -14753,12 +14783,14 @@ async function gqLaden(){
     GQ_AUSGEMUSTERT=g.filter(function(x){return x.aktiv===false;});
     GQ_OFFEN={};
     a.forEach(function(x){GQ_OFFEN[x.geraet_id]=x;});
-    return true;
   }catch(e){
     console.error('Geraete laden:',e);
     toast('Geraete konnten nicht geladen werden: '+e.message,'err');
     return false;
   }
+  // Sticker-Vorrat (SQL v43). Der Ausleih-Scanner braucht ihn nicht und darf ihn nicht lesen.
+  if(!GQ_NUR)await gqStickerLaden();
+  return true;
 }
 // Datensparsamkeit: bei zurueckgegebenen Geraeten wird der Personenbezug nach der Frist entfernt.
 // Die Zeile selbst (Geraet, Zeitraum) bleibt als Historie stehen.
@@ -14772,113 +14804,121 @@ async function gqPersonenbezugAufraeumen(){
 }
 
 // ---- Oberflaeche ----
-async function gqBuild(){
-  var el=document.getElementById('geraete-content');
+// ort: 'qr' = Tab "QR-Geraete" (eigene Etiketten scannen/anlegen), 'id' = Tab "ID-Geraete" (Bosch-ID-Sticker
+// scannen/anlegen/registrieren), 'verw' = Tab "Geraeteverwaltung" (gemeinsame Liste beider Systeme, Suche)
+async function gqBuild(ort){
+  GQ_ORT=(ort==='verw'||ort==='id')?ort:'qr';
+  var el=document.getElementById(gqInhaltId());
   if(!el)return;
+  // nur ein Tab haelt die Karte (gleiche Feld-Namen), die anderen werden geleert
+  ['geraete-content','gid-content','gverw-content'].forEach(function(id){
+    if(id===gqInhaltId())return;
+    var x=document.getElementById(id);
+    if(x)x.innerHTML='';
+  });
+  GQ_AKTIV_ID=null;GQ_BEARBEITEN=false;GQ_NEU_OFFEN=false;GQ_NEU_CODE='';GQ_NEU_STICKER='';
+  if(GQ_NEU_WARTET&&GQ_NEU_WARTET.ort===GQ_ORT){GQ_NEU_OFFEN=true;GQ_NEU_CODE=GQ_NEU_WARTET.code||'';GQ_NEU_STICKER=GQ_NEU_WARTET.sticker||'';}
+  var warteteNeu=GQ_NEU_OFFEN;GQ_NEU_WARTET=null;
   el.innerHTML='<div class="empty"><div class="et">Geraete werden geladen ...</div></div>';
   if(!MALISTE||!MALISTE.length)await loadMitarbeiterListe();
   if(!FAHRZEUGE||!FAHRZEUGE.length)await loadFahrzeuge();
   var ok=await gqLaden();
   if(!ok){
-    el.innerHTML='<div class="a-sec"><div class="a-sec-title ws">Geraete</div><div style="font-size:13px;color:var(--m);margin-bottom:10px">Die Geraete konnten nicht geladen werden. Sind die Tabellen <b>geraete</b> und <b>geraete_ausleihen</b> angelegt (SQL vom 26.11.)?</div>'+
-      '<button class="btn btn-ws" '+tsAttr('gqBuild()')+'>Erneut versuchen</button></div>';
+    el.innerHTML='<div class="a-sec"><div class="a-sec-title ws">Geraete</div><div style="font-size:13px;color:var(--m);margin-bottom:10px">Die Geraete konnten nicht geladen werden. Internet pruefen und erneut versuchen.</div>'+
+      '<button class="btn btn-ws" '+tsAttr('gqBuild(\''+GQ_ORT+'\')')+'>Erneut versuchen</button></div>';
     return;
   }
   gqPersonenbezugAufraeumen();
   gqRender();
+  if(warteteNeu)gqNeuFokus();
 }
 function gqRender(){
   if(GQ_NUR){gqNurRender(true);return;}
+  GV_VERLAUF=null; // nach jeder Aenderung den Verlauf je Person/Fahrzeug neu holen
+  if(GQ_ORT==='verw'){gvRender();return;}
+  if(GQ_ORT==='id'){gidRender();return;}
   var el=document.getElementById('geraete-content');
   if(!el)return;
-  var aus=0;
-  GQ_GERAETE.forEach(function(g){if(GQ_OFFEN[g.id])aus++;});
+  var mitQr=GQ_GERAETE.filter(function(g){return !g.sticker_code;}).length;
   el.innerHTML=
-    '<div class="a-sec"><div class="a-sec-title ws">Geraete und Werkzeug</div>'+
-      '<button class="btn btn-p" style="width:100%;justify-content:center;font-size:16px;padding:16px" '+tsAttr('gqScanStart()')+'>QR-Code scannen</button>'+
-      '<div style="font-size:12px;color:var(--m);margin-top:10px">'+GQ_GERAETE.length+' Geraete, davon '+aus+' ausgegeben</div>'+
+    '<div class="a-sec"><div class="a-sec-title ws">QR-Etiketten (eigene Nummer)</div>'+
+      '<button class="btn btn-p" style="width:100%;justify-content:center;font-size:17px;padding:18px" '+tsAttr('gqScanStart()')+'>QR-Code scannen</button>'+
+      '<button class="btn btn-ws" style="width:100%;justify-content:center;font-size:16px;padding:16px;margin-top:12px" '+tsAttr('gqNeuOeffnen()')+'>+ Neues Geraet mit QR-Etikett</button>'+
+      '<div style="font-size:12px;color:var(--m);margin-top:12px">'+mitQr+' Geraete nur mit QR-Etikett, '+GQ_GERAETE.length+' Geraete insgesamt. Liste aller Geraete: Tab <b>Geraeteverwaltung</b>.</div>'+
     '</div>'+
     '<div id="gq-karte"></div>'+
-    '<div class="a-sec"><div class="a-sec-title ws">Liste</div>'+
-      '<div class="fg"><input id="gq-such" placeholder="Suchen: Nummer oder Bezeichnung" oninput="gqListeRender()"></div>'+
-      '<div id="gq-liste"></div>'+
-      '<div style="margin-top:12px"><button class="btn btn-ws" '+tsAttr('gqEtiketten(null)')+'>Etiketten fuer alle (PDF)</button></div>'+
-    '</div>'+
-    '<div class="a-sec"><div class="a-sec-title ws">Neues Geraet</div><div id="gq-neu"></div></div>'+
-    '<div id="gq-ausg"></div>';
-  gqListeRender();
-  gqAusgRender();
-  gqNeuRender();
+    (GQ_NEU_OFFEN?'<div class="a-sec" id="gq-neu-box"><div class="a-sec-title ws">Neues Geraet mit QR-Etikett</div><div id="gq-neu"></div></div>':'')+
+    '<div class="a-sec"><div class="a-sec-title ws">Etiketten drucken</div>'+
+      '<div style="font-size:12px;color:var(--m);margin-bottom:10px">QR-Etiketten mit der Geraete-Nummer fuer alle aktiven Geraete (A4, 3 x 8 je Seite). Einzelnes Etikett: Geraet scannen oder in der Geraeteverwaltung oeffnen, dann "Etikett (PDF)".</div>'+
+      '<button class="btn btn-ws" '+tsAttr('gqEtiketten(null)')+'>Etiketten fuer alle (PDF)</button>'+
+    '</div>';
+  if(GQ_NEU_OFFEN)gqNeuRender();
   gqKarteRender();
 }
-function gqListeRender(){
-  var el=document.getElementById('gq-liste');
-  if(!el)return;
-  var inp=document.getElementById('gq-such');
-  var q=gqNorm(inp?inp.value:'');
-  // Suche bewusst nur ueber Nummer, Bezeichnung und Kategorie - nicht ueber Personen
-  var l=GQ_GERAETE.filter(function(g){
-    if(!q)return true;
-    return gqNorm(g.inv_nr).indexOf(q)>-1||gqNorm(g.bezeichnung).indexOf(q)>-1||gqNorm(g.kategorie).indexOf(q)>-1;
-  });
-  if(!l.length){
-    el.innerHTML='<div class="empty"><div class="et">'+(GQ_GERAETE.length?'Kein Treffer':'Noch keine Geraete angelegt')+'</div></div>';
-    return;
-  }
-  el.innerHTML=l.map(function(g){
-    var a=GQ_OFFEN[g.id];
-    var status=a
-      ?'<span style="color:var(--ws);font-weight:700">bei: '+escH(gqZielText(a))+'</span>'+
-        '<span style="color:var(--m)"> \u00B7 seit '+gqDatumZeit(a.ausgegeben_am)+'</span>'
-      :'<span style="color:var(--m)">in der Werkstatt</span>';
-    return '<div class="ri" '+tsAttr('gqOeffne(\''+g.id+'\')')+'>'+
-      '<div style="display:flex;justify-content:space-between;gap:10px;align-items:baseline">'+
-        '<div style="font-weight:600;font-size:14px">'+escH(g.bezeichnung)+'</div>'+
-        '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:11px;color:var(--m);white-space:nowrap">'+escH(g.inv_nr)+'</div>'+
-      '</div>'+
-      '<div style="font-size:12px;margin-top:3px">'+status+'</div>'+
-    '</div>';
-  }).join('');
-}
+// alter Name, bleibt fuer eventuelle Aufrufe bestehen
+function gqListeRender(){gvListeRender();}
 function gqNeuRender(){
   var el=document.getElementById('gq-neu');
   if(!el)return;
   var nr=GQ_NEU_CODE||gqNaechsteNr(GQ_GERAETE.concat(GQ_AUSGEMUSTERT));
   var kats={};
   GQ_GERAETE.forEach(function(g){var k=String(g.kategorie||'').trim();if(k)kats[k]=1;});
+  var hinweis='';
+  if(GQ_NEU_STICKER){
+    hinweis=gqStickerImVorrat(GQ_NEU_STICKER)
+      ?'Freier Bosch-ID-Sticker <b>'+escH(GQ_NEU_STICKER)+'</b> - neues Geraet damit anlegen:'
+      :'Code <b>'+escH(GQ_NEU_STICKER)+'</b> ist noch keinem Geraet zugeordnet - als Sticker fuer ein neues Geraet verwenden:';
+  }else if(GQ_NEU_CODE){
+    hinweis='Gescannte Nummer <b>'+escH(GQ_NEU_CODE)+'</b> ist noch keinem Geraet zugeordnet. Hier anlegen:';
+  }
   el.innerHTML=
-    (GQ_NEU_CODE?'<div style="font-size:13px;margin-bottom:10px;color:var(--ws);font-weight:600">Gescannter Code ist noch keinem Geraet zugeordnet. Hier anlegen:</div>':'')+
+    (hinweis?'<div style="font-size:13px;margin-bottom:10px;color:var(--ws);font-weight:600">'+hinweis+'</div>':'')+
+    (GQ_ORT==='id'?gqStickerFeldHtml('gq-neu-sticker',GQ_NEU_STICKER,true):'')+
     '<div class="row">'+
       '<div class="fg w50"><label>Bezeichnung</label><input id="gq-neu-bez" placeholder="z.B. Akku-Heckenschere Stihl"></div>'+
-      '<div class="fg w50"><label>Nummer (steht im QR-Code)</label><input id="gq-neu-nr" value="'+escH(nr)+'"></div>'+
+      '<div class="fg w50"><label>'+(GQ_ORT==='id'?'Interne Nummer':'Nummer (steht im QR-Etikett)')+'</label><input id="gq-neu-nr" value="'+escH(nr)+'"></div>'+
     '</div>'+
     '<div class="row">'+
       '<div class="fg w50"><label>Kategorie (optional)</label><input id="gq-neu-kat" list="gq-kat-liste" placeholder="z.B. Akku-Geraete"><datalist id="gq-kat-liste">'+
         Object.keys(kats).sort().map(function(k){return '<option value="'+escH(k)+'">';}).join('')+'</datalist></div>'+
       '<div class="fg w50"><label>Notiz (optional)</label><input id="gq-neu-notiz" placeholder="z.B. Seriennummer"></div>'+
     '</div>'+
-    '<button class="btn btn-ws" '+tsAttr('gqAnlegen()')+'>+ Geraet anlegen</button>';
+    '<div style="display:flex;gap:8px;flex-wrap:wrap">'+
+      '<button class="btn btn-p" '+tsAttr('gqAnlegen()')+'>Geraet anlegen</button>'+
+      '<button class="btn" '+tsAttr('gqNeuSchliessen()')+'>Abbrechen</button>'+
+    '</div>';
 }
 async function gqAnlegen(){
   var bez=String(document.getElementById('gq-neu-bez').value||'').trim();
   var nr=String(document.getElementById('gq-neu-nr').value||'').replace(/\s+/g,' ').trim();
+  var stEl=document.getElementById('gq-neu-sticker');
+  var sticker=stEl?gqCodeAusText(stEl.value):'';
   var kat=String(document.getElementById('gq-neu-kat').value||'').trim();
   var notiz=String(document.getElementById('gq-neu-notiz').value||'').trim();
   if(!bez||!nr){toast('Bezeichnung und Nummer erforderlich','err');return;}
+  if(GQ_ORT==='id'&&!sticker){toast('Bitte zuerst den Bosch-ID-Sticker scannen oder seine Nummer eintragen','err');return;}
   if(nr.length>80){toast('Nummer ist zu lang (hoechstens 80 Zeichen)','err');return;}
   var belegt=gqNrBelegt(nr,null);
-  if(belegt){toast('Nummer '+nr+' ist schon vergeben'+(belegt.aktiv===false?' (ausgemustertes Geraet - unter "Ausgemustert" loeschen, dann ist sie frei)':''),'err');return;}
-  var r=await sb.from('geraete').insert({inv_nr:nr,bezeichnung:bez,kategorie:kat||null,notiz:notiz||null,aktiv:true}).select();
+  if(belegt){toast('Nummer '+nr+' ist schon vergeben'+(belegt.aktiv===false?' (ausgemustertes Geraet - in der Geraeteverwaltung unter "Ausgemustert" loeschen, dann ist sie frei)':''),'err');return;}
+  if(sticker){
+    if(gqNorm(sticker)===gqNorm(nr)){toast('Sticker und Nummer duerfen nicht gleich sein','err');return;}
+    var sb2=gqStickerBelegt(sticker,null);
+    if(sb2){toast('Sticker '+sticker+' gehoert schon zu '+sb2.inv_nr+' ('+sb2.bezeichnung+')','err');return;}
+    if(!(await gqStickerSichern(sticker)))return;
+  }
+  var zeile={inv_nr:nr,bezeichnung:bez,kategorie:kat||null,notiz:notiz||null,aktiv:true};
+  if(sticker)zeile.sticker_code=sticker;
+  var r=await sb.from('geraete').insert(zeile).select();
   if(r.error){
     var doppelt=String(r.error.code||'')==='23505';
-    toast(doppelt?('Nummer '+nr+' ist schon vergeben (auch ausgemusterte Geraete zaehlen)'):('Geraet nicht angelegt: '+r.error.message),'err');
+    toast(doppelt?('Nummer '+nr+(sticker?' oder Sticker '+sticker:'')+' ist schon vergeben (auch ausgemusterte Geraete zaehlen)'):('Geraet nicht angelegt: '+r.error.message),'err');
     return;
   }
-  GQ_NEU_CODE='';
+  GQ_NEU_CODE='';GQ_NEU_STICKER='';GQ_NEU_OFFEN=false;
   var neu=r.data&&r.data[0];
   if(!(await gqLaden()))return;
   GQ_AKTIV_ID=neu?neu.id:null;
-  toast('Geraet angelegt','ok');
+  toast('Geraet angelegt'+(sticker?' mit Sticker '+sticker:''),'ok');
   gqRender();
   gqZurKarte();
 }
@@ -14904,10 +14944,11 @@ function gqKarteRender(){
   if(!g){el.innerHTML='';return;}
   var a=GQ_OFFEN[g.id];
   if(GQ_BEARBEITEN){gqBearbeitenRender(el,g);return;}
+  var kennung=escH(g.inv_nr)+(g.sticker_code?' · Sticker '+escH(g.sticker_code):'')+(g.kategorie?' · '+escH(g.kategorie):'');
   var kopf=
     '<div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start;margin-bottom:10px">'+
       '<div><div style="font-size:18px;font-weight:700">'+escH(g.bezeichnung)+'</div>'+
-        '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:12px;color:var(--m);margin-top:2px">'+escH(g.inv_nr)+(g.kategorie?' · '+escH(g.kategorie):'')+'</div>'+
+        '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:12px;color:var(--m);margin-top:2px">'+kennung+'</div>'+
         (g.notiz?'<div style="font-size:12px;color:var(--m);margin-top:4px">'+escH(g.notiz)+'</div>':'')+
       '</div>'+
       '<button class="btn" '+tsAttr('gqSchliesse()')+'>Schliessen</button>'+
@@ -15029,13 +15070,14 @@ function gqBearbeitenRender(el,g){
     '<div style="font-size:16px;font-weight:700;margin-bottom:10px">Geraet bearbeiten</div>'+
     '<div class="row">'+
       '<div class="fg w50"><label>Bezeichnung</label><input id="gq-ed-bez" value="'+escH(g.bezeichnung)+'"></div>'+
-      '<div class="fg w50"><label>Nummer (steht im QR-Code)</label><input id="gq-ed-nr" value="'+escH(g.inv_nr)+'"></div>'+
+      '<div class="fg w50"><label>Nummer (eigenes Etikett)</label><input id="gq-ed-nr" value="'+escH(g.inv_nr)+'"></div>'+
     '</div>'+
+    gqStickerFeldHtml('gq-ed-sticker',g.sticker_code||'')+
     '<div class="row">'+
       '<div class="fg w50"><label>Kategorie (optional)</label><input id="gq-ed-kat" value="'+escH(g.kategorie||'')+'"></div>'+
       '<div class="fg w50"><label>Notiz (optional)</label><input id="gq-ed-notiz" value="'+escH(g.notiz||'')+'"></div>'+
     '</div>'+
-    '<div style="font-size:12px;color:var(--m);margin-bottom:10px">Wird die Nummer geaendert, passt das alte Etikett nicht mehr - danach ein neues Etikett drucken. Die Ausleih-Historie bleibt beim Geraet.</div>'+
+    '<div style="font-size:12px;color:var(--m);margin-bottom:10px">Wird die Nummer geaendert, passt das alte eigene Etikett nicht mehr - danach ein neues drucken. Sticker-Feld leeren = Sticker vom Geraet loesen (er wird wieder frei). Die Ausleih-Historie bleibt beim Geraet.</div>'+
     '<div style="display:flex;gap:8px;flex-wrap:wrap">'+
       '<button class="btn btn-p" '+tsAttr('gqBearbeitenSpeichern()')+'>Speichern</button>'+
       '<button class="btn" '+tsAttr('gqBearbeitenAbbrechen()')+'>Abbrechen</button>'+
@@ -15046,26 +15088,39 @@ async function gqBearbeitenSpeichern(){
   if(!g){GQ_BEARBEITEN=false;gqKarteRender();return;}
   var bez=String(document.getElementById('gq-ed-bez').value||'').trim();
   var nr=String(document.getElementById('gq-ed-nr').value||'').replace(/\s+/g,' ').trim();
+  var stEl=document.getElementById('gq-ed-sticker');
+  var sticker=stEl?gqCodeAusText(stEl.value):'';
   var kat=String(document.getElementById('gq-ed-kat').value||'').trim();
   var notiz=String(document.getElementById('gq-ed-notiz').value||'').trim();
   if(!bez||!nr){toast('Bezeichnung und Nummer erforderlich','err');return;}
   if(nr.length>80){toast('Nummer ist zu lang (hoechstens 80 Zeichen)','err');return;}
   var belegt=gqNrBelegt(nr,g.id);
   if(belegt){toast('Nummer '+nr+' ist schon vergeben ('+belegt.bezeichnung+(belegt.aktiv===false?', ausgemustert':'')+')','err');return;}
+  var stickerNeu=gqNorm(sticker)!==gqNorm(g.sticker_code||'');
+  if(sticker&&stickerNeu){
+    if(gqNorm(sticker)===gqNorm(nr)){toast('Sticker und Nummer duerfen nicht gleich sein','err');return;}
+    var sb2=gqStickerBelegt(sticker,g.id);
+    if(sb2){toast('Sticker '+sticker+' gehoert schon zu '+sb2.inv_nr+' ('+sb2.bezeichnung+')','err');return;}
+    if(!(await gqStickerSichern(sticker)))return;
+  }
   var nrNeu=gqNorm(nr)!==gqNorm(g.inv_nr)||nr!==g.inv_nr;
-  var r=await sb.from('geraete').update({inv_nr:nr,bezeichnung:bez,kategorie:kat||null,notiz:notiz||null}).eq('id',g.id).select();
+  var daten={inv_nr:nr,bezeichnung:bez,kategorie:kat||null,notiz:notiz||null};
+  // Spalte nur mitschicken, wenn sich am Sticker etwas aendert (ohne SQL v43 bleibt Bearbeiten so moeglich)
+  if(stickerNeu)daten.sticker_code=sticker||null;
+  var r=await sb.from('geraete').update(daten).eq('id',g.id).select();
   if(r.error){
     var doppelt=String(r.error.code||'')==='23505';
-    toast(doppelt?('Nummer '+nr+' ist schon vergeben (auch ausgemusterte Geraete zaehlen)'):('Aenderung nicht gespeichert: '+r.error.message),'err');
+    toast(doppelt?('Nummer '+nr+(sticker?' oder Sticker '+sticker:'')+' ist schon vergeben (auch ausgemusterte Geraete zaehlen)'):('Aenderung nicht gespeichert: '+r.error.message),'err');
     return;
   }
   if(!r.data||!r.data.length){toast('Geraet nicht mehr vorhanden - Liste wird neu geladen','err');GQ_BEARBEITEN=false;if(await gqLaden())gqRender();return;}
   GQ_BEARBEITEN=false;
-  if(_dbx.maske){GQ_AKTIV_ID=null;toast(nrNeu?'Gespeichert - Nummer geaendert, bitte neues Etikett drucken':'Gespeichert',nrNeu?'err':'ok');await dbxMaskeFertig();return;}
+  var meldung=nrNeu?'Gespeichert - Nummer geaendert, bitte neues Etikett drucken':(stickerNeu?(sticker?'Gespeichert - Sticker '+sticker+' zugeordnet':'Gespeichert - Sticker geloest'):'Gespeichert');
+  if(_dbx.maske){GQ_AKTIV_ID=null;toast(meldung,nrNeu?'err':'ok');await dbxMaskeFertig();return;}
   if(!(await gqLaden()))return;
   gqRender();
   gqZurKarte();
-  toast(nrNeu?'Gespeichert - Nummer geaendert, bitte neues Etikett drucken':'Gespeichert',nrNeu?'err':'ok');
+  toast(meldung,nrNeu?'err':'ok');
 }
 
 // ---- Ausgemusterte Geraete: ansehen, wieder aktivieren, endgueltig loeschen ----
@@ -15131,54 +15186,469 @@ async function gqLoeschen(id){
   if(await gqLaden())gqRender();
 }
 
+// ════════════════════════════════════════════════════════════
+// GERAETE v43 (20.12.2026): Bosch-ID-Sticker, Tab "Geraete" nur Scannen/Anlegen, Tab "Geraeteverwaltung"
+// - Sticker-Vorrat: Tabelle geraete_sticker (Code, registriert am/von). Ein Sticker ist "vergeben", sobald
+//   ein Geraet ihn in geraete.sticker_code traegt - sonst "frei". Registrieren: in der Geraeteverwaltung
+//   alle Sticker hintereinander scannen.
+// - Zwei Tabs zum Scannen/Anlegen (QR-Geraete, ID-Geraete), eine gemeinsame Liste (Geraeteverwaltung).
+// - Bosch PRO ID Label tragen einen Data-Matrix-Code (nicht QR). Gelesen wird er mit zxing.js (Apache-2.0,
+//   eigene Datei im Repo, kein CDN), eigene QR-Etiketten weiter mit jsqr.js.
+// - Geraeteverwaltung: Liste, Suche nach Geraet, Mitarbeiter (was hat er gerade + Verlauf) und Fahrzeug.
+//   Personen-Verlauf auf Florians Entscheidung vom 20.12.2026 (hebt die Festlegung vom 26.11. "keine Liste
+//   je Person" fuer die Geraete auf); der Personenbezug zurueckgegebener Ausleihen wird nach
+//   GQ_PERSON_FRIST_TAGE weiter entfernt.
+// ════════════════════════════════════════════════════════════
+var GQ_ORT='qr';              // 'qr' = Tab QR-Geraete, 'id' = Tab ID-Geraete, 'verw' = Tab Geraeteverwaltung
+var GQ_NEU_OFFEN=false;       // Formular "Neues Geraet" im Tab Geraete sichtbar
+var GQ_NEU_STICKER='';        // Vorbelegung Sticker im Formular "Neues Geraet"
+var GQ_NEU_WARTET=null;       // Vorbelegung, die nach dem Tab-Wechsel uebernommen wird
+var GQ_STICKER=[];            // Zeilen aus geraete_sticker
+var GQ_STICKER_OK=false;      // Tabelle vorhanden und lesbar (SQL v43)
+var GV_MODUS='geraet';        // Suche in der Verwaltung: 'geraet' | 'person' | 'fahrzeug'
+var GV_AUSWAHL='';            // gewaehlte Person bzw. gewaehltes Fahrzeug (id)
+var GV_SUCHE='';              // Suchtext im Modus Geraet
+var GV_VERLAUF=null;          // {key, zeilen} - zurueckgegebene Ausleihen der gewaehlten Person/des Fahrzeugs
+var GV_STICKER_ZEIGEN=false;  // Liste freier Sticker aufgeklappt
+
+function gqInhaltId(){return GQ_ORT==='verw'?'gverw-content':(GQ_ORT==='id'?'gid-content':'geraete-content');}
+
+// ---- Formular "Neues Geraet" im Tab Geraete ----
+function gqNeuOeffnen(){
+  GQ_NEU_OFFEN=true;GQ_NEU_CODE='';GQ_NEU_STICKER='';
+  GQ_AKTIV_ID=null;GQ_BEARBEITEN=false;
+  gqRender();
+  gqNeuFokus();
+}
+function gqNeuSchliessen(){GQ_NEU_OFFEN=false;GQ_NEU_CODE='';GQ_NEU_STICKER='';gqRender();}
+function gqNeuFokus(){
+  var n=document.getElementById('gq-neu-box');
+  if(n&&n.scrollIntoView)n.scrollIntoView({block:'start',behavior:'smooth'});
+  var b=document.getElementById('gq-neu-bez');
+  if(b)setTimeout(function(){b.focus();},300);
+}
+// Eingabefeld "Bosch-ID-Sticker" mit Scan-Knopf (Neu und Bearbeiten)
+function gqStickerFeldHtml(id,wert,pflicht){
+  return '<div class="fg"><label>Bosch-ID-Sticker'+(pflicht?'':' (optional)')+'</label>'+
+    '<div style="display:flex;gap:8px">'+
+      '<input id="'+id+'" value="'+escH(wert||'')+'" placeholder="scannen oder Nummer vom Sticker" style="flex:1;min-width:0;font-family:\'IBM Plex Mono\',monospace">'+
+      '<button class="btn btn-ws" style="white-space:nowrap" '+tsAttr('gqStickerFeldScan(\''+id+'\')')+'>Scannen</button>'+
+    '</div></div>';
+}
+function gqStickerFeldScan(id){gqScanStart({modus:'feld',feld:id});}
+// Treffer aus dem Scanner verteilen (Modus merken, bevor gqScanStop ihn zuruecksetzt)
+function gqScanFertig(txt){
+  var modus=_gqScan.modus,feld=_gqScan.feld;
+  gqScanStop();
+  if(modus==='feld'){gqFeldCode(feld,txt);return;}
+  gqCodeGefunden(txt);
+}
+// Gescannter Sticker fuer ein Eingabefeld: nur freie bzw. noch unbekannte Codes
+function gqFeldCode(feld,txt){
+  var el=document.getElementById(feld);
+  if(!el){toast('Eingabefeld nicht mehr offen - bitte erneut scannen','err');return;}
+  var code=gqCodeAusText(txt);
+  if(!code){toast('Leerer Code','err');return;}
+  if(gqCodeArt(txt)==='nummer'){toast('Das ist ein eigenes KLEI-Etikett ('+code+'), kein Bosch-ID-Sticker','err');return;}
+  var ausser=feld==='gq-ed-sticker'?GQ_AKTIV_ID:null;
+  var b=gqStickerBelegt(code,ausser);
+  if(b){toast('Sticker '+code+' gehoert schon zu '+b.inv_nr+' ('+b.bezeichnung+')','err');return;}
+  el.value=code;
+  toast('Sticker '+code+' uebernommen - noch speichern','ok');
+}
+
+// ---- Lesen: eigene QR-Etiketten (jsQR, ganzes Bild) und Bosch-ID-Sticker (Data-Matrix, Bildmitte) ----
+function gqLiesQR(v){
+  var c=_gqScan.canvas||(_gqScan.canvas=document.createElement('canvas'));
+  // auf hoechstens 720 Pixel Kantenlaenge verkleinern: reicht fuer Etiketten und bleibt fluessig
+  var f=Math.min(1,720/Math.max(v.videoWidth,v.videoHeight));
+  var w=Math.round(v.videoWidth*f),h=Math.round(v.videoHeight*f);
+  if(c.width!==w)c.width=w;
+  if(c.height!==h)c.height=h;
+  var ctx=c.getContext('2d',{willReadFrequently:true});
+  ctx.drawImage(v,0,0,w,h);
+  var t=jsQR(ctx.getImageData(0,0,w,h).data,w,h,{inversionAttempts:'dontInvert'});
+  return t&&t.data?t.data:'';
+}
+function gqLiesDM(v){
+  if(_gqScan.dmFehler||typeof ZXing==='undefined'||!ZXing.DataMatrixReader)return '';
+  // Bosch-Sticker sind klein (13 x 23 mm): nur die Bildmitte in voller Kamera-Aufloesung auswerten
+  var seite=Math.round(Math.min(v.videoWidth,v.videoHeight)*0.75);
+  var sx=Math.round((v.videoWidth-seite)/2),sy=Math.round((v.videoHeight-seite)/2);
+  var z=Math.min(seite,640);
+  var c=_gqScan.canvasDM||(_gqScan.canvasDM=document.createElement('canvas'));
+  if(c.width!==z)c.width=z;
+  if(c.height!==z)c.height=z;
+  var ctx=c.getContext('2d',{willReadFrequently:true});
+  ctx.drawImage(v,sx,sy,seite,seite,0,0,z,z);
+  var d=ctx.getImageData(0,0,z,z).data,n=z*z,lum=new Uint8ClampedArray(n);
+  for(var i=0,j=0;j<n;i+=4,j++)lum[j]=(d[i]*306+d[i+1]*601+d[i+2]*117)>>10;
+  if(!_gqScan.dm)_gqScan.dm=new ZXing.DataMatrixReader();
+  try{
+    var r=_gqScan.dm.decode(new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(new ZXing.RGBLuminanceSource(lum,z,z))));
+    return r?String(r.getText()||''):'';
+  }catch(e){
+    // ZXing meldet "kein Code im Bild" als eigene Ausnahme - das ist der Normalfall bei jedem leeren Bild
+    if(e instanceof ZXing.Exception)return '';
+    _gqScan.dmFehler=true;
+    console.error('Geraete: Data-Matrix-Leser ausgefallen, nur noch QR:',e);
+    toast('Bosch-Sticker-Leser ausgefallen ('+(e.message||e)+') - nur noch QR-Codes','err');
+    return '';
+  }
+}
+
+// ---- Sticker-Vorrat ----
+function gqTabelleFehlt(e){
+  var m=String((e&&e.message)||'');
+  return !!e&&(e.code==='42P01'||e.code==='PGRST205'||e.code==='42703'||/does not exist|could not find the table/i.test(m));
+}
+async function gqStickerLaden(){
+  var alle=[],start=0;
+  while(true){
+    var r=await sb.from('geraete_sticker').select('*').order('registriert_am').range(start,start+999);
+    if(r.error){
+      GQ_STICKER=[];GQ_STICKER_OK=false;
+      if(gqTabelleFehlt(r.error))console.info('Geraete: Sticker-Vorrat fehlt in dieser Datenbank (SQL v43 noch nicht eingespielt)');
+      else{console.error('Geraete: Sticker nicht ladbar:',r.error);toast('Sticker konnten nicht geladen werden: '+r.error.message,'err');}
+      return;
+    }
+    alle=alle.concat(r.data||[]);
+    if(!r.data||r.data.length<1000)break;
+    start+=1000;
+  }
+  GQ_STICKER=alle;GQ_STICKER_OK=true;
+}
+function gqStickerImVorrat(code){
+  var q=gqNorm(code);
+  if(!q)return false;
+  return GQ_STICKER.some(function(s){return gqNorm(s.code)===q;});
+}
+// Geraet, das diesen Code schon traegt (als Sticker oder als Nummer); ausserId = das Geraet, das gerade bearbeitet wird
+function gqStickerBelegt(code,ausserId){
+  var q=gqNorm(code);
+  if(!q)return null;
+  var l=GQ_GERAETE.concat(GQ_AUSGEMUSTERT);
+  for(var i=0;i<l.length;i++){
+    if(String(l[i].id)===String(ausserId||''))continue;
+    if(gqNorm(l[i].sticker_code)===q||gqNorm(l[i].inv_nr)===q)return l[i];
+  }
+  return null;
+}
+function gqStickerFrei(){
+  return GQ_STICKER.filter(function(s){return !gqStickerBelegt(s.code,null);});
+}
+// Sticker im Vorrat sicherstellen (beim Anlegen/Zuordnen eines noch nicht registrierten Stickers)
+async function gqStickerSichern(code){
+  if(!GQ_STICKER_OK||gqStickerImVorrat(code))return true;
+  var r=await sb.from('geraete_sticker').insert({code:code,registriert_von:currentUser?currentUser.name:null}).select();
+  if(r.error){
+    if(String(r.error.code||'')==='23505')return true;
+    toast('Sticker '+code+' nicht registriert - nichts gespeichert: '+r.error.message,'err');
+    return false;
+  }
+  if(r.data&&r.data[0])GQ_STICKER.push(r.data[0]);
+  return true;
+}
+// Serienscan: jeder neue Code wird sofort registriert, der Scanner bleibt offen
+function gqSerieTreffer(txt,hand){
+  var code=gqCodeAusText(txt);
+  if(!code)return;
+  var key=gqNorm(code);
+  var letzt=document.getElementById('gq-scan-letzt');
+  function zeige(t,farbe){if(letzt){letzt.textContent=t;letzt.style.color=farbe||'#fff';}}
+  if(_gqScan.serieGesehen[key]){if(hand)zeige(code+': schon gescannt','#ffd27a');return;}
+  _gqScan.serieGesehen[key]=true;
+  if(navigator.vibrate)navigator.vibrate(40);
+  if(gqCodeArt(txt)==='nummer'){zeige(code+': eigenes KLEI-Etikett - uebersprungen','#ffd27a');return;}
+  if(!GQ_STICKER_OK){zeige('Sticker-Vorrat fehlt (SQL v43) - nichts gespeichert','#ff8a80');return;}
+  var b=gqStickerBelegt(code,null);
+  if(b){zeige(code+': gehoert schon zu '+b.inv_nr,'#ffd27a');return;}
+  if(gqStickerImVorrat(code)){zeige(code+': war schon registriert','#ffd27a');return;}
+  zeige(code+': wird gespeichert ...');
+  sb.from('geraete_sticker').insert({code:code,registriert_von:currentUser?currentUser.name:null}).select().then(function(r){
+    if(r.error){
+      if(String(r.error.code||'')==='23505'){zeige(code+': war schon registriert','#ffd27a');return;}
+      delete _gqScan.serieGesehen[key]; // erneut versuchen moeglich
+      console.error('Geraete: Sticker nicht registriert:',r.error);
+      zeige(code+': NICHT gespeichert - '+r.error.message,'#ff8a80');
+      toast('Sticker '+code+' nicht gespeichert: '+r.error.message,'err');
+      return;
+    }
+    if(r.data&&r.data[0])GQ_STICKER.push(r.data[0]);
+    _gqScan.serieZahl++;
+    var zahl=document.getElementById('gq-scan-zahl');
+    if(zahl)zahl.textContent=_gqScan.serieZahl+' neu registriert';
+    zeige('\u2713 '+code+' registriert','#9be7a0');
+  },function(e){
+    delete _gqScan.serieGesehen[key];
+    console.error('Geraete: Sticker nicht registriert:',e);
+    zeige(code+': NICHT gespeichert','#ff8a80');
+    toast('Sticker '+code+' nicht gespeichert: '+(e&&e.message||e),'err');
+  });
+}
+async function gqStickerEntfernen(code){
+  if(gqStickerBelegt(code,null)){toast('Sticker ist einem Geraet zugeordnet - erst dort loesen','err');return;}
+  if(!confirm('Sticker '+code+' aus dem Vorrat entfernen (z.B. versehentlich gescannt oder beschaedigt)?'))return;
+  var r=await sb.from('geraete_sticker').delete().eq('code',code).select();
+  if(r.error){toast('Sticker nicht entfernt: '+r.error.message,'err');return;}
+  if(!r.data||!r.data.length)toast('Sticker war schon entfernt','err');
+  else toast('Sticker '+code+' entfernt','ok');
+  await gqStickerLaden();
+  gqRender();
+}
+
+// ---- Tab "Geraeteverwaltung" ----
+function gvModus(m){GV_MODUS=m;GV_AUSWAHL='';GV_VERLAUF=null;gvRender();}
+function gvAuswahl(id){GV_AUSWAHL=id||'';GV_VERLAUF=null;gvListeRender();}
+function gvSuche(t){GV_SUCHE=String(t||'');gvListeRender();}
+function gvStickerUmschalten(){GV_STICKER_ZEIGEN=!GV_STICKER_ZEIGEN;gvStickerRender();}
+function gvRender(){
+  var el=document.getElementById('gverw-content');
+  if(!el)return;
+  var anP=0,anF=0;
+  for(var k in GQ_OFFEN){if(Object.prototype.hasOwnProperty.call(GQ_OFFEN,k)){if(GQ_OFFEN[k].ziel_typ==='fahrzeug')anF++;else anP++;}}
+  function knopf(m,t){return '<button class="btn'+(GV_MODUS===m?' btn-p':'')+'" style="flex:1;justify-content:center" '+tsAttr('gvModus(\''+m+'\')')+'>'+t+'</button>';}
+  el.innerHTML=
+    '<div id="gq-karte"></div>'+
+    '<div class="a-sec"><div class="a-sec-title ws">Geraeteverwaltung</div>'+
+      '<div style="font-size:12px;color:var(--m);margin-bottom:8px">Suchen nach</div>'+
+      '<div style="display:flex;gap:6px;margin-bottom:10px">'+knopf('geraet','Geraet')+knopf('person','Mitarbeiter')+knopf('fahrzeug','Fahrzeug')+'</div>'+
+      '<div id="gv-filter">'+gvFilterHtml()+'</div>'+
+      '<div style="font-size:12px;color:var(--m);margin:4px 0 10px">'+GQ_GERAETE.length+' Geraete, davon '+(anP+anF)+' ausgegeben ('+anP+' an Personen, '+anF+' auf Fahrzeugen)</div>'+
+      '<div id="gv-liste"></div>'+
+    '</div>'+
+    '<div id="gq-ausg"></div>';
+  gvListeRender();
+  gqAusgRender();
+  gqKarteRender();
+}
+// Tab "ID-Geraete": Bosch-ID-Sticker scannen, Geraet damit anlegen, Sticker-Vorrat
+function gidRender(){
+  var el=document.getElementById('gid-content');
+  if(!el)return;
+  var mitSt=GQ_GERAETE.filter(function(g){return !!g.sticker_code;}).length;
+  el.innerHTML=
+    '<div class="a-sec"><div class="a-sec-title ws">Bosch-ID-Sticker</div>'+
+      '<button class="btn btn-p" style="width:100%;justify-content:center;font-size:17px;padding:18px" '+tsAttr('gqScanStart()')+'>ID-Sticker scannen</button>'+
+      '<button class="btn btn-ws" style="width:100%;justify-content:center;font-size:16px;padding:16px;margin-top:12px" '+tsAttr('gqNeuOeffnen()')+'>+ Neues Geraet mit Bosch-Sticker</button>'+
+      '<div style="font-size:12px;color:var(--m);margin-top:12px">'+mitSt+' Geraete mit Bosch-Sticker, '+GQ_GERAETE.length+' Geraete insgesamt. Liste aller Geraete: Tab <b>Geraeteverwaltung</b>.</div>'+
+    '</div>'+
+    '<div id="gq-karte"></div>'+
+    (GQ_NEU_OFFEN?'<div class="a-sec" id="gq-neu-box"><div class="a-sec-title ws">Neues Geraet mit Bosch-Sticker</div><div id="gq-neu"></div></div>':'')+
+    '<div class="a-sec" id="gv-sticker"></div>';
+  if(GQ_NEU_OFFEN)gqNeuRender();
+  gvStickerRender();
+  gqKarteRender();
+}
+function gvFilterHtml(){
+  if(GV_MODUS==='person'){
+    var zahl={};
+    for(var k in GQ_OFFEN){if(Object.prototype.hasOwnProperty.call(GQ_OFFEN,k)){var a=GQ_OFFEN[k];if(a.ziel_typ!=='fahrzeug'&&a.mitarbeiter_id)zahl[a.mitarbeiter_id]=(zahl[a.mitarbeiter_id]||0)+1;}}
+    return '<div class="fg"><select onchange="gvAuswahl(this.value)"><option value="">- alle, die gerade Geraete haben -</option>'+
+      gqPersonen().map(function(m){return '<option value="'+escH(m.id)+'"'+(String(m.id)===String(GV_AUSWAHL)?' selected':'')+'>'+escH(m.name)+(zahl[m.id]?' ('+zahl[m.id]+')':'')+'</option>';}).join('')+
+      '</select></div>';
+  }
+  if(GV_MODUS==='fahrzeug'){
+    var zf={};
+    for(var k2 in GQ_OFFEN){if(Object.prototype.hasOwnProperty.call(GQ_OFFEN,k2)){var b=GQ_OFFEN[k2];if(b.ziel_typ==='fahrzeug'&&b.fahrzeug_id)zf[b.fahrzeug_id]=(zf[b.fahrzeug_id]||0)+1;}}
+    return '<div class="fg"><select onchange="gvAuswahl(this.value)"><option value="">- alle Fahrzeuge mit Geraeten -</option>'+
+      (FAHRZEUGE||[]).map(function(f){return '<option value="'+escH(f.id)+'"'+(String(f.id)===String(GV_AUSWAHL)?' selected':'')+'>'+escH(f.kennzeichen)+' - '+escH(f.typ||'')+(zf[f.id]?' ('+zf[f.id]+')':'')+'</option>';}).join('')+
+      '</select></div>';
+  }
+  return '<div class="fg"><input id="gv-such" value="'+escH(GV_SUCHE)+'" placeholder="Nummer, Sticker, Bezeichnung oder Kategorie" oninput="gvSuche(this.value)"></div>';
+}
+function gvGeraet(id){
+  var l=GQ_GERAETE.concat(GQ_AUSGEMUSTERT);
+  for(var i=0;i<l.length;i++){if(String(l[i].id)===String(id))return l[i];}
+  return null;
+}
+// eine Zeile der Liste; zusatz = Text unter der Bezeichnung (ersetzt den Status)
+function gvZeile(g,zusatz){
+  var a=GQ_OFFEN[g.id];
+  var status=zusatz||(a
+    ?'<span style="color:var(--ws);font-weight:700">bei: '+escH(gqZielText(a))+'</span>'+
+      '<span style="color:var(--m)"> \u00B7 seit '+gqDatumZeit(a.ausgegeben_am)+'</span>'
+    :'<span style="color:var(--m)">in der Werkstatt</span>');
+  return '<div class="ri" '+tsAttr('gqOeffne(\''+g.id+'\')')+'>'+
+    '<div style="display:flex;justify-content:space-between;gap:10px;align-items:baseline">'+
+      '<div style="font-weight:600;font-size:14px">'+escH(g.bezeichnung)+'</div>'+
+      '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:11px;color:var(--m);white-space:nowrap">'+escH(g.inv_nr)+(g.sticker_code?' \u00B7 '+escH(g.sticker_code):'')+'</div>'+
+    '</div>'+
+    '<div style="font-size:12px;margin-top:3px">'+status+'</div>'+
+  '</div>';
+}
+function gvLeer(t){return '<div class="empty"><div class="et">'+t+'</div></div>';}
+function gvKopf(t){return '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:10px;letter-spacing:1px;text-transform:uppercase;color:var(--m);margin:14px 0 6px">'+t+'</div>';}
+function gvListeRender(){
+  var el=document.getElementById('gv-liste');
+  if(!el)return;
+  if(GV_MODUS==='person'||GV_MODUS==='fahrzeug'){gvZielListe(el);return;}
+  var q=gqNorm(GV_SUCHE);
+  var l=GQ_GERAETE.filter(function(g){
+    if(!q)return true;
+    return gqNorm(g.inv_nr).indexOf(q)>-1||gqNorm(g.sticker_code).indexOf(q)>-1||gqNorm(g.bezeichnung).indexOf(q)>-1||gqNorm(g.kategorie).indexOf(q)>-1;
+  });
+  el.innerHTML=l.length?l.map(function(g){return gvZeile(g);}).join(''):gvLeer(GQ_GERAETE.length?'Kein Treffer':'Noch keine Geraete angelegt');
+}
+// Modus Mitarbeiter/Fahrzeug: ohne Auswahl alle Halter gruppiert, mit Auswahl "hat gerade" + Verlauf
+function gvZielListe(el){
+  var person=GV_MODUS==='person';
+  var offen=[];
+  for(var k in GQ_OFFEN){if(Object.prototype.hasOwnProperty.call(GQ_OFFEN,k)){var a=GQ_OFFEN[k];if((a.ziel_typ==='fahrzeug')!==person)offen.push(a);}}
+  if(!GV_AUSWAHL){
+    var gruppen={},reihe=[];
+    offen.forEach(function(a){
+      var key=person?String(a.mitarbeiter_id||a.mitarbeiter_name||'?'):String(a.fahrzeug_id||a.fahrzeug_text||'?');
+      if(!gruppen[key]){gruppen[key]={name:person?(a.mitarbeiter_name||'Person ?'):(a.fahrzeug_text||'Fahrzeug ?'),l:[]};reihe.push(key);}
+      gruppen[key].l.push(a);
+    });
+    if(!reihe.length){el.innerHTML=gvLeer(person?'Gerade hat keine Person ein Geraet':'Gerade ist auf keinem Fahrzeug ein Geraet');return;}
+    reihe.sort(function(x,y){var a=gruppen[x].name.toLowerCase(),b=gruppen[y].name.toLowerCase();return a<b?-1:(a>b?1:0);});
+    el.innerHTML=reihe.map(function(key){
+      var gr=gruppen[key];
+      return gvKopf(escH(gr.name)+' ('+gr.l.length+')')+gr.l.map(function(a){
+        var g=gvGeraet(a.geraet_id);
+        return g?gvZeile(g,'<span style="color:var(--m)">seit '+gqDatumZeit(a.ausgegeben_am)+(a.notiz?' \u00B7 '+escH(a.notiz):'')+'</span>'):'';
+      }).join('');
+    }).join('');
+    return;
+  }
+  var meine=offen.filter(function(a){return String(person?a.mitarbeiter_id:a.fahrzeug_id)===String(GV_AUSWAHL);});
+  var h=gvKopf((person?'Hat gerade':'Ist gerade auf dem Fahrzeug')+' ('+meine.length+')');
+  h+=meine.length?meine.map(function(a){
+    var g=gvGeraet(a.geraet_id);
+    return g?gvZeile(g,'<span style="color:var(--m)">seit '+gqDatumZeit(a.ausgegeben_am)+(a.notiz?' \u00B7 '+escH(a.notiz):'')+'</span>'):'';
+  }).join(''):gvLeer(person?'Hat gerade kein Geraet':'Gerade kein Geraet auf diesem Fahrzeug');
+  h+=gvKopf(person?'Verlauf: zurueckgegeben (letzte '+GQ_PERSON_FRIST_TAGE+' Tage)':'Verlauf: zurueckgegeben')+'<div id="gv-verlauf"></div>';
+  el.innerHTML=h;
+  gvVerlaufLaden();
+}
+async function gvVerlaufLaden(){
+  var person=GV_MODUS==='person',id=GV_AUSWAHL,key=GV_MODUS+':'+id;
+  var ziel=document.getElementById('gv-verlauf');
+  if(!ziel||!id)return;
+  if(!GV_VERLAUF||GV_VERLAUF.key!==key){
+    ziel.innerHTML='<div style="font-size:12px;color:var(--m)">Verlauf wird geladen ...</div>';
+    var zeilen;
+    try{
+      zeilen=await gqHoleAlle('geraete_ausleihen',function(q){
+        return q.eq(person?'mitarbeiter_id':'fahrzeug_id',id).not('zurueck_am','is',null).order('ausgegeben_am',{ascending:false});
+      });
+    }catch(e){
+      console.error('Geraete: Verlauf nicht ladbar:',e);
+      ziel=document.getElementById('gv-verlauf');
+      if(ziel)ziel.innerHTML='<div style="font-size:12px;color:var(--r)">Verlauf konnte nicht geladen werden: '+escH(e.message)+'</div>';
+      return;
+    }
+    if(GV_MODUS+':'+GV_AUSWAHL!==key)return; // inzwischen anders ausgewaehlt
+    GV_VERLAUF={key:key,zeilen:zeilen};
+    ziel=document.getElementById('gv-verlauf');
+    if(!ziel)return;
+  }
+  var z=GV_VERLAUF.zeilen;
+  if(!z.length){ziel.innerHTML=gvLeer('Keine zurueckgegebenen Geraete');return;}
+  ziel.innerHTML=z.map(function(a){
+    var g=gvGeraet(a.geraet_id);
+    var zeit=gqDatumZeit(a.ausgegeben_am)+' bis '+gqDatumZeit(a.zurueck_am);
+    if(!g)return '<div class="ri" style="cursor:default"><div style="font-size:13px;color:var(--m)">(geloeschtes Geraet)</div><div style="font-size:12px;color:var(--m);margin-top:3px">'+zeit+'</div></div>';
+    return gvZeile(g,'<span style="color:var(--m)">'+zeit+(g.aktiv===false?' \u00B7 ausgemustert':'')+'</span>');
+  }).join('');
+}
+var _gvFrei=[];
+function gvStickerEntfernen(i){var st=_gvFrei[i];if(st)gqStickerEntfernen(st.code);}
+function gvStickerRender(){
+  var el=document.getElementById('gv-sticker');
+  if(!el)return;
+  var h='<div class="a-sec-title ws">Sticker-Vorrat</div>';
+  if(!GQ_STICKER_OK){
+    el.innerHTML=h+'<div style="font-size:13px;color:var(--m)">Der Sticker-Vorrat ist in dieser Datenbank noch nicht angelegt (SQL v43). Geraete und Ausleihen funktionieren trotzdem.</div>';
+    return;
+  }
+  var frei=gqStickerFrei();
+  var vergeben=GQ_STICKER.length-frei.length;
+  h+='<div style="font-size:14px;margin-bottom:10px"><b>'+GQ_STICKER.length+'</b> registriert \u00B7 <b>'+vergeben+'</b> vergeben \u00B7 <b>'+frei.length+'</b> frei</div>'+
+    '<div style="font-size:12px;color:var(--m);margin-bottom:10px">Neue Sticker einmal hintereinander einscannen. Vergeben wird ein Sticker mit "+ Neues Geraet mit Bosch-Sticker", durch Scannen eines freien Stickers oder unter Bearbeiten.</div>'+
+    '<div style="display:flex;gap:8px;flex-wrap:wrap">'+
+      '<button class="btn btn-p" '+tsAttr('gqScanStart({modus:\'serie\'})')+'>Sticker registrieren</button>'+
+      (frei.length?'<button class="btn" '+tsAttr('gvStickerUmschalten()')+'>'+(GV_STICKER_ZEIGEN?'Freie ausblenden':'Freie anzeigen')+'</button>':'')+
+    '</div>';
+  if(GV_STICKER_ZEIGEN&&frei.length){
+    _gvFrei=frei;
+    h+='<div style="margin-top:10px">'+frei.map(function(s,i){
+      return '<div class="ri" style="cursor:default;display:flex;justify-content:space-between;align-items:center;gap:10px">'+
+        '<div><div style="font-family:\'IBM Plex Mono\',monospace;font-size:13px">'+escH(s.code)+'</div>'+
+        '<div style="font-size:11px;color:var(--m)">registriert '+gqDatumZeit(s.registriert_am)+'</div></div>'+
+        '<button class="btn" style="color:var(--r)" '+tsAttr('gvStickerEntfernen('+i+')')+'>Entfernen</button></div>';
+    }).join('')+'</div>';
+  }
+  el.innerHTML=h;
+}
+
 // ---- Gescannten oder eingetippten Code verarbeiten ----
 function gqCodeGefunden(txt){
   if(GQ_NUR){gqNurCode(txt);return;}
   var code=gqCodeAusText(txt);
   if(!code){toast('Leerer Code','err');return;}
+  var art=gqCodeArt(txt);
   var g=gqFinde(code);
   if(g){
-    GQ_NEU_CODE='';
-    GQ_AKTIV_ID=g.id;
+    GQ_NEU_CODE='';GQ_NEU_STICKER='';GQ_NEU_OFFEN=false;
+    GQ_AKTIV_ID=g.id;GQ_BEARBEITEN=false;
     gqRender();
     gqZurKarte();
     return;
   }
   var ag=gqFinde(code,GQ_AUSGEMUSTERT);
   if(ag){
-    GQ_NEU_CODE='';GQ_AKTIV_ID=null;GQ_AUSG_ZEIGEN=true;
+    GQ_NEU_CODE='';GQ_NEU_STICKER='';GQ_NEU_OFFEN=false;GQ_AKTIV_ID=null;
     gqRender();
-    toast(ag.inv_nr+' ('+ag.bezeichnung+') ist ausgemustert - unten unter "Ausgemustert" wieder aktivieren oder loeschen','err');
-    var ae=document.getElementById('gq-ausg');
-    if(ae&&ae.scrollIntoView)ae.scrollIntoView({block:'start',behavior:'smooth'});
+    toast(ag.inv_nr+' ('+ag.bezeichnung+') ist ausgemustert - in der Geraeteverwaltung unter "Ausgemustert" wieder aktivieren oder loeschen','err');
     return;
   }
-  // unbekannt: als neues Geraet anbieten (z.B. vorgedruckte Etiketten von der Rolle)
-  GQ_AKTIV_ID=null;
-  GQ_NEU_CODE=code;
+  // unbekannt: neues Geraet anbieten - eigene Nummer ins Nummernfeld, alles andere als Sticker
+  GQ_AKTIV_ID=null;GQ_BEARBEITEN=false;
+  GQ_NEU_OFFEN=true;
+  if(art==='nummer'){GQ_NEU_CODE=code;GQ_NEU_STICKER='';}else{GQ_NEU_STICKER=code;GQ_NEU_CODE='';}
+  var zielOrt=art==='nummer'?'qr':'id';
+  if(GQ_ORT!==zielOrt){
+    // Code gehoert zum anderen System: in dessen Tab wechseln, Vorbelegung nach dem Neuaufbau uebernehmen
+    GQ_NEU_WARTET={ort:zielOrt,code:GQ_NEU_CODE,sticker:GQ_NEU_STICKER};
+    showTab(zielOrt==='id'?'gid':'geraete');
+    toast(zielOrt==='id'?'Bosch-ID-Sticker - noch keinem Geraet zugeordnet, Anlegen im Tab ID-Geraete':'Eigene Nummer - noch keinem Geraet zugeordnet, Anlegen im Tab QR-Geraete','info');
+    return;
+  }
   gqRender();
-  toast('Code "'+code+'" ist noch keinem Geraet zugeordnet','err');
-  var n=document.getElementById('gq-neu');
-  if(n&&n.scrollIntoView)n.scrollIntoView({block:'center',behavior:'smooth'});
-  var b=document.getElementById('gq-neu-bez');
-  if(b)setTimeout(function(){b.focus();},300);
+  if(art!=='nummer'&&gqStickerImVorrat(code))toast('Freier Bosch-ID-Sticker - neues Geraet anlegen','ok');
+  else toast('Code "'+code+'" ist noch keinem Geraet zugeordnet - hier anlegen','err');
+  gqNeuFokus();
 }
 
 // ---- Scanner (Kamera + jsQR, laeuft vollstaendig im Browser) ----
-function gqScanStart(){
+// opt (optional): {modus:'feld', feld:'<input-id>'} = Code in ein Feld schreiben,
+// {modus:'serie'} = Sticker hintereinander registrieren. Ohne opt: Geraet suchen.
+function gqScanStart(opt){
   if(_gqScan.aktiv)return;
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
-    toast('Kamera ist in diesem Browser nicht verfuegbar - Nummer in der Suche eintippen','err');
+    toast('Kamera ist in diesem Browser nicht verfuegbar - Nummer eintippen','err');
     return;
   }
+  _gqScan.modus=(opt&&opt.modus)||'';
+  _gqScan.feld=(opt&&opt.feld)||'';
+  _gqScan.serieGesehen={};_gqScan.serieZahl=0;_gqScan.dm=null;_gqScan.dmFehler=false;
   gqLadeSkript('jsqr.js',function(){return typeof jsQR==='function';},function(ok){
     if(!ok){toast('Scanner konnte nicht geladen werden (jsqr.js fehlt auf dem Server?)','err');return;}
-    gqScanOeffnen();
+    // zweiter Leser fuer Data-Matrix (Bosch-ID-Sticker); fehlt er, laeuft der QR-Scanner trotzdem
+    gqLadeSkript('zxing.js',function(){return typeof ZXing!=='undefined'&&!!ZXing.DataMatrixReader;},function(ok2){
+      if(!ok2)toast('Bosch-ID-Sticker koennen nicht gelesen werden (zxing.js fehlt auf dem Server) - nur QR-Codes','err');
+      gqScanOeffnen();
+    });
   });
 }
 function gqScanOeffnen(){
   var alt=document.getElementById('gq-scan');
   if(alt)alt.parentNode.removeChild(alt);
+  var serie=_gqScan.modus==='serie';
+  var titel=serie?'Sticker nacheinander in den Rahmen halten':((_gqScan.modus==='feld'||GQ_ORT==='id')?'Bosch-ID-Sticker in den Rahmen halten':'QR-Etikett in den Rahmen halten');
   var ov=document.createElement('div');
   ov.id='gq-scan';
   ov.style.cssText='position:fixed;left:0;top:0;right:0;bottom:0;z-index:99990;background:#000;display:flex;flex-direction:column;';
@@ -15186,12 +15656,15 @@ function gqScanOeffnen(){
     '<div style="position:relative;flex:1;min-height:0;overflow:hidden">'+
       '<video id="gq-video" playsinline muted autoplay style="width:100%;height:100%;object-fit:cover"></video>'+
       '<div style="position:absolute;left:50%;top:50%;width:62vmin;height:62vmin;margin:-31vmin 0 0 -31vmin;border:3px solid #fff;border-radius:16px;box-shadow:0 0 0 2000px rgba(0,0,0,.35)"></div>'+
-      '<div id="gq-scan-info" style="position:absolute;left:0;right:0;top:16px;text-align:center;color:#fff;font-family:\'IBM Plex Sans\',sans-serif;font-size:15px;font-weight:600;text-shadow:0 1px 3px #000">QR-Code in den Rahmen halten</div>'+
+      '<div id="gq-scan-info" style="position:absolute;left:0;right:0;top:16px;text-align:center;color:#fff;font-family:\'IBM Plex Sans\',sans-serif;font-size:15px;font-weight:600;text-shadow:0 1px 3px #000;padding:0 12px">'+titel+'</div>'+
+      (serie?'<div style="position:absolute;left:0;right:0;bottom:16px;text-align:center;color:#fff;font-family:\'IBM Plex Sans\',sans-serif;text-shadow:0 1px 3px #000;padding:0 12px">'+
+        '<div id="gq-scan-zahl" style="font-size:30px;font-weight:700">0 neu registriert</div>'+
+        '<div id="gq-scan-letzt" style="font-size:14px;margin-top:4px;min-height:18px"></div></div>':'')+
     '</div>'+
     '<div style="padding:12px;display:flex;gap:8px;background:#111">'+
-      '<input id="gq-scan-hand" placeholder="oder Nummer eintippen" style="flex:1;min-width:0;font-size:16px;padding:12px;border-radius:10px;border:1px solid #555;background:#222;color:#fff">'+
+      '<input id="gq-scan-hand" placeholder="'+(serie||_gqScan.modus==='feld'?'oder Sticker-Nummer eintippen':'oder Nummer eintippen')+'" style="flex:1;min-width:0;font-size:16px;padding:12px;border-radius:10px;border:1px solid #555;background:#222;color:#fff">'+
       '<button class="btn" style="padding:12px 16px" '+tsAttr('gqScanHand()')+'>OK</button>'+
-      '<button class="btn" style="padding:12px 16px" '+tsAttr('gqScanStop()')+'>Abbrechen</button>'+
+      '<button class="btn'+(serie?' btn-p':'')+'" style="padding:12px 16px" '+tsAttr('gqScanStop()')+'>'+(serie?'Fertig':'Abbrechen')+'</button>'+
     '</div>';
   document.body.appendChild(ov);
   _gqScan.aktiv=true;
@@ -15219,29 +15692,22 @@ function gqScanTick(){
   var jetzt=Date.now();
   if(jetzt-_gqScan.letzter>=140&&v.readyState>=2&&v.videoWidth>0){
     _gqScan.letzter=jetzt;
-    var c=_gqScan.canvas||(_gqScan.canvas=document.createElement('canvas'));
-    // auf hoechstens 720 Pixel Kantenlaenge verkleinern: reicht fuer Etiketten und bleibt fluessig
-    var f=Math.min(1,720/Math.max(v.videoWidth,v.videoHeight));
-    var w=Math.round(v.videoWidth*f),h=Math.round(v.videoHeight*f);
-    if(c.width!==w)c.width=w;
-    if(c.height!==h)c.height=h;
-    var ctx=c.getContext('2d',{willReadFrequently:true});
-    var treffer=null;
+    var treffer='';
     try{
-      ctx.drawImage(v,0,0,w,h);
-      var img=ctx.getImageData(0,0,w,h);
-      treffer=jsQR(img.data,w,h,{inversionAttempts:'dontInvert'});
+      treffer=gqLiesQR(v)||gqLiesDM(v);
     }catch(e){
       console.error('Geraete: Scan-Fehler',e);
       toast('Scanner-Fehler: '+e.message,'err');
       gqScanStop();
       return;
     }
-    if(treffer&&treffer.data){
-      if(navigator.vibrate)navigator.vibrate(60);
-      gqScanStop();
-      gqCodeGefunden(treffer.data);
-      return;
+    if(treffer){
+      if(_gqScan.modus==='serie'){gqSerieTreffer(treffer);}
+      else{
+        if(navigator.vibrate)navigator.vibrate(60);
+        gqScanFertig(treffer);
+        return;
+      }
     }
   }
   _gqScan.raf=requestAnimationFrame(gqScanTick);
@@ -15250,16 +15716,19 @@ function gqScanHand(){
   var el=document.getElementById('gq-scan-hand');
   var t=el?String(el.value||'').trim():'';
   if(!t){toast('Bitte eine Nummer eintippen','err');return;}
-  gqScanStop();
-  gqCodeGefunden(t);
+  if(_gqScan.modus==='serie'){el.value='';gqSerieTreffer(t,true);return;}
+  gqScanFertig(t);
 }
 function gqScanStop(){
+  var warSerie=_gqScan.modus==='serie'&&_gqScan.aktiv;
   _gqScan.aktiv=false;
   if(_gqScan.raf)cancelAnimationFrame(_gqScan.raf);
   _gqScan.raf=0;
   if(_gqScan.stream){_gqScan.stream.getTracks().forEach(function(t){t.stop();});_gqScan.stream=null;}
   var ov=document.getElementById('gq-scan');
   if(ov&&ov.parentNode)ov.parentNode.removeChild(ov);
+  _gqScan.modus='';_gqScan.feld='';
+  if(warSerie&&!GQ_NUR&&GQ_ORT==='id')gidRender();
 }
 
 // ---- Etiketten als PDF (A4, 3 x 8 Etiketten je Seite, QR 26 mm) ----
@@ -15888,8 +16357,8 @@ function gqNurRender(ok){
   var offen=!!gqAktiv();
   inh.innerHTML='<div id="gq-karte"></div>'+
     '<div id="gq-nur-idle" style="display:'+(offen?'none':'block')+';padding-top:8vh;text-align:center">'+
-      '<button class="btn btn-p" style="width:100%;justify-content:center;font-size:20px;padding:28px 16px" '+tsAttr('gqScanStart()')+'>QR-Code scannen</button>'+
-      '<div style="font-size:13px;color:var(--m);margin-top:14px;line-height:1.5">Geraet scannen, dann ausgeben oder zuruecknehmen.</div>'+
+      '<button class="btn btn-p" style="width:100%;justify-content:center;font-size:20px;padding:28px 16px" '+tsAttr('gqScanStart()')+'>Code scannen</button>'+
+      '<div style="font-size:13px;color:var(--m);margin-top:14px;line-height:1.5">Bosch-ID-Sticker oder KLEI-Etikett scannen, dann ausgeben oder zuruecknehmen.</div>'+
     '</div>';
   gqKarteRender();
   if(!offen)gqNurScan(1500);
