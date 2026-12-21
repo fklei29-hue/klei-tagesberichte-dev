@@ -54,6 +54,24 @@ body{background:var(--bg);color:var(--t);font-family:'IBM Plex Sans',sans-serif;
 .nz-eintrag{border-left:3px solid var(--sky);padding:4px 8px;margin-bottom:8px;font-size:12px;line-height:1.45;}
 .nz-eintrag.nz-neu{border-left-color:var(--g);background:var(--s3);}
 .nz-kopf{font-family:'IBM Plex Mono',monospace;font-size:9px;color:var(--m);}
+#mo-pdfv.ag-modus #pdfv-korr,#mo-pdfv.ag-modus #pdfv-drive,#mo-pdfv.ag-modus #pdfv-nz,#mo-pdfv.ag-modus #pdfv-laden,#mo-pdfv.ag-modus #pdfv-zu,#mo-pdfv.ag-modus #pdfv-notizen{display:none!important;}
+#pdfv-agab,#pdfv-agsig{display:none;}
+#mo-pdfv.ag-modus #pdfv-agab,#mo-pdfv.ag-modus #pdfv-agsig{display:inline-flex;}
+#mo-agsig{position:fixed;inset:0;z-index:10001;background:var(--bg);color:var(--t);overflow:auto;-webkit-overflow-scrolling:touch;display:none;padding:16px;padding-top:calc(16px + env(safe-area-inset-top));padding-bottom:calc(16px + env(safe-area-inset-bottom));}
+.ag-sig-box{max-width:820px;margin:0 auto;}
+.ag-sig-liste{max-height:24vh;overflow:auto;font-family:'IBM Plex Mono',monospace;font-size:11px;line-height:1.7;background:var(--s3);border:1px solid var(--b);border-radius:var(--rad);padding:6px 10px;}
+#ag-canvas{display:block;width:100%;height:240px;background:#fff;border:2px dashed var(--b);border-radius:8px;touch-action:none;cursor:crosshair;}
+.ag-werkzeug{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin:6px 0 10px;}
+.ag-werkzeug .fg{margin:0;flex:0 1 170px;}
+.ag-zeile{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;padding:7px 4px;border-bottom:1px solid var(--b);font-size:12px;}
+.ag-wahl{display:flex;align-items:center;gap:10px;flex:1;min-width:230px;cursor:pointer;margin:0;text-transform:none;letter-spacing:0;font-family:inherit;font-size:12px;color:var(--t);}
+.ag-wahl input{width:20px;height:20px;flex:none;margin:0;}
+.ag-haken{width:20px;text-align:center;color:var(--g);font-weight:700;flex:none;}
+.ag-dat{font-family:'IBM Plex Mono',monospace;font-size:11px;width:78px;flex:none;}
+.ag-wer{color:var(--c);font-weight:600;}
+.ag-st{font-size:10px;color:var(--m);min-width:150px;}
+.ag-fertig .ag-wer{font-weight:400;color:var(--m);}
+.ag-fuss{position:sticky;bottom:0;display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--s1);border-top:1px solid var(--b);padding:10px 4px;margin-top:6px;}
 #pdfv-seiten{flex:1;min-width:0;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;padding:10px;padding-bottom:calc(10px + env(safe-area-inset-bottom));}
 #pdfv-seiten canvas{display:block;margin:0 auto 12px;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.35);}
 .pdfv-meldung{color:#fff;text-align:center;font-size:14px;padding:40px 16px;}
@@ -1017,6 +1035,7 @@ body.bas-nach .content{padding-bottom:180px;}
     <div class="admin-tab act" id="atab-frei" ontouchstart="tsTap(event,this,function(){showAdminTab('frei')})" onclick="tsKlick(function(){showAdminTab('frei')})">Freigabe</div>
     <div class="admin-tab" id="atab-korr" ontouchstart="tsTap(event,this,function(){showAdminTab('korr')})" onclick="tsKlick(function(){showAdminTab('korr')})">Korrektur</div>
     <div class="admin-tab" id="atab-fgg" ontouchstart="tsTap(event,this,function(){showAdminTab('fgg')})" onclick="tsKlick(function(){showAdminTab('fgg')})">Freigegeben</div>
+    <div class="admin-tab" id="atab-ag" ontouchstart="tsTap(event,this,function(){showAdminTab('ag')})" onclick="tsKlick(function(){showAdminTab('ag')})">Auftraggeber</div>
     <div class="admin-tab" id="atab-bhz" ontouchstart="tsTap(event,this,function(){showAdminTab('bhz')})" onclick="tsKlick(function(){showAdminTab('bhz')})">Zeiten</div>
     <div class="admin-tab" id="atab-arch" ontouchstart="tsTap(event,this,function(){showAdminTab('arch')})" onclick="tsKlick(function(){showAdminTab('arch')})">Ordner</div>
     <div class="admin-tab" id="atab-ma" ontouchstart="tsTap(event,this,function(){showAdminTab('ma')})" onclick="tsKlick(function(){showAdminTab('ma')})">Mitarbeiter</div>
@@ -1040,6 +1059,7 @@ body.bas-nach .content{padding-bottom:180px;}
     <div class="admin-panel act" id="apanel-frei"></div>
     <div class="admin-panel" id="apanel-korr"></div>
     <div class="admin-panel" id="apanel-fgg"></div>
+    <div class="admin-panel" id="apanel-ag"></div>
     <div class="admin-panel" id="apanel-arch"></div>
     <div class="admin-panel" id="apanel-ma"></div>
     <div class="admin-panel" id="apanel-proj"></div>
@@ -1076,12 +1096,14 @@ body.bas-nach .content{padding-bottom:180px;}
     <div class="admin-tab pl-tab act" id="pltab-ber" ontouchstart="tsTap(event,this,function(){showPLTab('ber')})" onclick="tsKlick(function(){showPLTab('ber')})">Berichte</div>
     <div class="admin-tab pl-tab" id="pltab-proj" ontouchstart="tsTap(event,this,function(){showPLTab('proj')})" onclick="tsKlick(function(){showPLTab('proj')})">Nach Projekt</div>
     <div class="admin-tab pl-tab" id="pltab-offen" ontouchstart="tsTap(event,this,function(){showPLTab('offen')})" onclick="tsKlick(function(){showPLTab('offen')})">Offen</div>
+    <div class="admin-tab pl-tab" id="pltab-ag" ontouchstart="tsTap(event,this,function(){showPLTab('ag')})" onclick="tsKlick(function(){showPLTab('ag')})">Auftraggeber</div>
     <div class="admin-tab pl-tab" id="pltab-kalk" ontouchstart="tsTap(event,this,function(){showPLTab('kalk')})" onclick="tsKlick(function(){showPLTab('kalk')})">Kalkulation</div>
   </div>
   <div class="admin-content">
     <div class="admin-panel act" id="appanel-ber"></div>
     <div class="admin-panel" id="appanel-proj"></div>
     <div class="admin-panel" id="appanel-offen"></div>
+    <div class="admin-panel" id="appanel-ag"></div>
     <div class="admin-panel" id="appanel-kalk"></div>
   </div>
 </div>
@@ -1889,13 +1911,13 @@ function sigFreigabeNeu(){
 // Der Admin ist in drei Bereiche gegliedert. Die Tabs selbst (und ihre Render-Funktionen) sind unveraendert,
 // es wird nur gesteuert, welche Tabs im jeweiligen Bereich sichtbar sind.
 const ADMIN_BEREICHE=[
-  {key:'tb',name:'Tagesberichte',tabs:['frei','korr','fgg','arch','bhz','ber','abg','eint','exp']},
+  {key:'tb',name:'Tagesberichte',tabs:['frei','korr','fgg','ag','arch','bhz','ber','abg','eint','exp']},
   {key:'ctrl',name:'Controlling',tabs:['ausw','pfl','cock','ablauf','verg','ausl','kalk']},
   {key:'verw',name:'Verwaltung',tabs:['ma','proj','fz','email']}
 ];
 // Buchhaltung: Zeiten je Mitarbeiter (Einstieg), Freigabe je Bericht, Berichte-Ordner (seit 12.11.2026), Abgabe-Matrix und Export.
 // Der Export war bis 02.11.2026 nur im Admin erreichbar (Offene Punkte B, 29.10.).
-const ADMIN_TABS_BUCHHALTUNG=['bhz','frei','korr','fgg','arch','abg','exp'];
+const ADMIN_TABS_BUCHHALTUNG=['bhz','frei','korr','fgg','ag','arch','abg','exp'];
 let adminBereichAkt='tb';
 let _adminOpenTs=0;
 function adminBereichDef(key){
@@ -1968,6 +1990,7 @@ function showAdminTab(name){
   if(name==='frei')renderAdminFreigabe();
   if(name==='korr')renderAdminKorr();
   if(name==='fgg')renderAdminFgg();
+  if(name==='ag')agRender('apanel-ag');
   if(name==='arch')renderAdminArchiv();
   if(name==='ma')renderAdminMA();if(name==='proj')renderAdminProj();if(name==='fz')renderAdminFZ();
   if(name==='email')renderAdminEmail();if(name==='ber')renderAdminBer();if(name==='exp')renderAdminExp();
@@ -2022,7 +2045,7 @@ function pdfvOverlay(){
     '<button class="btn" id="pdfv-drive" style="display:none" '+tsAttr('pdfvDrive()')+'>Gesendetes PDF (mit Fotos)</button>'+
     '<button class="btn" id="pdfv-korr" style="display:none" '+tsAttr('bkOeffnen()')+'>Korrigieren</button>'+
     '<button class="btn" id="pdfv-nz" style="display:none" '+tsAttr('nzPanelUmschalten()')+'>Notizen</button>'+
-    '<button class="btn btn-p" '+tsAttr('pdfvSchliessen()')+'>Schliessen</button></div></div>'+
+    '<button class="btn btn-p" id="pdfv-zu" '+tsAttr('pdfvSchliessen()')+'>Schliessen</button></div></div>'+
     '<div id="pdfv-mitte"><div id="pdfv-notizen" style="display:none"></div><div id="pdfv-seiten"></div></div>';
   document.body.appendChild(mo);
   return mo;
@@ -9250,6 +9273,7 @@ function showPLTab(name){
   document.getElementById('pltab-'+name).classList.add('act');document.getElementById('appanel-'+name).classList.add('act');
   if(name==='ber')renderPLBer();if(name==='proj')renderPLProj();if(name==='offen')renderPLOffen();
   if(name==='kalk')renderKalkPanel('appanel-kalk');
+  if(name==='ag')agRender('appanel-ag');
 }
 
 async function renderPLBer(){
@@ -9434,7 +9458,7 @@ async function saveAndSendWS(){
   _sendeKorrektur=!!currentId;
   if(currentId){
     Object.assign(d,korrekturFelder());
-    const{error}=await sb.from(tblBerichte()).update(d).eq('id',currentId);
+    const{error}=await berichtSpeichernGeprueft(d,currentId,inhaltStand(reports.find(function(x){return x.id===currentId;})));
     if(error){toast('Fehler: '+error.message,'err');return;}
     await rueckfrageKorrigiert(currentId);
   }else{
@@ -9485,7 +9509,7 @@ async function saveAndSendAR(){
   _sendeKorrektur=!!currentId;
   if(currentId){
     Object.assign(d,korrekturFelder());
-    const{error}=await sb.from(tblBerichte()).update(d).eq('id',currentId);
+    const{error}=await berichtSpeichernGeprueft(d,currentId,inhaltStand(reports.find(function(x){return x.id===currentId;})));
     if(error){toast('Fehler: '+error.message,'err');return;}
     await rueckfrageKorrigiert(currentId);
   }else{
@@ -9584,7 +9608,7 @@ async function saveAndSendVA(){
   _sendeKorrektur=!!currentId;
   if(currentId){
     Object.assign(d,korrekturFelder());
-    const{error}=await sb.from(tblBerichte()).update(d).eq('id',currentId);
+    const{error}=await berichtSpeichernGeprueft(d,currentId,inhaltStand(reports.find(function(x){return x.id===currentId;})));
     if(error){toast('Fehler: '+error.message,'err');return;}
     await rueckfrageKorrigiert(currentId);
   }else{
@@ -11101,14 +11125,17 @@ async function generatePDF(report){
 
   // AENDERUNGEN NACH ABGABE (Buero-Korrektur, E8): eigene Seite am Ende, aus dem Protokoll der Datenbank
   const aendListe=await aenderungenLaden(report);
+  const agMs=report.ag_am?new Date(report.ag_am).getTime():0;
+  const aendNachAg=function(a){const t=new Date(a.geaendert_am).getTime();return !!(agMs&&!isNaN(t)&&t>agMs);};
   if(aendListe.length){
     doc.addPage();y=M;
     T('AENDERUNGEN NACH ABGABE',M,y+4,10,true,hCol);y+=8;
     T('Nachtraeglich im Buero geaendert. Die Werte oben im Bericht sind bereits die korrigierten.',M,y+2,8,false,C.grau);y+=8;
+    if(aendListe.some(aendNachAg)){T('Der Auftraggeber hat am '+agDatum(report.ag_am)+' unterschrieben. Spaetere Aenderungen sind markiert.',M,y,8,true,C.orange);y+=6;}
     LINE(M,y,W-M,y,hCol,0.5);y+=6;
     aendListe.forEach(function(a){
       needPage(14);
-      T(aendKopf(a),M,y,9,true,C.dunkel);y+=5;
+      T(aendKopf(a)+(aendNachAg(a)?' - nach Unterschrift des Auftraggebers':''),M,y,9,true,aendNachAg(a)?C.orange:C.dunkel);y+=5;
       if(a.grund){WP('Grund: '+a.grund,M+3,cw-3,8.5,C.grau,4.5);}
       aendZeilen(a.aenderungen).forEach(function(z){WP('- '+z,M+3,cw-3,8.5,C.dunkel,4.5);});
       y+=3;
@@ -11129,21 +11156,32 @@ async function generatePDF(report){
   }
   doc.setPage(pageCount);
   const sigY=270;
-  LINE(M,sigY,M+65,sigY,C.rahmen);LINE(W-M-65,sigY,W-M,sigY,C.rahmen);
+  // Mit Auftraggeber-Unterschrift (v45): drei Felder - Mitarbeiter | Auftraggeber | Bauleiter. Sonst wie bisher zwei.
+  const sigAG=(report.ag_sig&&String(report.ag_sig).length>100)?report.ag_sig:null;
+  const bw=sigAG?55:65,xAG=M+bw+(cw-3*bw)/2,xBL=W-M-bw;
+  const iw=sigAG?52:60,ih=sigAG?13:15;
+  const sigBild=async function(src,x,yy,w,h,was){
+    try{const im=new Image();im.src=src;await new Promise(r=>{im.onload=r;setTimeout(r,500);});doc.addImage(src,'PNG',x,yy,w,h);}
+    catch(e){console.error('Unterschrift '+was+' nicht ins PDF uebernommen',e);toast('Unterschrift '+was+' fehlt im PDF','err');}
+  };
+  LINE(M,sigY,M+bw,sigY,C.rahmen);LINE(xBL,sigY,W-M,sigY,C.rahmen);
+  if(sigAG)LINE(xAG,sigY,xAG+bw,sigY,C.rahmen);
   doc.setFont('helvetica','normal');doc.setFontSize(7);doc.setTextColor(...C.hellgrau);
-  doc.text('Unterschrift Mitarbeiter',M,sigY+4);doc.text('Unterschrift Bauleiter',W-M-65,sigY+4);
+  doc.text('Unterschrift Mitarbeiter',M,sigY+4);doc.text('Unterschrift Bauleiter',xBL,sigY+4);
+  if(sigAG){
+    doc.text('Unterschrift Auftraggeber',xAG,sigY+4);
+    doc.setTextColor(...C.grau);
+    doc.text(doc.splitTextToSize(clean((report.ag_name||'')+(report.ag_am?', '+agDatum(report.ag_am):'')),bw)[0]||'',xAG,sigY+7.5);
+  }
   // Linke Seite: Unterschrift des Mitarbeiters (Berichts-Ersteller).
   // Im Freigabe-/Abnahme-Kontext (sigStrict) KEIN Fallback auf die eigene Unterschrift,
   // damit nicht versehentlich die Bauleiter-/Buchhaltungs-Unterschrift links landet.
   const sigMA=report.sigStrict?(report.sig_mitarbeiter||null):(report.sig_mitarbeiter||report.unterschrift_mitarbeiter||unterschriftData||currentUser?.unterschrift_data||null);
-  if(sigMA&&sigMA.length>100){
-    try{const im=new Image();im.src=sigMA;await new Promise(r=>{im.onload=r;setTimeout(r,500);});doc.addImage(sigMA,'PNG',M,sigY-17,60,15);}catch(e){console.error('Unterschrift Mitarbeiter nicht ins PDF uebernommen',e);toast('Unterschrift Mitarbeiter fehlt im PDF','err');}
-  }
-  // Rechte Seite: Unterschrift Bauleiter/Freigabe — nur wenn vorhanden.
+  if(sigMA&&sigMA.length>100)await sigBild(sigMA,M,sigY-2-ih,iw,ih,'Mitarbeiter');
+  if(sigAG)await sigBild(sigAG,xAG,sigY-17,50,15,'Auftraggeber');
+  // Rechte Seite: Unterschrift Bauleiter/Freigabe - nur wenn vorhanden.
   const sigBL=report.sig_bauleiter||report.abgenommen_sig||null;
-  if(sigBL&&sigBL.length>100){
-    try{const im2=new Image();im2.src=sigBL;await new Promise(r=>{im2.onload=r;setTimeout(r,500);});doc.addImage(sigBL,'PNG',W-M-65,sigY-17,60,15);}catch(e){console.error('Unterschrift Bauleiter nicht ins PDF uebernommen',e);toast('Unterschrift Bauleiter fehlt im PDF','err');}
-  }
+  if(sigBL&&sigBL.length>100)await sigBild(sigBL,xBL,sigY-2-ih,iw,ih,'Bauleiter');
   return doc;
 }
 
@@ -16061,9 +16099,8 @@ async function bkSpeichern(){
   const gEl=document.getElementById('bk-grund');
   const grund=String(gEl?gEl.value:'').trim();
   diff.korrektur_grund=grund||null;
-  const r=await sb.from(tblBerichte()).update(diff).eq('id',_bk.orig.id).select('id');
-  if(r.error){toast('Korrektur nicht gespeichert: '+r.error.message,'err');return;}
-  if(!r.data||!r.data.length){toast('Korrektur nicht gespeichert (keine Berechtigung oder Bericht geloescht)','err');return;}
+  const r=await berichtSpeichernGeprueft(diff,_bk.orig.id,inhaltStand(_bk.orig));
+  if(r.error){toast('Korrektur '+r.error.message,'err');return;}
   const n=Object.keys(diff).length-1;
   bkSchliessen();
   toast('Korrektur gespeichert ('+n+' Feld'+(n===1?'':'er')+') - steht im PDF','ok');
@@ -16075,6 +16112,247 @@ async function bkSpeichern(){
   if(aktiv('apanel-arch')&&typeof archLaden==='function')archLaden();
   if(aktiv('apanel-ber')&&document.getElementById('ber-list')&&_berIds.length)filterBer();
 }
+// ══════ SCHUTZ VOR GLEICHZEITIGEM BEARBEITEN (v45, 21.12.2026) ══════
+// Jede inhaltliche Aenderung erhoeht in der Datenbank berichte.inhalt_version (Trigger berichte_version, SQL v45).
+// Gespeichert wird nur, wenn der Stand noch derselbe ist wie beim Oeffnen - sonst wuerde eine Aenderung eines
+// Kollegen still ueberschrieben. Abnahme, Freigabe, Versand und Unterschriften zaehlen nicht als Aenderung.
+// Ohne SQL v45 (Spalte fehlt) wird wie bisher ohne Pruefung gespeichert.
+function inhaltStand(b){return (b&&b.inhalt_version!==undefined&&b.inhalt_version!==null)?b.inhalt_version:null;}
+async function berichtSpeichernGeprueft(daten,id,stand){
+  const d=Object.assign({},daten);
+  const pruefen=stand!==null&&stand!==undefined;
+  if(pruefen&&currentUser)d.inhalt_geaendert_von=currentUser.name;
+  let q=sb.from(tblBerichte()).update(d).eq('id',id);
+  if(pruefen)q=q.eq('inhalt_version',stand);
+  const r=await q.select(pruefen?'id,inhalt_version':'id');
+  if(r.error)return {error:r.error};
+  if(r.data&&r.data.length)return {error:null,data:r.data[0]};
+  return {error:{message:await inhaltKonfliktText(id,stand)}};
+}
+// Warum hat das Speichern keine Zeile getroffen? Stand geaendert, Bericht weg oder keine Berechtigung.
+async function inhaltKonfliktText(id,stand){
+  const pruefen=stand!==null&&stand!==undefined;
+  const r=await sb.from(tblBerichte()).select(pruefen?'id,inhalt_version,inhalt_geaendert_von,inhalt_geaendert_am':'id').eq('id',id).maybeSingle();
+  if(r.error){console.error('Bearbeitungsschutz: Stand nicht pruefbar',r.error);return 'nicht gespeichert, Stand nicht pruefbar: '+r.error.message;}
+  if(!r.data)return 'nicht gespeichert - der Bericht ist nicht mehr vorhanden';
+  if(pruefen&&r.data.inhalt_version!==stand){
+    const b=r.data;
+    const txt='Der Bericht wurde inzwischen geaendert'+(b.inhalt_geaendert_von?' von '+b.inhalt_geaendert_von:'')+
+      (b.inhalt_geaendert_am?' ('+agDatum(b.inhalt_geaendert_am)+' '+agUhr(b.inhalt_geaendert_am)+')':'')+'.\n\n'+
+      'Deine Aenderungen wurden NICHT gespeichert, damit nichts ueberschrieben wird. Bitte den Bericht schliessen, neu oeffnen und die Aenderung noch einmal eintragen.';
+    alert(txt);
+    return 'nicht gespeichert - der Bericht wurde inzwischen von '+(b.inhalt_geaendert_von||'jemand anderem')+' geaendert';
+  }
+  return 'nicht gespeichert (keine Berechtigung)';
+}
+
+// ══════ AUFTRAGGEBER-UNTERSCHRIFT (v45, 21.12.2026) ══════
+// Der Auftraggeber zeichnet Tagesberichte digital gegen - meist im Buero am Projektende, selten auf der Baustelle.
+// Bauleiter, Buchhaltung oder Admin waehlen Berichte eines Projekts (alle offenen, Zeitraum oder einzeln) und geben
+// das Geraet dem Auftraggeber: er sieht nur die PDFs (letzter Stand, ohne Notizen und Menues), traegt seinen Namen
+// ein und unterschreibt einmal fuer alle. Gespeichert je Bericht in ag_sig, ag_name, ag_am, ag_von (SQL v45).
+// Im PDF steht die Unterschrift unten neben der des Mitarbeiters. Spaetere Korrekturen kommen wie bisher auf die
+// Seite "Aenderungen nach Abgabe" und sind dort als "nach Unterschrift des Auftraggebers" markiert; die Unterschrift bleibt.
+var _ag={pid:'',liste:[],wahl:{},ids:null,punkte:0,canvas:null,zeichnen:false,laeuft:false,lauf:0,von:'',bis:''};
+function agRolle(){return (typeof masterEchteRolle!=='undefined'&&masterEchteRolle)||(currentUser&&currentUser.rolle)||'';}
+function agDarf(){const r=agRolle();return r==='projektleiter'||r==='verwaltung'||r==='admin';}
+function agZ(n){return (n<10?'0':'')+n;}
+function agDatum(ts){const d=new Date(ts);if(!ts||isNaN(d.getTime()))return '';return agZ(d.getDate())+'.'+agZ(d.getMonth()+1)+'.'+d.getFullYear();}
+function agUhr(ts){const d=new Date(ts);if(!ts||isNaN(d.getTime()))return '';return agZ(d.getHours())+':'+agZ(d.getMinutes());}
+function agProjekte(){return ((PROJEKTE_ALLE&&PROJEKTE_ALLE.length)?PROJEKTE_ALLE:PROJEKTE)||[];}
+function agRender(panelId){
+  const el=document.getElementById(panelId);if(!el)return;
+  if(!agDarf()){el.innerHTML='<div class="a-sec" style="font-size:12px;color:var(--m)">Nur Bauleiter, Buchhaltung und Admin.</div>';return;}
+  el.innerHTML='<div class="a-sec"><div class="a-sec-title earth">Auftraggeber unterschreiben lassen</div>'+
+    '<div style="font-size:11px;color:var(--m);line-height:1.5;margin-bottom:10px">Berichte eines Projekts auswaehlen und das Geraet dem Auftraggeber geben. Er sieht nur die Berichte als PDF (letzter Stand, ohne Notizen) und unterschreibt einmal fuer alle ausgewaehlten. Die Unterschrift steht danach in jedem dieser PDFs unten neben der des Mitarbeiters.</div>'+
+    '<div class="row"><div class="fg"><label>Projekt</label><select id="ag-proj" onchange="agProjektWahl(this.value)"><option value="">Projekt waehlen ...</option>'+
+    agProjekte().map(function(p){return '<option value="'+_dfEsc(String(p.id))+'"'+(String(p.id)===String(_ag.pid)?' selected':'')+'>'+_dfEsc((p.nr||'')+' - '+(p.name||''))+(p.aktiv===false?' (archiviert)':'')+'</option>';}).join('')+
+    '</select></div></div><div id="ag-liste"></div></div>';
+  if(_ag.pid)agProjektWahl(_ag.pid,true);
+}
+async function agProjektWahl(pid,behalten){
+  if(String(pid||'')!==String(_ag.pid)||!behalten){_ag.wahl={};}
+  _ag.pid=pid||'';
+  const l=document.getElementById('ag-liste');if(!l)return;
+  if(!pid){_ag.liste=[];l.innerHTML='';return;}
+  l.innerHTML='<div class="spin"></div>';
+  const lauf=++_ag.lauf;
+  try{
+    const alle=[];
+    for(let von=0;;von+=1000){
+      const r=await sb.from(tblBerichte()).select('id,datum,mitarbeiter_name,rolle,projekt_id,bh_freigegeben,ag_name,ag_am,ag_von')
+        .eq('projekt_id',pid).order('datum',{ascending:true}).order('id',{ascending:true}).range(von,von+999);
+      if(r.error)throw new Error(r.error.message);
+      Array.prototype.push.apply(alle,r.data||[]);
+      if(!r.data||r.data.length<1000)break;
+    }
+    if(lauf!==_ag.lauf)return;
+    _ag.liste=alle;
+    Object.keys(_ag.wahl).forEach(function(id){if(!alle.some(function(b){return String(b.id)===id&&!b.ag_am;}))delete _ag.wahl[id];});
+    agListe();
+  }catch(e){
+    if(lauf!==_ag.lauf)return;
+    console.error('Auftraggeber: Berichte nicht ladbar',e);
+    l.innerHTML='<div style="color:var(--r);font-size:12px;padding:8px">Berichte nicht ladbar: '+_dfEsc(e.message||String(e))+(/ag_/.test(String(e.message))?'<br>Ist SQL v45 eingespielt?':'')+'</div>';
+    toast('Berichte nicht ladbar: '+(e.message||String(e)),'err');
+  }
+}
+function agRolleKurz(r){return r==='va'?'VA':(r==='ws'?'WS':'AR');}
+function agListe(){
+  const l=document.getElementById('ag-liste');if(!l)return;
+  const L=_ag.liste,admin=agRolle()==='admin';
+  if(!L.length){l.innerHTML='<div style="color:var(--m);font-size:12px;padding:8px">Keine Berichte zu diesem Projekt.</div>';return;}
+  const offen=L.filter(function(b){return !b.ag_am;}).length;
+  let h='<div class="ag-werkzeug">'+
+    '<button class="btn btn-sky" '+tsAttr('agAlleOffen()')+'>Alle offenen ('+offen+')</button>'+
+    '<div class="fg"><label>Von</label><input type="date" id="ag-von" value="'+_dfEsc(_ag.von)+'" onchange="_ag.von=this.value"></div>'+
+    '<div class="fg"><label>Bis</label><input type="date" id="ag-bis" value="'+_dfEsc(_ag.bis)+'" onchange="_ag.bis=this.value"></div>'+
+    '<button class="btn" '+tsAttr('agZeitraum()')+'>Zeitraum waehlen</button>'+
+    '<button class="btn" '+tsAttr('agKeine()')+'>Keine</button></div>';
+  h+=L.map(function(b){
+    const id=_dfEsc(String(b.id)),fertig=!!b.ag_am;
+    return '<div class="ag-zeile'+(fertig?' ag-fertig':'')+'">'+
+      '<label class="ag-wahl">'+(fertig?'<span class="ag-haken">&#10003;</span>':'<input type="checkbox" id="ag-cb-'+id+'"'+(_ag.wahl[String(b.id)]?' checked':'')+' onchange="agWahl(\''+id+'\',this.checked)">')+
+      '<span class="ag-dat">'+_dfEsc(fmtD(b.datum))+'</span><span class="ag-wer">'+_dfEsc(b.mitarbeiter_name||'--')+' ('+agRolleKurz(b.rolle)+')</span></label>'+
+      '<span class="ag-st">'+(fertig?'unterschrieben: '+_dfEsc(b.ag_name||'--')+', '+agDatum(b.ag_am):(b.bh_freigegeben?'freigegeben':'<span style="color:var(--o)">noch nicht freigegeben</span>'))+'</span>'+
+      '<button class="btn" style="font-size:10px;padding:4px 8px" '+tsAttr('agAnsehen(\''+id+'\')')+'>Ansehen</button>'+
+      (fertig&&admin?'<button class="btn btn-r" style="font-size:10px;padding:4px 8px" '+tsAttr('agEntfernen(\''+id+'\')')+'>Unterschrift entfernen</button>':'')+
+      '</div>';
+  }).join('');
+  h+='<div class="ag-fuss" id="ag-fuss"></div>';
+  l.innerHTML=h;
+  agFuss();
+}
+function agAuswahl(){return _ag.liste.filter(function(b){return _ag.wahl[String(b.id)]&&!b.ag_am;});}
+function agFuss(){
+  const f=document.getElementById('ag-fuss');if(!f)return;
+  const w=agAuswahl(),nf=w.filter(function(b){return !b.bh_freigegeben;}).length;
+  f.innerHTML='<div style="flex:1;font-size:12px">'+w.length+' ausgewaehlt'+(nf?' &middot; <span style="color:var(--o)">'+nf+' davon noch nicht freigegeben</span>':'')+'</div>'+
+    '<button class="btn btn-p" id="ag-start"'+(w.length?'':' disabled')+' '+tsAttr('agKioskStart()')+'>Dem Auftraggeber zeigen'+(w.length?' ('+w.length+')':'')+'</button>';
+}
+function agWahl(id,an){if(an)_ag.wahl[String(id)]=1;else delete _ag.wahl[String(id)];agFuss();}
+function agAlleOffen(){_ag.wahl={};_ag.liste.forEach(function(b){if(!b.ag_am)_ag.wahl[String(b.id)]=1;});agListe();}
+function agKeine(){_ag.wahl={};agListe();}
+function agZeitraum(){
+  const v=document.getElementById('ag-von'),b=document.getElementById('ag-bis');
+  _ag.von=v?v.value:'';_ag.bis=b?b.value:'';
+  if(!_ag.von&&!_ag.bis){toast('Bitte Von und/oder Bis eintragen','info');return;}
+  _ag.wahl={};
+  _ag.liste.forEach(function(x){const d=String(x.datum||'').slice(0,10);if(!x.ag_am&&(!_ag.von||d>=_ag.von)&&(!_ag.bis||d<=_ag.bis))_ag.wahl[String(x.id)]=1;});
+  agListe();
+  if(!agAuswahl().length)toast('Keine offenen Berichte in diesem Zeitraum','info');
+}
+function agAnsehen(id){pdfAnsehen(id,_ag.liste.map(function(b){return String(b.id);}));}
+async function agEntfernen(id){
+  if(agRolle()!=='admin'){toast('Nur der Admin kann eine Unterschrift entfernen','err');return;}
+  if(!confirm('Unterschrift des Auftraggebers von diesem Bericht entfernen?'))return;
+  const r=await sb.from(tblBerichte()).update({ag_sig:null,ag_name:null,ag_am:null,ag_von:null}).eq('id',id).select('id');
+  if(r.error){toast('Nicht entfernt: '+r.error.message,'err');return;}
+  if(!r.data||!r.data.length){toast('Nicht entfernt (keine Berechtigung)','err');return;}
+  toast('Unterschrift entfernt','info');
+  agProjektWahl(_ag.pid,true);
+}
+// ---- Ansicht fuer den Auftraggeber: die normale PDF-Ansicht ohne Notizen, Korrektur, Herunterladen, Drive ----
+function agKioskStart(){
+  const w=agAuswahl();
+  if(!w.length){toast('Bitte zuerst Berichte auswaehlen','info');return;}
+  const nf=w.filter(function(b){return !b.bh_freigegeben;}).length;
+  if(nf&&!confirm(nf+' der ausgewaehlten Berichte '+(nf===1?'ist':'sind')+' noch nicht freigegeben. Trotzdem dem Auftraggeber zeigen?'))return;
+  _ag.ids=w.map(function(b){return String(b.id);});
+  _pdfv.ag=true;
+  const mo=pdfvOverlay();
+  mo.classList.add('ag-modus');
+  let k=document.getElementById('pdfv-agsig');
+  if(!k){
+    const box=mo.querySelector('.pdfv-knoepfe');
+    const ab=document.createElement('button');ab.className='btn';ab.id='pdfv-agab';ab.textContent='Abbrechen';
+    ab.setAttribute('ontouchstart','tsTap(event,this,function(){agKioskEnde(true)})');ab.setAttribute('onclick','tsKlick(function(){agKioskEnde(true)})');
+    k=document.createElement('button');k.className='btn btn-p';k.id='pdfv-agsig';
+    k.setAttribute('ontouchstart','tsTap(event,this,function(){agSigOeffnen()})');k.setAttribute('onclick','tsKlick(function(){agSigOeffnen()})');
+    box.appendChild(ab);box.appendChild(k);
+  }
+  k.textContent='Zur Unterschrift ('+_ag.ids.length+')';
+  pdfAnsehen(_ag.ids[0],_ag.ids);
+}
+function agKioskEnde(fragen){
+  if(fragen&&!confirm('Unterschrift abbrechen? Es wird nichts gespeichert.'))return;
+  const s=document.getElementById('mo-agsig');if(s){s.style.display='none';s.innerHTML='';}
+  const mo=document.getElementById('mo-pdfv');if(mo)mo.classList.remove('ag-modus');
+  pdfvSchliessen();
+  _pdfv.ag=false;_ag.ids=null;_ag.canvas=null;_ag.punkte=0;
+}
+function agSigOeffnen(){
+  if(!_ag.ids||!_ag.ids.length)return;
+  let s=document.getElementById('mo-agsig');
+  if(!s){s=document.createElement('div');s.id='mo-agsig';document.body.appendChild(s);}
+  const p=agProjekte().find(function(x){return String(x.id)===String(_ag.pid);});
+  const ber=_ag.ids.map(function(id){return _ag.liste.find(function(b){return String(b.id)===id;});}).filter(Boolean);
+  s.innerHTML='<div class="ag-sig-box">'+
+    '<div style="font-size:20px;font-weight:700;color:var(--c);margin-bottom:4px">Unterschrift Auftraggeber</div>'+
+    '<div style="font-size:13px;margin-bottom:12px">'+(p?_dfEsc((p.nr||'')+' - '+(p.name||'')):'')+'</div>'+
+    '<div style="font-size:13px;line-height:1.5;margin-bottom:8px">Mit meiner Unterschrift bestaetige ich die folgenden <b>'+ber.length+' Tagesbericht'+(ber.length===1?'':'e')+'</b>, die ich zuvor angesehen habe:</div>'+
+    '<div class="ag-sig-liste">'+ber.map(function(b){return '<div>'+_dfEsc(fmtD(b.datum))+' &middot; '+_dfEsc(b.mitarbeiter_name||'--')+' ('+agRolleKurz(b.rolle)+')</div>';}).join('')+'</div>'+
+    '<div class="fg" style="margin-top:14px"><label>Name (in Druckbuchstaben)</label><input id="ag-name" autocomplete="off" maxlength="120" placeholder="Vor- und Nachname"></div>'+
+    '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px"><label style="font-size:11px;color:var(--m)">Hier unterschreiben (Finger oder Stift)</label>'+
+    '<button class="btn" style="font-size:11px;padding:4px 10px" '+tsAttr('agSigLeeren()')+'>Neu</button></div>'+
+    '<canvas id="ag-canvas" width="1000" height="300"></canvas>'+
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">'+
+    '<button class="btn btn-p" id="ag-ok" style="min-height:48px;font-size:14px;padding:10px 22px" '+tsAttr('agUnterschreiben()')+'>Unterschreiben</button>'+
+    '<button class="btn" style="min-height:48px" '+tsAttr('agSigZurueck()')+'>Zurueck zu den Berichten</button>'+
+    '<button class="btn" style="min-height:48px" '+tsAttr('agKioskEnde(true)')+'>Abbrechen</button></div></div>';
+  s.style.display='block';s.scrollTop=0;
+  agCanvasInit();
+}
+function agSigZurueck(){const s=document.getElementById('mo-agsig');if(s){s.style.display='none';s.innerHTML='';}_ag.canvas=null;_ag.punkte=0;}
+function agCanvasInit(){
+  const c=document.getElementById('ag-canvas');if(!c)return;
+  _ag.canvas=c;_ag.punkte=0;_ag.zeichnen=false;
+  const hoehe=function(){if(c.clientWidth)c.style.height=Math.round(c.clientWidth*0.3)+'px';};
+  hoehe();setTimeout(hoehe,60);
+  const ctx=c.getContext('2d');
+  ctx.strokeStyle='#14213d';ctx.lineWidth=5;ctx.lineCap='round';ctx.lineJoin='round';
+  const pos=function(e){const r=c.getBoundingClientRect();return {x:(e.clientX-r.left)*c.width/r.width,y:(e.clientY-r.top)*c.height/r.height};};
+  c.onpointerdown=function(e){
+    e.preventDefault();_ag.zeichnen=true;
+    if(c.setPointerCapture){try{c.setPointerCapture(e.pointerId);}catch(x){console.error('Unterschrift: Stift nicht festgehalten',x);}}
+    const p=pos(e);ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(p.x+0.1,p.y+0.1);ctx.stroke();_ag.punkte++;
+  };
+  c.onpointermove=function(e){if(!_ag.zeichnen)return;e.preventDefault();const p=pos(e);ctx.lineTo(p.x,p.y);ctx.stroke();_ag.punkte++;};
+  c.onpointerup=c.onpointercancel=function(e){e.preventDefault();_ag.zeichnen=false;};
+}
+function agSigLeeren(){const c=_ag.canvas;if(c)c.getContext('2d').clearRect(0,0,c.width,c.height);_ag.punkte=0;}
+async function agUnterschreiben(){
+  if(_ag.laeuft||!_ag.ids)return;
+  const nEl=document.getElementById('ag-name'),name=String(nEl?nEl.value:'').trim();
+  if(name.length<3){toast('Bitte den Namen eintragen','err');if(nEl)nEl.focus();return;}
+  if(!_ag.canvas||_ag.punkte<10){toast('Bitte im weissen Feld unterschreiben','err');return;}
+  const daten={ag_sig:_ag.canvas.toDataURL('image/png'),ag_name:name,ag_am:new Date().toISOString(),ag_von:currentUser?currentUser.name:null};
+  const ok=document.getElementById('ag-ok');
+  _ag.laeuft=true;if(ok)ok.disabled=true;
+  const ids=_ag.ids.slice();let fertig=0;
+  try{
+    for(let i=0;i<ids.length;i+=200){
+      // nur Berichte ohne Auftraggeber-Unterschrift - eine vorhandene wird nie ueberschrieben
+      const r=await sb.from(tblBerichte()).update(daten).in('id',ids.slice(i,i+200)).is('ag_am',null).select('id');
+      if(r.error)throw new Error(r.error.message);
+      fertig+=(r.data||[]).length;
+    }
+  }catch(e){
+    console.error('Auftraggeber-Unterschrift nicht gespeichert',e);
+    _ag.laeuft=false;if(ok)ok.disabled=false;
+    toast((fertig?fertig+' Berichte unterschrieben, Rest ':'Unterschrift ')+'nicht gespeichert: '+(e.message||String(e)),'err');
+    if(fertig){agKioskEnde(false);agProjektWahl(_ag.pid,true);}
+    return;
+  }
+  _ag.laeuft=false;
+  agKioskEnde(false);
+  const rest=ids.length-fertig;
+  if(rest)toast(fertig+' unterschrieben, '+rest+' nicht (schon unterschrieben oder keine Berechtigung)','err');
+  else toast(fertig+' Bericht'+(fertig===1?'':'e')+' unterschrieben - steht jetzt im PDF','ok');
+  _ag.wahl={};
+  agProjektWahl(_ag.pid,true);
+}
+
 // ══════ NOTIZEN AN BERICHTEN (v38, 18.12.2026; v44, 20.12.2026: neben dem Bericht, laufender Abgleich) ══════
 // Nur Buero intern: Bauleiter (Rolle projektleiter), Verwaltung, Admin lesen und schreiben (Tabelle bericht_notizen,
 // Rechte in der Datenbank). Der Verfasser sieht sie nicht. In allen Listen markiert ein Zeichen "Notiz (n)" Berichte
@@ -16212,7 +16490,7 @@ function nzPanelVorbereiten(){
   _nz.abruf++;_nz.id=null;_nz.liste=[];_nz.bekannt=null;_nz.zeit=null;_nz.gestoert=false;
   p.innerHTML='';
   if(kb){kb.style.display='none';kb.disabled=false;}
-  const neben=notizDarf()&&nzBreit()&&nzIstOffen();
+  const neben=!_pdfv.ag&&notizDarf()&&nzBreit()&&nzIstOffen();
   p.style.display=neben?'block':'none';
   if(neben)p.innerHTML='<div style="font-size:11px;color:var(--m)">Notizen werden geladen ...</div>';
 }
@@ -16225,7 +16503,7 @@ function nzPanelUmschalten(){
 async function nzPanelLaden(d){
   const p=document.getElementById('pdfv-notizen'),kb=document.getElementById('pdfv-nz');
   if(!p)return;
-  if(!notizDarf()||!d||!d.id){p.style.display='none';p.innerHTML='';if(kb)kb.style.display='none';return;}
+  if(_pdfv.ag||!notizDarf()||!d||!d.id){p.style.display='none';p.innerHTML='';if(kb)kb.style.display='none';return;}
   _nz.id=String(d.id);
   await nzHolen(d);
 }
@@ -16346,6 +16624,7 @@ async function fremdBearbeiten(id){
   if(r.error){toast('Bericht nicht ladbar: '+r.error.message,'err');return;}
   if(!r.data){toast('Bericht nicht mehr vorhanden','err');return;}
   const b=r.data;
+  if(b.ag_am&&!confirm('Dieser Bericht ist vom Auftraggeber unterschrieben ('+(b.ag_name||'--')+', '+agDatum(b.ag_am)+').\n\nAenderungen kommen im PDF auf die Seite "Aenderungen nach Abgabe" und sind dort als nach der Unterschrift markiert. Die Unterschrift bleibt. Trotzdem bearbeiten?'))return;
   const rolle=b.rolle==='va'?'vorarbeiter':(b.rolle==='ws'?'werkstatt':'arbeiter');
   const tabEl=document.querySelector('.admin-tab.act');
   _fremd={orig:b,rolleVorher:currentUser.rolle,tab:tabEl?tabEl.id.replace('atab-',''):'frei',db:dbxOffen()};
@@ -16394,9 +16673,8 @@ async function fremdSpeichern(d){
   if(!Object.keys(diff).length){toast('Keine Aenderung - nichts gespeichert','info');return;}
   if(!confirm('Korrektur am Bericht von '+(o.mitarbeiter_name||'--')+' vom '+fmtD(o.datum)+' speichern?\n\nEs wird nichts versendet. Abnahme und Freigabe bleiben bestehen. Die Aenderung wird mit deinem Namen und der Uhrzeit protokolliert und steht im PDF auf der letzten Seite.'))return;
   diff.korrektur_grund=null;
-  const r=await sb.from(tblBerichte()).update(diff).eq('id',o.id).select('id');
-  if(r.error){console.error('Buero-Korrektur: Speichern fehlgeschlagen',r.error);toast('Korrektur nicht gespeichert: '+r.error.message,'err');return;}
-  if(!r.data||!r.data.length){toast('Korrektur nicht gespeichert (keine Berechtigung oder Bericht geloescht)','err');return;}
+  const r=await berichtSpeichernGeprueft(diff,o.id,inhaltStand(o));
+  if(r.error){console.error('Buero-Korrektur: Speichern fehlgeschlagen',r.error);toast('Korrektur '+r.error.message,'err');return;}
   const n=Object.keys(diff).length-1;
   toast('Korrektur gespeichert ('+n+' Feld'+(n===1?'':'er')+') - steht im PDF auf der letzten Seite','ok');
   await fremdBeenden(true);
