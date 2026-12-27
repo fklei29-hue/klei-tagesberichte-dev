@@ -1850,7 +1850,7 @@ function openProfil(){
     '<div style="margin-bottom:16px">'+
     '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:9px;color:var(--m);margin-bottom:4px;text-transform:uppercase;letter-spacing:1px">Name</div>'+
     '<div style="font-size:14px;font-weight:700;color:var(--c)">'+_dfEsc(currentUser.name)+'</div>'+
-    '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:9px;color:var(--m);margin-top:2px">#'+currentUser.mitarbeiter_nr+' · '+currentUser.qualifikation+'</div>'+
+    '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:9px;color:var(--m);margin-top:2px">#'+_dfEsc(currentUser.mitarbeiter_nr)+' · '+_dfEsc(currentUser.qualifikation)+'</div>'+
     '</div>'+
     '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:9px;color:var(--m);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px">Meine Unterschrift</div>'+
     (unterschriftData?
@@ -2643,7 +2643,7 @@ function fggRender(){
       return '<div style="background:var(--s3);border:1px solid '+(m?'var(--sky)':'var(--gd)')+';border-radius:var(--rad);padding:10px;margin-bottom:6px;display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap">'+
         '<label style="display:flex;align-items:center;padding:4px;cursor:pointer"><input type="checkbox" '+(m?'checked ':'')+'style="width:22px;height:22px" onchange="fggMarkieren(\''+_dfEsc(id)+'\',this.checked)"></label>'+
         '<div style="flex:1;min-width:150px">'+
-        '<div style="font-size:12px;font-weight:600;color:var(--c)">'+getProjektLabel(b.projekt_id||b.projekt_nr||'')+nzPlatz(b.id)+'</div>'+
+        '<div style="font-size:12px;font-weight:600;color:var(--c)">'+_dfEsc(getProjektLabel(b.projekt_id||b.projekt_nr||''))+nzPlatz(b.id)+'</div>'+
         '<div style="'+mono+'font-size:9px;color:var(--g)">'+_dfEsc(fmtD(b.datum))+' &middot; '+_dfEsc(b.mitarbeiter_name||'--')+' &middot; '+fmtStd(b.netto_gesamt_h||b.netto_arbeit_h)+' h &middot; '+(b.rolle==='va'?'VA':b.rolle==='ws'?'WS':'AR')+'</div>'+
         '<div style="'+mono+'font-size:8px;color:var(--m);margin-top:3px">freigegeben von '+_dfEsc(b.bh_freigegeben_von||'--')+(b.bh_freigegeben_am?' am '+_dfEsc(fmtD(String(b.bh_freigegeben_am).substring(0,10))):'')+'</div>'+
         '</div>'+
@@ -2715,7 +2715,7 @@ function renderFreiProjekt(data){
     const label=getProjektLabel(k);
     return '<div class="a-sec" style="margin-bottom:8px">'+
       '<div class="a-sec-title" style="cursor:pointer;display:flex;justify-content:space-between;align-items:center" ontouchstart="tsTap(event,this,function(){toggleFreiGroup('+idx+')})" onclick="tsKlick(function(){toggleFreiGroup('+idx+')})">'+
-      '<span>'+label+'</span>'+
+      '<span>'+_dfEsc(label)+'</span>'+
       '<span style="font-family:\'IBM Plex Mono\',monospace;font-size:9px;color:'+(offen?'var(--r)':'var(--g)')+'">'+items.length+' Ber. · '+(offen?offen+' offen':'alle frei ✓')+' ▾</span>'+
       '</div>'+
       '<div id="freigroup-'+idx+'" style="'+(idx===0?'':'display:none')+'">'+items.map(b=>freiBerichtCard(b)).join('')+'</div>'+
@@ -2734,11 +2734,11 @@ function freiBerichtCard(b){
     (b.fahrer_begruendung?'<div style="font-size:11px;color:var(--c);line-height:1.45;margin-bottom:6px"><b>Begruendung VA:</b> '+_dfEsc(b.fahrer_begruendung)+'</div>':'')+
     '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap">'+
     '<div style="flex:1;min-width:140px">'+
-    '<div style="font-size:12px;font-weight:600;color:var(--c)">'+pLabel+nzPlatz(b.id)+'</div>'+
-    '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:9px;color:var(--g)">'+fmtD(b.datum)+' · '+b.mitarbeiter_name+' · '+fmtStd(b.netto_gesamt_h||b.netto_arbeit_h)+' h · '+(b.rolle==='va'?'VA':b.rolle==='ws'?'WS':'AR')+'</div>'+
+    '<div style="font-size:12px;font-weight:600;color:var(--c)">'+_dfEsc(pLabel)+nzPlatz(b.id)+'</div>'+
+    '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:9px;color:var(--g)">'+fmtD(b.datum)+' · '+_dfEsc(b.mitarbeiter_name)+' · '+fmtStd(b.netto_gesamt_h||b.netto_arbeit_h)+' h · '+(b.rolle==='va'?'VA':b.rolle==='ws'?'WS':'AR')+'</div>'+
     '<div style="display:flex;gap:6px;margin-top:5px;flex-wrap:wrap">'+
-    '<span style="font-family:\'IBM Plex Mono\',monospace;font-size:8px;padding:2px 7px;border-radius:8px;'+(bl?'background:var(--earthg);color:var(--earth)':'background:var(--s2);color:var(--m)')+'">'+(bl?'BL abgenommen ✓ ('+(b.abgenommen_von||'')+')':'BL offen')+'</span>'+
-    '<span style="font-family:\'IBM Plex Mono\',monospace;font-size:8px;padding:2px 7px;border-radius:8px;'+(bh?'background:var(--gg);color:var(--gl)':'background:var(--rg);color:var(--r)')+'">'+(bh?'BH freigegeben ✓ ('+(b.bh_freigegeben_von||'')+')':'BH offen')+'</span>'+
+    '<span style="font-family:\'IBM Plex Mono\',monospace;font-size:8px;padding:2px 7px;border-radius:8px;'+(bl?'background:var(--earthg);color:var(--earth)':'background:var(--s2);color:var(--m)')+'">'+(bl?'BL abgenommen ✓ ('+_dfEsc(b.abgenommen_von||'')+')':'BL offen')+'</span>'+
+    '<span style="font-family:\'IBM Plex Mono\',monospace;font-size:8px;padding:2px 7px;border-radius:8px;'+(bh?'background:var(--gg);color:var(--gl)':'background:var(--rg);color:var(--r)')+'">'+(bh?'BH freigegeben ✓ ('+_dfEsc(b.bh_freigegeben_von||'')+')':'BH offen')+'</span>'+
     (b.rueckfrage_offen?'<span style="font-family:\'IBM Plex Mono\',monospace;font-size:8px;padding:2px 7px;border-radius:8px;background:rgba(212,120,42,.15);color:var(--o)">Rueckfrage offen</span>':'')+
     '</div></div>'+
     '<div style="display:flex;flex-direction:column;gap:5px;align-items:flex-end">'+
@@ -2907,10 +2907,10 @@ function korrKarte(e,i){
     (e.status!=='wartet'&&e.letzteTyp&&e.letzteTyp!=='frage'&&e.letzteTyp!=='korrektur'?'<div style="font-size:10.5px;color:var(--m);margin-top:4px">Zuletzt: '+_dfEsc(RF_TYP[e.letzteTyp]||e.letzteTyp)+' am '+_dfEsc(rfZeit(e.letzteAm))+'</div>':'')+
     '</div>'+
     '<div style="display:flex;flex-direction:column;gap:5px;align-items:flex-end">'+
-    (b?'<button class="btn" style="font-size:10px;padding:5px 9px" ontouchstart="tsTap(event,this,function(){freigabeAnsehen(\''+e.berichtId+'\')})" onclick="tsKlick(function(){freigabeAnsehen(\''+e.berichtId+'\')})">Ansehen (PDF)</button>':'')+
+    (b?'<button class="btn" style="font-size:10px;padding:5px 9px" ontouchstart="tsTap(event,this,function(){freigabeAnsehen(\''+idSicher(e.berichtId)+'\')})" onclick="tsKlick(function(){freigabeAnsehen(\''+idSicher(e.berichtId)+'\')})">Ansehen (PDF)</button>':'')+
     '<button class="btn" style="font-size:10px;padding:5px 9px" ontouchstart="tsTap(event,this,function(){korrVerlauf('+i+')})" onclick="tsKlick(function(){korrVerlauf('+i+')})">Verlauf ('+e.eintraege.length+')</button>'+
-    (b?'<button class="btn" style="font-size:10px;padding:5px 9px" ontouchstart="tsTap(event,this,function(){rueckfrageOeffnen(\''+e.berichtId+'\')})" onclick="tsKlick(function(){rueckfrageOeffnen(\''+e.berichtId+'\')})">Rueckfrage</button>':'')+
-    (b&&e.status==='pruefen'?'<button class="btn btn-p" style="font-size:10px;padding:5px 9px" ontouchstart="tsTap(event,this,function(){freigabeErteilen(\''+e.berichtId+'\')})" onclick="tsKlick(function(){freigabeErteilen(\''+e.berichtId+'\')})">Freigeben &#x2713;</button>':'')+
+    (b?'<button class="btn" style="font-size:10px;padding:5px 9px" ontouchstart="tsTap(event,this,function(){rueckfrageOeffnen(\''+idSicher(e.berichtId)+'\')})" onclick="tsKlick(function(){rueckfrageOeffnen(\''+idSicher(e.berichtId)+'\')})">Rueckfrage</button>':'')+
+    (b&&e.status==='pruefen'?'<button class="btn btn-p" style="font-size:10px;padding:5px 9px" ontouchstart="tsTap(event,this,function(){freigabeErteilen(\''+idSicher(e.berichtId)+'\')})" onclick="tsKlick(function(){freigabeErteilen(\''+idSicher(e.berichtId)+'\')})">Freigeben &#x2713;</button>':'')+
     '</div></div>'+
     '<div id="korr-verlauf-'+i+'" style="display:none;margin-top:8px;border-top:1px solid var(--b);padding-top:6px">'+
     e.eintraege.map(function(x){
@@ -3204,8 +3204,8 @@ function filterProjListe(){
     return '<div id="proj-item-'+p.id+'" style="display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--s3);border:1px solid var(--b);border-radius:var(--rad);margin-bottom:6px;flex-wrap:wrap'+(arch?';opacity:.6;border-style:dashed':'')+'">'+
     (arch?'<span style="font-family:\'IBM Plex Mono\',monospace;font-size:8px;padding:2px 6px;border-radius:8px;background:var(--b);color:var(--m);flex-shrink:0">ARCHIV</span>':'')+
     (istPflege?'<span style="font-family:\'IBM Plex Mono\',monospace;font-size:8px;padding:2px 6px;border-radius:8px;background:var(--gg);color:var(--gl);flex-shrink:0">PFLEGE</span>':'')+
-    '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:10px;color:var(--sky);min-width:60px;flex-shrink:0">'+(p.nr||'--')+'</div>'+
-    '<div style="flex:1;min-width:120px;font-size:12px;font-weight:600;color:var(--c)">'+p.name+(istPflege&&anzLeist?' <span style="font-family:\'IBM Plex Mono\',monospace;font-size:9px;color:var(--m)">('+anzLeist+' Leist.)</span>':'')+'</div>'+
+    '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:10px;color:var(--sky);min-width:60px;flex-shrink:0">'+_dfEsc(p.nr||'--')+'</div>'+
+    '<div style="flex:1;min-width:120px;font-size:12px;font-weight:600;color:var(--c)">'+_dfEsc(p.name)+(istPflege&&anzLeist?' <span style="font-family:\'IBM Plex Mono\',monospace;font-size:9px;color:var(--m)">('+anzLeist+' Leist.)</span>':'')+'</div>'+
     '<select style="width:74px;font-size:10px;background:var(--s2);border:1px solid var(--b);border-radius:3px;color:var(--earth)" onchange="adminUpdateFahrzeit(\''+p.id+'\',this.value)">'+
     [0,5,10,15,20,25,30,35,40,45,50,55,60,70,80,90,100,110,120].map(m=>'<option value="'+m+'" '+(parseInt(p.fahrzeit_min||0)===m?'selected':'')+'>'+m+'min</option>').join('')+'</select>'+
     '<button class="btn" style="font-size:10px;padding:5px 8px" ontouchstart="tsTap(event,this,function(){editProj(\''+p.id+'\')})" onclick="tsKlick(function(){editProj(\''+p.id+'\')})">Bearb.</button>'+
@@ -3230,7 +3230,7 @@ async function editProj(id){
   const el=document.getElementById('proj-item-'+id);
   const istPflege=data.kategorie==='pflege';
   const leistText=(Array.isArray(data.leistungen)?data.leistungen:[]).join('\n');
-  el.innerHTML='<div style="width:100%"><div class="row"><div class="fg w33"><label>Projektnummer</label><input id="ep-nr-'+id+'" value="'+(data.nr||'')+'"></div>'+
+  el.innerHTML='<div style="width:100%"><div class="row"><div class="fg w33"><label>Projektnummer</label><input id="ep-nr-'+id+'" value="'+_dfEsc(data.nr||'')+'"></div>'+
     '<div class="fg w50"><label>Projektname / Baustelle</label><input id="ep-name-'+id+'" value="'+(data.name||'').replace(/"/g,'&quot;')+'"></div>'+
     '<div class="fg w25"><label>Fahrzeit</label><select id="ep-fz-'+id+'">'+[0,5,10,15,20,25,30,35,40,45,50,55,60,70,80,90,100,110,120].map(m=>'<option value="'+m+'" '+(parseInt(data.fahrzeit_min||0)===m?'selected':'')+'>'+m+'min</option>').join('')+'</select></div></div>'+
     '<div class="row"><div class="fg w33"><label>Kategorie</label><select id="ep-kat-'+id+'" onchange="toggleEpLeist(\''+id+'\')"><option value="bau" '+(!istPflege?'selected':'')+'>Bau</option><option value="pflege" '+(istPflege?'selected':'')+'>Pflege</option></select></div>'+
@@ -3320,8 +3320,8 @@ function renderFZItem(fz){
   const insCls=insDiff===null?'':insDiff<0?'fz-err':insDiff<30?'fz-warn':'fz-ok';
   return '<div class="fz-item" id="fz-item-'+fz.id+'">'+
     '<div style="display:flex;justify-content:space-between;align-items:flex-start">'+
-    '<div><div class="fz-kz">'+fz.kennzeichen+'</div>'+
-    '<div class="fz-info">'+(fz.typ||'--')+' · '+(fz.hersteller||'')+(fz.baujahr?' Bj. '+fz.baujahr:'')+'</div></div>'+
+    '<div><div class="fz-kz">'+_dfEsc(fz.kennzeichen)+'</div>'+
+    '<div class="fz-info">'+_dfEsc(fz.typ||'--')+' · '+_dfEsc(fz.hersteller||'')+(fz.baujahr?' Bj. '+_dfEsc(fz.baujahr):'')+'</div></div>'+
     '<div style="display:flex;gap:5px">'+
     '<button class="btn" style="font-size:10px;padding:4px 8px" ontouchstart="tsTap(event,this,function(){editFZ(\''+fz.id+'\')})" onclick="tsKlick(function(){editFZ(\''+fz.id+'\')})">Bearb.</button>'+
     '<button class="btn btn-r" style="font-size:10px;padding:4px 8px" ontouchstart="tsTap(event,this,function(){delFZ(\''+fz.id+'\')})" onclick="tsKlick(function(){delFZ(\''+fz.id+'\')})">&#x2715;</button></div></div>'+
@@ -3330,7 +3330,7 @@ function renderFZItem(fz){
     '<span class="fz-badge" style="background:rgba(61,143,168,.1);color:var(--sky)">'+(fz.betriebsstunden||0)+'h</span>'+
     (tuevDate?'<span class="fz-badge '+tuevCls+'">TÜV: '+fmtD(fz.tuev_datum)+(tuevDiff!==null?' ('+tuevDiff+'d)':'')+'</span>':'')+
     (insDate?'<span class="fz-badge '+insCls+'">Insp: '+fmtD(fz.inspektion_datum)+(insDiff!==null?' ('+insDiff+'d)':'')+'</span>':'')+
-    '</div>'+(fz.notizen?'<div style="font-size:11px;color:var(--m);margin-top:4px">'+fz.notizen+'</div>':'')+
+    '</div>'+(fz.notizen?'<div style="font-size:11px;color:var(--m);margin-top:4px">'+_dfEsc(fz.notizen)+'</div>':'')+
     '</div>';
 }
 
@@ -3345,7 +3345,7 @@ async function adminAddFZ(){
 async function editFZ(id){
   const fz=FAHRZEUGE.find(f=>f.id===id);if(!fz)return;
   const el=document.getElementById('fz-item-'+id);
-  el.innerHTML=buildFZFormHTML('efz-'+id).replace('placeholder="KS-AB 123"','value="'+fz.kennzeichen+'"').replace('placeholder="Bagger Kette 5to"','value="'+(fz.typ||'')+'"')+
+  el.innerHTML=buildFZFormHTML('efz-'+id).replace('placeholder="KS-AB 123"','value="'+_dfEsc(fz.kennzeichen)+'"').replace('placeholder="Bagger Kette 5to"','value="'+_dfEsc(fz.typ||'')+'"')+
     '<div style="display:flex;gap:6px"><button class="btn btn-ws" ontouchstart="tsTap(event,this,function(){saveEditFZ(\''+id+'\')})" onclick="tsKlick(function(){saveEditFZ(\''+id+'\')})">Speichern</button>'+
     '<button class="btn" '+tsAttr('dbxMaskeAbbruch(renderAdminFZ)')+'>Abbrechen</button></div>';
   setTimeout(()=>{
@@ -3445,9 +3445,9 @@ async function filterBer(){
   el.innerHTML=data.map(b=>
     '<div style="display:flex;align-items:center;gap:8px;padding:10px;background:var(--s3);border:1px solid var(--b);border-radius:var(--rad);margin-bottom:4px;cursor:pointer;flex-wrap:wrap" ontouchstart="tsTap(event,this,function(){adminOpenBericht(\''+b.id+'\')})" onclick="tsKlick(function(){adminOpenBericht(\''+b.id+'\')})">'+
     '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:9px;color:var(--g);width:72px">'+fmtD(b.datum)+'</div>'+
-    '<div style="flex:1;min-width:100px"><div style="font-size:12px;font-weight:600;color:var(--c)">'+_dfEsc(b.mitarbeiter_name||'')+nzPlatz(b.id)+' <span style="font-family:\'IBM Plex Mono\',monospace;font-size:9px;color:var(--m)">#'+(b.mitarbeiter_nr||'--')+'</span></div>'+
-    '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:9px;color:var(--m)">'+b.projekt_nr+' · '+fmtStd(b.netto_gesamt_h||b.netto_arbeit_h)+' h</div></div>'+
-    (b.pdf_url?'<a href="'+b.pdf_url+'" target="_blank" style="font-family:\'IBM Plex Mono\',monospace;font-size:9px;color:var(--sky);text-decoration:none;padding:3px 7px;border:1px solid rgba(61,143,168,.3);border-radius:4px" ontouchstart="event.stopPropagation()" onclick="event.stopPropagation()">Drive</a>':'')+
+    '<div style="flex:1;min-width:100px"><div style="font-size:12px;font-weight:600;color:var(--c)">'+_dfEsc(b.mitarbeiter_name||'')+nzPlatz(b.id)+' <span style="font-family:\'IBM Plex Mono\',monospace;font-size:9px;color:var(--m)">#'+_dfEsc(b.mitarbeiter_nr||'--')+'</span></div>'+
+    '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:9px;color:var(--m)">'+_dfEsc(b.projekt_nr||'--')+' · '+fmtStd(b.netto_gesamt_h||b.netto_arbeit_h)+' h</div></div>'+
+    (urlSicher(b.pdf_url)?'<a href="'+urlSicher(b.pdf_url)+'" target="_blank" style="font-family:\'IBM Plex Mono\',monospace;font-size:9px;color:var(--sky);text-decoration:none;padding:3px 7px;border:1px solid rgba(61,143,168,.3);border-radius:4px" ontouchstart="event.stopPropagation()" onclick="event.stopPropagation()">Drive</a>':'')+
     (b.rueckfrage_offen?'<span style="font-family:\'IBM Plex Mono\',monospace;font-size:8px;padding:2px 7px;border-radius:8px;background:rgba(212,120,42,.15);color:var(--o)">Rueckfrage offen</span>':'')+
     (bkDarf()?'<button class="btn btn-e" style="font-size:9px;padding:3px 7px" ontouchstart="event.stopPropagation();tsTap(event,this,function(){bkOeffnenId(\''+b.id+'\')})" onclick="event.stopPropagation();tsKlick(function(){bkOeffnenId(\''+b.id+'\')})">Bearbeiten</button>':'')+
     '<button class="btn" style="font-size:9px;padding:3px 7px" ontouchstart="event.stopPropagation();rueckfrageOeffnen(\''+b.id+'\')" onclick="event.stopPropagation();rueckfrageOeffnen(\''+b.id+'\')">Rueckfrage</button>'+
@@ -4329,7 +4329,7 @@ function expAuswahlListe(){
       return '<label style="display:flex;gap:10px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--b);cursor:pointer">'+
         '<input type="checkbox" '+(an?'checked ':'')+'style="width:20px;height:20px;flex-shrink:0" onchange="expAuswahlSetze(\''+_dfEsc(id)+'\',this.checked)">'+
         '<span style="flex:1;min-width:0"><span style="font-size:12px;color:var(--c)">'+_dfEsc(fmtD(b.datum))+' &middot; '+_dfEsc(b.mitarbeiter_name||'--')+'</span><br>'+
-        '<span style="'+mono+'font-size:9px;color:var(--m)">'+getProjektLabel(b.projekt_id||b.projekt_nr||'')+' &middot; '+expZahl(e.h)+' h &middot; '+(b.rolle==='va'?'VA':b.rolle==='ws'?'WS':'AR')+' &middot; '+(b.bh_freigegeben?'freigegeben':'<span style="color:var(--r)">nicht freigegeben</span>')+'</span></span></label>';
+        '<span style="'+mono+'font-size:9px;color:var(--m)">'+_dfEsc(getProjektLabel(b.projekt_id||b.projekt_nr||''))+' &middot; '+expZahl(e.h)+' h &middot; '+(b.rolle==='va'?'VA':b.rolle==='ws'?'WS':'AR')+' &middot; '+(b.bh_freigegeben?'freigegeben':'<span style="color:var(--r)">nicht freigegeben</span>')+'</span></span></label>';
     }).join('')+'</div>';
 }
 function expAuswahlSetze(id,an){
@@ -5255,8 +5255,8 @@ function bhzPositionen(g,maIdx){
       '<td style="'+td+mono+'font-size:10px;white-space:nowrap">'+_dfEsc(bhLohnartText(z,maIdx))+'</td>'+
       '<td style="'+td+'font-size:10px;white-space:nowrap;color:'+(z.freigegeben?'var(--g)':'var(--m)')+'">'+
       (z.freigegeben?'frei ✓':(z.abgenommen?'abgenommen':'offen'))+'</td>'+
-      '<td style="'+td+'white-space:nowrap">'+(z.berichtId&&gi>=0?'<button class="btn" style="font-size:10px;padding:4px 8px;min-height:30px" '+tsAttr('bhzPdf('+gi+',\''+z.berichtId+'\')')+'>PDF</button>':'')+
-      (z.berichtId&&gi>=0&&z.freigegeben&&abgDarfFreigeben()?' <button class="btn btn-r" style="font-size:10px;padding:4px 8px;min-height:30px" '+tsAttr('bhzFreigabeZurueck('+gi+',\''+z.berichtId+'\')')+'>Freigabe zurueck</button>':'')+'</td></tr>';
+      '<td style="'+td+'white-space:nowrap">'+(z.berichtId&&gi>=0?'<button class="btn" style="font-size:10px;padding:4px 8px;min-height:30px" '+tsAttr('bhzPdf('+gi+',\''+idSicher(z.berichtId)+'\')')+'>PDF</button>':'')+
+      (z.berichtId&&gi>=0&&z.freigegeben&&abgDarfFreigeben()?' <button class="btn btn-r" style="font-size:10px;padding:4px 8px;min-height:30px" '+tsAttr('bhzFreigabeZurueck('+gi+',\''+idSicher(z.berichtId)+'\')')+'>Freigabe zurueck</button>':'')+'</td></tr>';
   });
   h+='</table></div>';
   return h;
@@ -6722,7 +6722,7 @@ function renderAuswMA(el){
   let h=_auswChartBox('ausw-ch-ma','Stunden je Mitarbeiter'+(list.length>20?' (Top 20)':''),hoehe);
   h+='<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse">'+
     '<tr><th '+_AUSW_TH+'>Mitarbeiter</th><th '+_AUSW_THR+'>Tage</th><th '+_AUSW_THR+'>aus VA-Ber.</th><th '+_AUSW_THR+'>Eigene Ber.</th><th '+_AUSW_THR+'>Gesamt</th></tr>'+
-    list.map(m=>'<tr><td '+_AUSW_TD+'>'+_dfEsc(m.name)+(m.nr?' <span style="font-family:\'IBM Plex Mono\',monospace;font-size:9px;color:var(--m)">#'+m.nr+'</span>':'')+'</td><td '+_AUSW_TDR+'>'+Object.keys(m.tage).length+'</td><td '+_AUSW_TDR+' ><span style="color:var(--earth)">'+_auswFmtH(m.vaH)+'</span></td><td '+_AUSW_TDR+'><span style="color:var(--sky)">'+_auswFmtH(m.eigenH)+'</span></td><td '+_AUSW_TDR+'><b>'+_auswFmtH(m.vaH+m.eigenH)+'</b></td></tr>').join('')+
+    list.map(m=>'<tr><td '+_AUSW_TD+'>'+_dfEsc(m.name)+(m.nr?' <span style="font-family:\'IBM Plex Mono\',monospace;font-size:9px;color:var(--m)">#'+_dfEsc(m.nr)+'</span>':'')+'</td><td '+_AUSW_TDR+'>'+Object.keys(m.tage).length+'</td><td '+_AUSW_TDR+' ><span style="color:var(--earth)">'+_auswFmtH(m.vaH)+'</span></td><td '+_AUSW_TDR+'><span style="color:var(--sky)">'+_auswFmtH(m.eigenH)+'</span></td><td '+_AUSW_TDR+'><b>'+_auswFmtH(m.vaH+m.eigenH)+'</b></td></tr>').join('')+
   '</table></div>';
   h+='<div style="font-size:10px;color:var(--m);line-height:1.5;margin-top:8px">Hinweis: "aus VA-Ber." = Stunden aus der Zeiterfassung in Vorarbeiter-Berichten (und weitere Mitarbeiter aus Werkstatt-Berichten). "Eigene Ber." = Stunden aus selbst geschriebenen Berichten (Arbeiter/Werkstatt bzw. VA ohne Zeiterfassung). Schreibt jemand einen eigenen Bericht UND steht am selben Tag in einer VA-Zeiterfassung, erscheinen die Stunden in beiden Spalten &#8211; die Spalte Gesamt kann dann doppelt zaehlen.</div>';
   el.innerHTML=h;
@@ -7245,7 +7245,7 @@ function renderCockpitListe(){
         '<div class="cp-det-title"><span class="ct-pnr">'+_dfEsc(it.nr||'--')+'</span>'+_dfEsc(it.name)+' '+badge+'</div>'+
         '</div>'+
         '<div class="cp-det-plan">'+
-        '<div class="fg" style="flex:0 0 130px"><label>Plan-Stunden</label><input class="ct-plan" style="width:100%" type="number" min="0" step="1" value="'+(pt.plan>0?pt.plan:'')+'" placeholder="--" onchange="setPlanH(\''+it.pid+'\',this.value)"></div>'+
+        '<div class="fg" style="flex:0 0 130px"><label>Plan-Stunden</label><input class="ct-plan" style="width:100%" type="number" min="0" step="1" value="'+(pt.plan>0?pt.plan:'')+'" placeholder="--" onchange="setPlanH(\''+idSicher(it.pid)+'\',this.value)"></div>'+
         '<div class="cp-det-kv"><span>Rest</span><b>'+pt.rest+'</b></div>'+
         '<div class="cp-det-kv"><span>Auslastung</span><b>'+pt.pct+'</b></div>'+
         '<div class="fg" style="flex:1;min-width:180px"><label>Suche in den Arbeiten</label><input id="cp-det-suche" placeholder="z.B. Tragschicht, Pos. 01.02, Datum" oninput="cpDetFilter()"></div>'+
@@ -7272,13 +7272,13 @@ function renderCockpitListe(){
     const it=list[r];
     const pt=_cpPlanTexte(it);
     const badge='<span class="ct-badge '+(it.kat==='pflege'?'ct-badge-p':'ct-badge-b')+'">'+(it.kat==='pflege'?'PFLEGE':'BAU')+'</span>';
-    h+='<div class="cp-row cp-item" '+tsAttr('cpOeffne(\''+it.pid+'\')')+'>'+
+    h+='<div class="cp-row cp-item" '+tsAttr('cpOeffne(\''+idSicher(it.pid)+'\')')+'>'+
       '<div class="cp-c-name"><span class="ct-pnr">'+_dfEsc(it.nr||'--')+'</span><span class="ct-pname">'+_dfEsc(it.name)+'</span> '+badge+'<span class="cp-ber-m">'+it.berichte+' Berichte</span></div>'+
       '<div class="cp-c-ber">'+it.berichte+'</div>'+
       '<div data-l="Personal">'+_auswFmtH(it.personal)+'</div>'+
       '<div data-l="Maschinen">'+_auswFmtH(it.maschine)+'</div>'+
       '<div data-l="Gesamt" class="cp-c-ges">'+_auswFmtH(it.gesamt)+'</div>'+
-      '<div data-l="Plan-h"><input class="ct-plan" type="number" min="0" step="1" value="'+(pt.plan>0?pt.plan:'')+'" placeholder="--" onclick="event.stopPropagation()" ontouchstart="event.stopPropagation()" onchange="setPlanH(\''+it.pid+'\',this.value)"></div>'+
+      '<div data-l="Plan-h"><input class="ct-plan" type="number" min="0" step="1" value="'+(pt.plan>0?pt.plan:'')+'" placeholder="--" onclick="event.stopPropagation()" ontouchstart="event.stopPropagation()" onchange="setPlanH(\''+idSicher(it.pid)+'\',this.value)"></div>'+
       '<div data-l="Rest">'+pt.rest+'</div>'+
       '<div data-l="Auslastung">'+pt.pct+'</div>'+
       '<div class="cp-c-chev">&#8250;</div>'+
@@ -8669,7 +8669,7 @@ function eintPdfGewaehlt(datei){
 function eintMaOpts(sel){
   var list=MALISTE.filter(function(m){return m.aktiv!==false&&m.name;}).slice().sort(maCmp);
   return '<option value="">- nicht zuordnen -</option>'+list.map(function(m){
-    return '<option value="'+_dfEsc(m.id)+'"'+(sel===m.id?' selected':'')+'>'+_dfEsc(m.name)+(m.mitarbeiter_nr?' #'+m.mitarbeiter_nr:'')+'</option>';
+    return '<option value="'+_dfEsc(m.id)+'"'+(sel===m.id?' selected':'')+'>'+_dfEsc(m.name)+(m.mitarbeiter_nr?' #'+_dfEsc(m.mitarbeiter_nr):'')+'</option>';
   }).join('');
 }
 
@@ -9303,17 +9303,17 @@ async function filterPLBer(){
     '<div class="pl-bericht '+(b.abgenommen?'abgenommen':'')+'" ontouchstart="tsTap(event,this,function(){plOpenBericht(\''+b.id+'\')})" onclick="tsKlick(function(){plOpenBericht(\''+b.id+'\')})">'+
     '<div class="pl-bericht-header">'+
     '<div><div style="font-size:12px;font-weight:600;color:var(--c)">'+_dfEsc(b.mitarbeiter_name||'')+nzPlatz(b.id)+'</div>'+
-    '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:9px;color:var(--g)">'+fmtD(b.datum)+' · '+b.projekt_nr+'</div>'+
+    '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:9px;color:var(--g)">'+fmtD(b.datum)+' · '+_dfEsc(b.projekt_nr||'--')+'</div>'+
     '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:9px;color:var(--m)">'+fmtStd(b.netto_gesamt_h||b.netto_arbeit_h)+' h · '+(b.rolle==='va'?'VA':b.rolle==='ws'?'WS':'AR')+'</div></div>'+
     '<div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">'+
     '<div class="pl-check '+(b.abgenommen?'done':'')+'" '+plCheckAttr('plToggleAbnahme(\''+b.id+'\','+b.abgenommen+')')+'>'+(b.abgenommen?'&#x2713;':'')+'</div>'+
-    (b.abgenommen?'<div style="font-family:\'IBM Plex Mono\',monospace;font-size:8px;color:var(--g)">'+b.abgenommen_von+'</div>':'')+
+    (b.abgenommen?'<div style="font-family:\'IBM Plex Mono\',monospace;font-size:8px;color:var(--g)">'+_dfEsc(b.abgenommen_von)+'</div>':'')+
     (b.bh_freigegeben?'<div style="font-family:\'IBM Plex Mono\',monospace;font-size:8px;padding:1px 6px;border-radius:7px;background:var(--gg);color:var(--gl)">BH frei ✓</div>':'')+
     (b.rueckfrage_offen?'<div style="font-family:\'IBM Plex Mono\',monospace;font-size:8px;padding:1px 6px;border-radius:7px;background:rgba(212,120,42,.15);color:var(--o)">Rueckfrage offen</div>':'')+
     (bkDarf()?'<button class="btn btn-e" style="font-size:9px;padding:3px 7px" ontouchstart="event.stopPropagation();tsTap(event,this,function(){bkOeffnenId(\''+b.id+'\')})" onclick="event.stopPropagation();tsKlick(function(){bkOeffnenId(\''+b.id+'\')})">Bearbeiten</button>':'')+
     '<button class="btn" style="font-size:9px;padding:3px 7px" ontouchstart="event.stopPropagation();rueckfrageOeffnen(\''+b.id+'\')" onclick="event.stopPropagation();rueckfrageOeffnen(\''+b.id+'\')">Rueckfrage</button>'+
-    (b.pdf_url?'<a href="'+b.pdf_url+'" target="_blank" style="font-family:\'IBM Plex Mono\',monospace;font-size:8px;color:var(--sky);text-decoration:none" ontouchstart="event.stopPropagation()" onclick="event.stopPropagation()">Drive &#x279A;</a>':'')+
-    '</div></div>'+(b.pl_notiz?'<div style="font-size:11px;color:var(--m);margin-top:6px;padding-top:6px;border-top:1px solid var(--b)">'+b.pl_notiz+'</div>':'')+
+    (urlSicher(b.pdf_url)?'<a href="'+urlSicher(b.pdf_url)+'" target="_blank" style="font-family:\'IBM Plex Mono\',monospace;font-size:8px;color:var(--sky);text-decoration:none" ontouchstart="event.stopPropagation()" onclick="event.stopPropagation()">Drive &#x279A;</a>':'')+
+    '</div></div>'+(b.pl_notiz?'<div style="font-size:11px;color:var(--m);margin-top:6px;padding-top:6px;border-top:1px solid var(--b)">'+_dfEsc(b.pl_notiz)+'</div>':'')+
     '</div>'
   ).join('');
 }
@@ -9383,12 +9383,12 @@ async function loadProjektBerichte(projektId){
   _plIds.proj=(data||[]).map(function(b){return String(b.id);});
   if(!data?.length){el.innerHTML='<div style="color:var(--m);font-size:10px;padding:8px">Keine Berichte</div>';return;}
   const totalH=data.reduce((s,b)=>s+(parseFloat(b.netto_gesamt_h||b.netto_arbeit_h||0)),0);
-  el.innerHTML='<div class="a-sec"><div class="a-sec-title earth">'+(proj?.name||'Projekt')+' — '+data.length+' Berichte — '+totalH.toFixed(1)+'h</div>'+
+  el.innerHTML='<div class="a-sec"><div class="a-sec-title earth">'+_dfEsc(proj?.name||'Projekt')+' — '+data.length+' Berichte — '+totalH.toFixed(1)+'h</div>'+
     data.map(b=>'<div style="display:flex;align-items:center;gap:8px;padding:8px;background:var(--s3);border:1px solid var(--b);border-radius:var(--rad);margin-bottom:4px;cursor:pointer;flex-wrap:wrap" ontouchstart="tsTap(event,this,function(){plOpenBericht(\''+b.id+'\')})" onclick="tsKlick(function(){plOpenBericht(\''+b.id+'\')})">'+
       '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:9px;color:var(--g);width:70px">'+fmtD(b.datum)+'</div>'+
       '<div style="flex:1"><div style="font-size:12px;font-weight:600;color:var(--c)">'+_dfEsc(b.mitarbeiter_name||'')+nzPlatz(b.id)+'</div>'+
       '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:9px;color:var(--m)">'+fmtStd(b.netto_gesamt_h||b.netto_arbeit_h)+' h · '+(b.rolle==='va'?'VA':'AR')+'</div></div>'+
-      (b.pdf_url?'<a href="'+b.pdf_url+'" target="_blank" style="font-family:\'IBM Plex Mono\',monospace;font-size:9px;color:var(--sky)" ontouchstart="event.stopPropagation()" onclick="event.stopPropagation()">Drive</a>':'')+
+      (urlSicher(b.pdf_url)?'<a href="'+urlSicher(b.pdf_url)+'" target="_blank" style="font-family:\'IBM Plex Mono\',monospace;font-size:9px;color:var(--sky)" ontouchstart="event.stopPropagation()" onclick="event.stopPropagation()">Drive</a>':'')+
       (b.abgenommen?'<span style="font-family:\'IBM Plex Mono\',monospace;font-size:8px;color:var(--g)">&#x2713;</span>':'')+
       '</div>'
     ).join('')+'</div>';
@@ -9404,7 +9404,7 @@ async function renderPLOffen(){
     data.map(b=>'<div class="pl-bericht" ontouchstart="tsTap(event,this,function(){plOpenBericht(\''+b.id+'\')})" onclick="tsKlick(function(){plOpenBericht(\''+b.id+'\')})">'+
       '<div class="pl-bericht-header"><div>'+
       '<div style="font-size:12px;font-weight:600;color:var(--c)">'+_dfEsc(b.mitarbeiter_name||'')+nzPlatz(b.id)+'</div>'+
-      '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:9px;color:var(--g)">'+fmtD(b.datum)+' · '+b.projekt_nr+'</div></div>'+
+      '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:9px;color:var(--g)">'+fmtD(b.datum)+' · '+_dfEsc(b.projekt_nr||'--')+'</div></div>'+
       '<div class="pl-check" '+plCheckAttr('plToggleAbnahme(\''+b.id+'\',false)')+'></div>'+
       '</div></div>'
     ).join('')+'</div>';
@@ -11390,18 +11390,18 @@ function renderARDetail(r){
   const fa=((fzMin/60)*satz).toFixed(2).replace('.',',');
   const pLabel=getProjektLabel(r.projekt_id||'');
   document.getElementById('detailContent').innerHTML=
-    '<div class="card"><div class="card-title">'+r.mitarbeiter_name+'</div>'+
-    '<div class="card-meta"><span class="g">'+fmtD(r.datum)+'</span><span>'+pLabel+'</span></div></div>'+
-    (r.taetigkeiten?.length?'<div class="ib"><div class="ib-t">Taetigkeiten</div><div class="ib-c">'+r.taetigkeiten.join(' | ')+'</div></div>':'')+
+    '<div class="card"><div class="card-title">'+_dfEsc(r.mitarbeiter_name)+'</div>'+
+    '<div class="card-meta"><span class="g">'+fmtD(r.datum)+'</span><span>'+_dfEsc(pLabel)+'</span></div></div>'+
+    (r.taetigkeiten?.length?'<div class="ib"><div class="ib-t">Taetigkeiten</div><div class="ib-c">'+_dfEsc([].concat(r.taetigkeiten).join(' | '))+'</div></div>':'')+
     '<div class="srow">'+
     '<div class="sc"><div class="sv">'+(r.netto_arbeit_h||'--')+'h</div><div class="sl">Arbeit</div></div>'+
     '<div class="sc"><div class="sv" style="color:'+fc+'">'+fa+'h</div><div class="sl">Fahrzeit</div></div>'+
     '<div class="sc"><div class="sv" style="color:var(--gl)">'+fmtStd(r.netto_gesamt_h||r.netto_arbeit_h)+' h</div><div class="sl">Gesamt</div></div>'+
     '</div>'+
-    '<div class="ib"><div class="ib-t">Zeiten</div><div class="ib-c">'+(r.von||'--')+' - '+(r.bis||'--')+' - Pause: '+_pauseAnzeige(r.pause_min)+' min</div></div>'+
-    (r.taetigkeit_text?'<div class="ib"><div class="ib-t">Details</div><div class="ib-c">'+r.taetigkeit_text+'</div></div>':'')+
-    (r.besonder?'<div class="ib" style="border-color:rgba(196,72,40,.25)"><div class="ib-t" style="color:var(--r)">Besonderheiten</div><div class="ib-c">'+r.besonder+'</div></div>':'')+
-    (r.pdf_url?'<div class="ib"><div class="ib-t">Drive</div><a href="'+r.pdf_url+'" target="_blank" style="color:var(--sky);font-size:12px">PDF in Drive oeffnen &#x279A;</a></div>':'')+
+    '<div class="ib"><div class="ib-t">Zeiten</div><div class="ib-c">'+_dfEsc(r.von||'--')+' - '+_dfEsc(r.bis||'--')+' - Pause: '+_pauseAnzeige(r.pause_min)+' min</div></div>'+
+    (r.taetigkeit_text?'<div class="ib"><div class="ib-t">Details</div><div class="ib-c">'+_dfEsc(r.taetigkeit_text)+'</div></div>':'')+
+    (r.besonder?'<div class="ib" style="border-color:rgba(196,72,40,.25)"><div class="ib-t" style="color:var(--r)">Besonderheiten</div><div class="ib-c">'+_dfEsc(r.besonder)+'</div></div>':'')+
+    (urlSicher(r.pdf_url)?'<div class="ib"><div class="ib-t">Drive</div><a href="'+urlSicher(r.pdf_url)+'" target="_blank" style="color:var(--sky);font-size:12px">PDF in Drive oeffnen &#x279A;</a></div>':'')+
     '<div class="arow"><button class="btn btn-r" style="font-size:11px" ontouchstart="tsTap(event,this,function(){delReport(\''+r.id+'\')})" onclick="tsKlick(function(){delReport(\''+r.id+'\')})">Loeschen</button></div>';
 }
 
@@ -11411,9 +11411,9 @@ function renderVADetail(r){
   const zp=r.zusatz_projekte||[];
   document.getElementById('detailContent').innerHTML=
     '<div class="card"><div style="display:flex;justify-content:space-between;align-items:flex-start">'+
-    '<div><div class="card-title">'+pLabel+'</div>'+
-    (zp.length?'<div style="font-family:\'IBM Plex Mono\',monospace;font-size:9px;color:var(--earth);margin-top:3px">+'+zp.map(z=>z.projektNr).join(', ')+'</div>':'')+
-    '<div class="card-meta"><span class="g">'+fmtD(r.datum)+'</span><span>'+(r.bauleiter||'--')+'</span></div></div>'+
+    '<div><div class="card-title">'+_dfEsc(pLabel)+'</div>'+
+    (zp.length?'<div style="font-family:\'IBM Plex Mono\',monospace;font-size:9px;color:var(--earth);margin-top:3px">+'+_dfEsc(zp.map(z=>z.projektNr).join(', '))+'</div>':'')+
+    '<div class="card-meta"><span class="g">'+fmtD(r.datum)+'</span><span>'+_dfEsc(r.bauleiter||'--')+'</span></div></div>'+
     '<div style="display:flex;gap:5px">'+
     '<button class="btn" style="font-size:11px;padding:5px 9px" ontouchstart="tsTap(event,this,function(){loadVAForm(reports.find(x=>x.id===\''+r.id+'\'));showTab(\'bericht\')})" onclick="tsKlick(function(){loadVAForm(reports.find(x=>x.id===\''+r.id+'\'));showTab(\'bericht\')})">Bearb.</button>'+
     '<button class="btn btn-r" style="font-size:11px;padding:5px 9px" ontouchstart="tsTap(event,this,function(){delReport(\''+r.id+'\')})" onclick="tsKlick(function(){delReport(\''+r.id+'\')})">&#x2715;</button>'+
@@ -11423,7 +11423,7 @@ function renderVADetail(r){
     '<div class="sc"><div class="sv">'+((r.zeit_rows||[]).filter(t=>t.name).length)+'</div><div class="sl">Mitarbeiter</div></div>'+
     '<div class="sc"><div class="sv">'+((r.steps||[]).length)+'</div><div class="sl">Schritte</div></div>'+
     '</div>'+
-    (r.pdf_url?'<div class="ib"><div class="ib-t">Drive</div><a href="'+r.pdf_url+'" target="_blank" style="color:var(--sky);font-size:12px">PDF in Drive oeffnen &#x279A;</a></div>':'')+
+    (urlSicher(r.pdf_url)?'<div class="ib"><div class="ib-t">Drive</div><a href="'+urlSicher(r.pdf_url)+'" target="_blank" style="color:var(--sky);font-size:12px">PDF in Drive oeffnen &#x279A;</a></div>':'')+
     '<div class="arow"><button class="btn btn-p" style="font-size:11px" ontouchstart="tsTap(event,this,function(){resendVA(\''+r.id+'\')})" onclick="tsKlick(function(){resendVA(\''+r.id+'\')})">PDF senden</button></div>';
 }
 
@@ -11545,7 +11545,7 @@ function renderSB(){
     const tagLbl=r.rolle==='va'?'VA':r.rolle==='ws'?'WS':'AR';
     if(wsd){
       return'<div class="ri'+(r.id===currentId?' act':'')+'" data-id="'+r.id+'" ontouchstart="tsTap(event,this,function(){loadReport(\''+r.id+'\')})" onclick="tsKlick(function(){loadReport(\''+r.id+'\')})">'+
-        '<div class="wsd-ri-top"><span class="ri-n">'+label+'</span><span class="ri-d">'+fmtD(r.datum)+'</span></div>'+
+        '<div class="wsd-ri-top"><span class="ri-n">'+_dfEsc(label)+'</span><span class="ri-d">'+fmtD(r.datum)+'</span></div>'+
         '<div class="ri-tags"><span class="tag-s '+tagCls+'">'+tagLbl+'</span>'+
         '<span class="wsd-ri-h">'+h.toFixed(1).replace('.',',')+' h</span><span class="wsd-fsp"></span>'+
         (r.pdf_url?'<span class="tag-s wsd-tag-drive">Drive</span>':'')+
@@ -11554,7 +11554,7 @@ function renderSB(){
     }
     return'<div class="ri'+(r.id===currentId?' act':'')+'" data-id="'+r.id+'" ontouchstart="tsTap(event,this,function(){loadReport(\''+r.id+'\')})" onclick="tsKlick(function(){loadReport(\''+r.id+'\')})">'+
       '<div class="ri-d">'+fmtD(r.datum)+'</div>'+
-      '<div class="ri-n">'+label+'</div>'+
+      '<div class="ri-n">'+_dfEsc(label)+'</div>'+
       '<div class="ri-s">'+tagLbl+' - '+h.toFixed(1)+'h</div>'+
       '<div class="ri-tags">'+
       '<span class="tag-s '+tagCls+'">'+tagLbl+'</span>'+
@@ -11732,7 +11732,7 @@ function berichtAnsichtHTML(r,name,opt){
   if(r.taetigkeit_text)h+='<div class="ib"><div class="ib-t">Details</div><div class="ib-c">'+_dfEsc(r.taetigkeit_text)+'</div></div>';
   if(r.besonder)h+='<div class="ib"><div class="ib-t">Besonderheiten</div><div class="ib-c">'+_dfEsc(r.besonder)+'</div></div>';
   if(r.bemerkungen)h+='<div class="ib"><div class="ib-t">Bemerkungen</div><div class="ib-c">'+_dfEsc(r.bemerkungen)+'</div></div>';
-  if(r.pdf_url)h+='<div class="ib"><div class="ib-t">Drive</div><a href="'+_dfEsc(r.pdf_url)+'" target="_blank" style="color:var(--sky);font-size:12px">PDF in Drive oeffnen &#x279A;</a></div>';
+  if(urlSicher(r.pdf_url))h+='<div class="ib"><div class="ib-t">Drive</div><a href="'+urlSicher(r.pdf_url)+'" target="_blank" style="color:var(--sky);font-size:12px">PDF in Drive oeffnen &#x279A;</a></div>';
   if(opt.bearbeitbar){
     h+='<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">'+
       '<button class="btn btn-p" '+tsAttr('loadReport(\''+r.id+'\')')+'>Bearbeiten</button>'+
@@ -11859,7 +11859,11 @@ function rowProjektOpts(kat,sel){
   return projOptsGruppiert(list,sel,'-',rowProjLabel);
 }
 // Hilfsfunktionen fuer Namens-/Projektsuche (Escaping + Normalisierung)
-function _dfEsc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function _dfEsc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
+// Links aus der Datenbank nur, wenn sie mit https:// beginnen (sonst leer = kein Link)
+function urlSicher(u){const t=String(u==null?'':u).trim();return /^https:\/\/[^\s<>"']+$/i.test(t)?_dfEsc(t):'';}
+// Kennungen in Tipp-Handlern: nur Buchstaben, Ziffern, _ . - (Maskieren reicht dort nicht)
+function idSicher(v){const t=String(v==null?'':v);return /^[A-Za-z0-9_.\-]{1,80}$/.test(t)?t:'';}
 function _dfNorm(s){return String(s==null?'':s).toLowerCase().replace(/\s+/g,' ').trim();}
 // Name -> Mitarbeiter aus MALISTE: erst exakter Treffer, sonst eindeutiger Nachname
 function _dfFindMA(name){
@@ -11940,7 +11944,7 @@ function maAuswahlListe(){
 }
 function maRowOpts(sel){
   const list=maAuswahlListe().slice().sort(maCmp);
-  let html='<option value="">- Name -</option>'+list.map(m=>'<option value="'+_dfEsc(m.name)+'" '+(sel===m.name?'selected':'')+'>'+_dfEsc(m.name)+(m.mitarbeiter_nr?' #'+m.mitarbeiter_nr:'')+'</option>').join('');
+  let html='<option value="">- Name -</option>'+list.map(m=>'<option value="'+_dfEsc(m.name)+'" '+(sel===m.name?'selected':'')+'>'+_dfEsc(m.name)+(m.mitarbeiter_nr?' #'+_dfEsc(m.mitarbeiter_nr):'')+'</option>').join('');
   if(sel&&!list.some(m=>m.name===sel))html+='<option value="'+_dfEsc(sel)+'" selected>'+_dfEsc(sel)+(zeitNameInStamm(sel)?'':' (nicht in Stammdaten!)')+'</option>';
   return html;
 }
@@ -11955,7 +11959,7 @@ function filterRowMA(inp){
   const list=maAuswahlListe()
     .filter(m=>{if(!q)return true;return _dfNorm((m.name||'')+' '+(m.mitarbeiter_nr||'')).includes(q);})
     .sort((a,b)=>(a.name||'').localeCompare(b.name||'','de'));
-  let html='<option value="">- Name -</option>'+list.map(m=>'<option value="'+_dfEsc(m.name)+'" '+(cur===m.name?'selected':'')+'>'+_dfEsc(m.name)+(m.mitarbeiter_nr?' #'+m.mitarbeiter_nr:'')+'</option>').join('');
+  let html='<option value="">- Name -</option>'+list.map(m=>'<option value="'+_dfEsc(m.name)+'" '+(cur===m.name?'selected':'')+'>'+_dfEsc(m.name)+(m.mitarbeiter_nr?' #'+_dfEsc(m.mitarbeiter_nr):'')+'</option>').join('');
   // bereits gewaehlten Namen behalten, auch wenn rausgefiltert
   if(cur&&!list.some(m=>m.name===cur))html+='<option value="'+_dfEsc(cur)+'" selected>'+_dfEsc(cur)+(zeitNameInStamm(cur)?'':' (nicht in Stammdaten!)')+'</option>';
   sel.innerHTML=html;
@@ -11985,7 +11989,7 @@ function todayStr(){return new Date().toISOString().split('T')[0];}
 // Stunden anzeigen. Nimmt Zahlen und deutsche Texte ("9,50"): vorher machte parseFloat("9,50") eine 9 daraus,
 // dadurch stand im Mail-PDF von Werkstatt/Arbeiter rechts eine halbe Stunde zu wenig (08.12.2026).
 function fmtStd(v){var n=parseFloat(String(v==null?'':v).replace(',','.'));if(v===null||v===undefined||v===''||isNaN(n))return '--';return (Math.round(n*100)/100).toFixed(2).replace('.',',');}
-function fmtD(d){if(!d)return'--';const p=String(d).split('-');return p.length===3?p[2]+'.'+p[1]+'.'+p[0]:d;}
+function fmtD(d){if(!d)return'--';d=String(d).replace(/[<>"'&]/g,'');const p=d.split('-');return p.length===3?p[2]+'.'+p[1]+'.'+p[0]:d;}
 // Datum mit Wochentag fuer den PDF-Kopf, z.B. "Montag, 05.10.2026". Faellt bei unbekanntem Format auf fmtD zurueck.
 function fmtDWd(d){if(!d)return'--';const p=String(d).substring(0,10).split('-');if(p.length!==3)return fmtD(d);const dt=new Date(parseInt(p[0],10),parseInt(p[1],10)-1,parseInt(p[2],10));if(isNaN(dt.getTime()))return fmtD(d);const WT=['Sonntag','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag'];return WT[dt.getDay()]+', '+p[2]+'.'+p[1]+'.'+p[0];}
 function dlFile(name,content,type){const b=new Blob([content],{type});const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download=name;a.click();URL.revokeObjectURL(u);}
@@ -12137,7 +12141,7 @@ function buildWS(){
     '<div class="fg"><label>Bereich</label>'+katSelectHTML('ws-kat','onWSKatChange()','bau')+'</div>'+
     '<div class="fg"><label>Projekt / Einsatzort</label><select id="ws-projekt">'+projektOptsByKat('bau','')+'</select></div>'+
     '<div class="fg"><label>Fahrzeug</label><select id="ws-fahrzeug"><option value="">- kein Fahrzeug -</option>'+
-    FAHRZEUGE.map(fz=>'<option value="'+fz.id+'">'+fz.kennzeichen+' - '+fz.typ+'</option>').join('')+'</select></div>'+
+    FAHRZEUGE.map(fz=>'<option value="'+fz.id+'">'+_dfEsc(fz.kennzeichen+' - '+fz.typ)+'</option>').join('')+'</select></div>'+
     '<div class="fg"><label>Wetter</label><select id="ws-wetter"><option>Sonnig</option><option>Bewoelkt</option><option>Regen</option><option>Frost</option></select></div>'+
     '</div></div>'+
     '<div class="qsec"><div class="qsec-t">Arbeitszeiten</div>'+
@@ -12334,7 +12338,7 @@ async function wsAddFZ(){
   if(error){toast('Fehler: '+error.message,'err');return;}
   await loadFahrzeuge();
   const sel=document.getElementById('ws-fahrzeug');
-  if(sel)sel.innerHTML='<option value="">- Fahrzeug waehlen -</option>'+FAHRZEUGE.map(fz=>'<option value="'+fz.id+'">'+fz.kennzeichen+' - '+fz.typ+'</option>').join('');
+  if(sel)sel.innerHTML='<option value="">- Fahrzeug waehlen -</option>'+FAHRZEUGE.map(fz=>'<option value="'+fz.id+'">'+_dfEsc(fz.kennzeichen+' - '+fz.typ)+'</option>').join('');
   toast('Fahrzeug angelegt','ok');buildFZListe();
 }
 
@@ -12619,18 +12623,18 @@ function addZeitRow(data={}){
   tr.innerHTML=
     '<td><select class="zeit-name" style="font-size:10px;min-width:120px" onchange="onZeitNameChange(this)">'+maRowOpts(data.name||'')+'</select></td>'+
     '<td><select class="zeit-qual" style="font-size:10px">'+['VA','Facharbeiter','Helfer','Azubi','Sub'].map(q=>'<option'+(data.qual===q?' selected':'')+'>'+q+'</option>').join('')+'</select></td>'+
-    '<td><input class="zeit-von" type="time" value="'+(data.von||'06:30')+'" style="width:76px" oninput="calcZR(this)"></td>'+
-    '<td><input class="zeit-bis" type="time" value="'+(data.bis||'16:30')+'" style="width:76px" oninput="calcZR(this)"></td>'+
+    '<td><input class="zeit-von" type="time" value="'+_dfEsc(data.von||'06:30')+'" style="width:76px" oninput="calcZR(this)"></td>'+
+    '<td><input class="zeit-bis" type="time" value="'+_dfEsc(data.bis||'16:30')+'" style="width:76px" oninput="calcZR(this)"></td>'+
     '<td>'+pausenSelect(data.pause||30,'zeit-pause')+'</td>'+
-    '<td><input class="zeit-netto" type="text" readonly value="'+(data.nettoArbeit||'')+'" style="width:52px;color:var(--gl);font-family:\'IBM Plex Mono\',monospace;font-weight:600"></td>'+
+    '<td><input class="zeit-netto" type="text" readonly value="'+_dfEsc(data.nettoArbeit||'')+'" style="width:52px;color:var(--gl);font-family:\'IBM Plex Mono\',monospace;font-weight:600"></td>'+
     '<td><select class="fahrt-sel" style="font-size:10px" onchange="calcZR(this)">'+
     '<option value="fahrer" '+(data.fahrt==='fahrer'||!data.fahrt?'selected':'')+'>Fahrer</option>'+
     '<option value="beifahrer" '+(data.fahrt==='beifahrer'?'selected':'')+'>Beifahrer</option>'+
     '<option value="privat" '+(data.fahrt==='privat'?'selected':'')+'>Privat</option>'+
     '</select></td>'+
     '<td><input class="zeit-fahrzeit" type="number" value="'+fzVal+'" min="0" style="width:60px;background:var(--s2);border:1px solid var(--b);border-radius:3px;padding:3px 6px;color:var(--earth);font-family:\'IBM Plex Mono\',monospace" oninput="calcZR(this)"></td>'+
-    '<td><input class="zeit-anteil" type="text" readonly value="'+(data.fahrtAnteil||'')+'" style="width:48px;color:var(--earth);font-family:\'IBM Plex Mono\',monospace;font-weight:600"></td>'+
-    '<td><input class="zeit-gesamt" type="text" readonly value="'+(data.gesamt||'')+'" style="width:56px;color:var(--gl);font-family:\'IBM Plex Mono\',monospace;font-weight:700;font-size:12px"></td>'+
+    '<td><input class="zeit-anteil" type="text" readonly value="'+_dfEsc(data.fahrtAnteil||'')+'" style="width:48px;color:var(--earth);font-family:\'IBM Plex Mono\',monospace;font-weight:600"></td>'+
+    '<td><input class="zeit-gesamt" type="text" readonly value="'+_dfEsc(data.gesamt||'')+'" style="width:56px;color:var(--gl);font-family:\'IBM Plex Mono\',monospace;font-weight:700;font-size:12px"></td>'+
     '<td><select class="row-pr" data-kat="'+rowKat+'" style="font-size:9px;min-width:90px;border:2px solid var(--gd)" onchange="onZeitProjektChange(this)">'+prOpts+'</select></td>'+
     '<td><select class="row-tae" style="font-size:9px;min-width:110px">'+taeOpts+'</select></td>'+
     '<td><button class="delbtn" ontouchstart="tsTap(event,this,function(){this.closest(\'tr\').remove();updZeitTotal();refreshStepMAs()}.bind(this))" onclick="tsKlick(function(){this.closest(\'tr\').remove();updZeitTotal();refreshStepMAs()}.bind(this))">&#x2715;</button></td>';
@@ -12660,17 +12664,17 @@ function calcZR(inp){
 }
 function updZeitTotal(){let t=0;document.querySelectorAll('.zeit-gesamt').forEach(e=>t+=parseFloat(e.value.replace(',','.'))||0);const el=document.getElementById('zeit-total');if(el)el.textContent=t.toFixed(2).replace('.',',')+'h gesamt';updateSplitInfo();updateMAOffen();}
 function getZeitRows(){return[...document.querySelectorAll('#zeit-body tr')].map(tr=>({name:tr.querySelector('.zeit-name')?.value||'',qual:tr.querySelector('.zeit-qual')?.value||'',von:tr.querySelector('.zeit-von')?.value||'',bis:tr.querySelector('.zeit-bis')?.value||'',pause:tr.querySelector('.zeit-pause')?.value||'60',nettoArbeit:tr.querySelector('.zeit-netto')?.value||'',fahrt:tr.querySelector('.fahrt-sel')?.value||'fahrer',fahrzeitMin:tr.querySelector('.zeit-fahrzeit')?.value||'0',fahrtAnteil:tr.querySelector('.zeit-anteil')?.value||'',gesamt:tr.querySelector('.zeit-gesamt')?.value||'',projektNr:projektFind(p=>p.id===tr.querySelector('.row-pr')?.value)?.nr||'',projektId:tr.querySelector('.row-pr')?.value||'',tae:tr.querySelector('.row-tae')?.value||''})).filter(r=>r.name);}
-function addMachRow(data={}){const tbody=document.getElementById('mach-body');if(!tbody)return;const tr=document.createElement('tr');const rowKat=data.projektId?getProjektKat(data.projektId):currentVAKat();const prOpts=rowProjektOpts(rowKat,data.projektId||'');tr.innerHTML='<td><select class="geraet-sel" style="font-size:10px;min-width:200px"><option value="">- Geraet -</option>'+GERAETE.map(g=>'<option value="'+_dfEsc(g.nr)+'" '+(data.geraetNr===g.nr?'selected':'')+'>'+_dfEsc(g.nr+' - '+g.bez)+'</option>').join('')+'</select></td><td><input type="text" class="mach-fzn" value="'+_dfEsc(data.fahrzeugnr||'')+'" placeholder="Kfz/Nr." style="width:80px"></td><td><input type="number" class="mach-std" value="'+(data.netto||'')+'" placeholder="Std." min="0" step="0.5" style="width:70px;color:var(--gl);font-family:\'IBM Plex Mono\',monospace;font-weight:700"></td><td><select class="row-pr" data-kat="'+rowKat+'" style="font-size:9px;min-width:90px">'+prOpts+'</select></td><td><button class="delbtn" ontouchstart="tsTap(event,this,function(){this.closest(\'tr\').remove()}.bind(this))" onclick="tsKlick(function(){this.closest(\'tr\').remove()}.bind(this))">&#x2715;</button></td>';tbody.appendChild(tr);}
+function addMachRow(data={}){const tbody=document.getElementById('mach-body');if(!tbody)return;const tr=document.createElement('tr');const rowKat=data.projektId?getProjektKat(data.projektId):currentVAKat();const prOpts=rowProjektOpts(rowKat,data.projektId||'');tr.innerHTML='<td><select class="geraet-sel" style="font-size:10px;min-width:200px"><option value="">- Geraet -</option>'+GERAETE.map(g=>'<option value="'+_dfEsc(g.nr)+'" '+(data.geraetNr===g.nr?'selected':'')+'>'+_dfEsc(g.nr+' - '+g.bez)+'</option>').join('')+'</select></td><td><input type="text" class="mach-fzn" value="'+_dfEsc(data.fahrzeugnr||'')+'" placeholder="Kfz/Nr." style="width:80px"></td><td><input type="number" class="mach-std" value="'+_dfEsc(data.netto||'')+'" placeholder="Std." min="0" step="0.5" style="width:70px;color:var(--gl);font-family:\'IBM Plex Mono\',monospace;font-weight:700"></td><td><select class="row-pr" data-kat="'+rowKat+'" style="font-size:9px;min-width:90px">'+prOpts+'</select></td><td><button class="delbtn" ontouchstart="tsTap(event,this,function(){this.closest(\'tr\').remove()}.bind(this))" onclick="tsKlick(function(){this.closest(\'tr\').remove()}.bind(this))">&#x2715;</button></td>';tbody.appendChild(tr);}
 function getMachRows(){return[...document.querySelectorAll('#mach-body tr')].map(tr=>{const geraetNr=tr.querySelector('.geraet-sel')?.value||'';const geraet=GERAETE.find(g=>g.nr===geraetNr);return{geraetNr,geraetBez:geraet?.bez||'',fahrzeugnr:tr.querySelector('.mach-fzn')?.value||'',netto:tr.querySelector('.mach-std')?.value||'',projektId:tr.querySelector('.row-pr')?.value||''};}).filter(r=>r.geraetNr);}
-function addStep(data={}){stepIdx++;const i=stepIdx;const maRows=getZeitRowsSimple();let maHtml=maRows.length>0?'<div class="ma-zuweisung"><div class="ma-zuw-title">Mitarbeiter zuweisen</div>'+maRows.map(ma=>{const checked=(data.mitarbeiter||[]).some(m=>m.name===ma.name);const std=(data.mitarbeiter||[]).find(m=>m.name===ma.name)?.stunden||'';return'<div class="ma-check-row"><input type="checkbox" class="ma-cb" data-name="'+_dfEsc(ma.name)+'" '+(checked?'checked':'')+' onchange="updateStepMA('+i+')"><span class="ma-name-lbl">'+_dfEsc(ma.name)+'</span><span class="ma-budget" data-name="'+_dfEsc(ma.name)+'"></span><input type="number" class="ma-h" data-name="'+_dfEsc(ma.name)+'" value="'+std+'" placeholder="Std." min="0" step="0.5" style="opacity:'+(checked?'1':'0.4')+'" oninput="updateStepMA('+i+')"></div>';}).join('')+'</div>':'<div style="font-family:\'IBM Plex Mono\',monospace;font-size:9px;color:var(--m);margin-top:6px" data-no-ma="1">Erst Mitarbeiter im Tab Zeiten eintragen</div>';
+function addStep(data={}){stepIdx++;const i=stepIdx;const maRows=getZeitRowsSimple();let maHtml=maRows.length>0?'<div class="ma-zuweisung"><div class="ma-zuw-title">Mitarbeiter zuweisen</div>'+maRows.map(ma=>{const checked=(data.mitarbeiter||[]).some(m=>m.name===ma.name);const std=(data.mitarbeiter||[]).find(m=>m.name===ma.name)?.stunden||'';return'<div class="ma-check-row"><input type="checkbox" class="ma-cb" data-name="'+_dfEsc(ma.name)+'" '+(checked?'checked':'')+' onchange="updateStepMA('+i+')"><span class="ma-name-lbl">'+_dfEsc(ma.name)+'</span><span class="ma-budget" data-name="'+_dfEsc(ma.name)+'"></span><input type="number" class="ma-h" data-name="'+_dfEsc(ma.name)+'" value="'+_dfEsc(std)+'" placeholder="Std." min="0" step="0.5" style="opacity:'+(checked?'1':'0.4')+'" oninput="updateStepMA('+i+')"></div>';}).join('')+'</div>':'<div style="font-family:\'IBM Plex Mono\',monospace;font-size:9px;color:var(--m);margin-top:6px" data-no-ma="1">Erst Mitarbeiter im Tab Zeiten eintragen</div>';
   const stepKat=data.projektId?getProjektKat(data.projektId):currentVAKat();
   const div=document.createElement('div');div.className='lief-block';div.id='step-'+i;
   div.innerHTML='<div class="lief-head"><div class="lief-num">'+i+'</div>'+
     '<select id="st-kat-'+i+'" onchange="onStepKatChange('+i+')" style="flex:0 0 110px;font-size:10px;background:var(--s3);border:1px solid var(--b);border-radius:3px;padding:3px 6px;color:var(--t)"><option value="bau" '+(stepKat!=='pflege'?'selected':'')+'>Bau</option><option value="pflege" '+(stepKat==='pflege'?'selected':'')+'>Pflege</option></select>'+
     '<select style="flex:1;min-width:140px;font-size:10px;background:var(--s3);border:1px solid var(--b);border-radius:3px;padding:3px 6px;color:var(--t)" id="st-pr-'+i+'" onchange="onStepProjektChange('+i+')">'+projektOptsByKat(stepKat,data.projektId||'')+'</select>'+
-    '<input type="text" id="st-pos-'+i+'" placeholder="LV-Pos." style="flex:0 0 70px;font-size:10px" value="'+(data.pos||'')+'">'+
+    '<input type="text" id="st-pos-'+i+'" placeholder="LV-Pos." style="flex:0 0 70px;font-size:10px" value="'+_dfEsc(data.pos||'')+'">'+
     '<button class="delbtn" ontouchstart="tsTap(event,this,function(){document.getElementById(\'step-'+i+'\').remove()})" onclick="tsKlick(function(){document.getElementById(\'step-'+i+'\').remove()})">&#x2715;</button></div>'+
-    '<div id="st-lv-wrap-'+i+'"></div><div id="st-leist-wrap-'+i+'"></div><textarea id="st-txt-'+i+'" style="min-height:60px;margin-bottom:4px" placeholder="Taetigkeit beschreiben...">'+(data.txt||'')+'</textarea>'+'<div style="display:flex;gap:6px;margin-top:8px"><div class="fg"><label>Menge</label><input type="text" id="st-mg-'+i+'" value="'+(data.menge||'')+'" placeholder="200 m2"></div><div class="fg"><label>Einheit</label><input type="text" id="st-eh-'+i+'" value="'+(data.eh||'')+'" placeholder="m2, lfm"></div></div>'+maHtml;
+    '<div id="st-lv-wrap-'+i+'"></div><div id="st-leist-wrap-'+i+'"></div><textarea id="st-txt-'+i+'" style="min-height:60px;margin-bottom:4px" placeholder="Taetigkeit beschreiben...">'+_dfEsc(data.txt||'')+'</textarea>'+'<div style="display:flex;gap:6px;margin-top:8px"><div class="fg"><label>Menge</label><input type="text" id="st-mg-'+i+'" value="'+_dfEsc(data.menge||'')+'" placeholder="200 m2"></div><div class="fg"><label>Einheit</label><input type="text" id="st-eh-'+i+'" value="'+_dfEsc(data.eh||'')+'" placeholder="m2, lfm"></div></div>'+maHtml;
   document.getElementById('steps-con')?.appendChild(div);if(data.projektId)renderStepLeistung(i,data.leistung||'');renderStepLV(i,data.lvId||'',data.pos||'');updateMAOffen();}
 
 function onStepKatChange(i){const kat=document.getElementById('st-kat-'+i)?.value||'bau';const sel=document.getElementById('st-pr-'+i);if(sel)sel.innerHTML=projektOptsByKat(kat,'');const w=document.getElementById('st-leist-wrap-'+i);if(w)w.innerHTML='';const w3=document.getElementById('st-lv-wrap-'+i);if(w3)w3.innerHTML='';}
@@ -12683,7 +12687,7 @@ function renderStepLeistung(i,selected){
   wrap.innerHTML='<div style="margin-bottom:6px"><label style="display:block;margin-bottom:3px">Leistung (Pflege)</label>'+
     '<select id="st-leist-'+i+'" style="width:100%;font-size:11px;background:var(--gg);border:1px solid var(--gd);border-radius:4px;padding:6px;color:var(--gl)">'+
     '<option value="">- Leistung waehlen -</option>'+
-    leist.map(l=>'<option value="'+l.replace(/"/g,'&quot;')+'" '+(selected===l?'selected':'')+'>'+l+'</option>').join('')+
+    leist.map(l=>'<option value="'+_dfEsc(l)+'" '+(selected===l?'selected':'')+'>'+_dfEsc(l)+'</option>').join('')+
     '</select></div>';
 }
 // ---- LV-Positionen im Arbeitsschritt (aus Tabelle lv_positionen) ----
@@ -12722,8 +12726,8 @@ function renderStepLV(i,selectedId,selectedPos){
     let opts='<option value="">- keine LV-Position (Regie / Zeitposition) -</option>';
     for(let k=0;k<list.length;k++){
       const p=list[k];
-      const bez=String(p.bezeichnung||'').replace(/</g,'&lt;').substring(0,58);
-      opts+='<option value="'+p.id+'" '+(sel===p.id?'selected':'')+'>'+p.pos_nr+' | '+bez+' ('+(p.menge_soll!=null?p.menge_soll:'')+' '+(p.einheit||'')+')</option>';
+      const bez=_dfEsc(String(p.bezeichnung||'').substring(0,58));
+      opts+='<option value="'+p.id+'" '+(sel===p.id?'selected':'')+'>'+_dfEsc(p.pos_nr)+' | '+bez+' ('+(p.menge_soll!=null?p.menge_soll:'')+' '+_dfEsc(p.einheit||'')+')</option>';
     }
     w2.innerHTML='<div style="margin-bottom:6px"><label style="display:block;margin-bottom:3px">LV-Position ('+list.length+' im Auftrag)</label>'+
       '<select id="st-lvsel-'+i+'" onchange="onStepLVChange('+i+')" style="width:100%;font-size:11px;background:var(--skyg);border:1px solid rgba(61,143,168,.4);border-radius:4px;padding:6px;color:var(--sky)">'+opts+'</select>'+
@@ -12780,14 +12784,14 @@ function updateMAOffen(){
     b.innerHTML='<span style="color:var(--m)">Zeiten '+fmt(t)+'h</span> &middot; '+restHtml;
   });
 }
-function refreshStepMAs(){const blocks=document.querySelectorAll('[id^="step-"]');if(!blocks.length)return;const maRows=getZeitRowsSimple();blocks.forEach(block=>{const idx=block.id.replace('step-','');let zone=block.querySelector('.ma-zuweisung');const noMA=block.querySelector('[data-no-ma]');const checked={};block.querySelectorAll('.ma-cb').forEach(cb=>{checked[cb.dataset.name]=cb.checked;});const stunden={};block.querySelectorAll('.ma-h').forEach(h=>{stunden[h.dataset.name]=h.value;});if(maRows.length===0){if(zone)zone.remove();if(!noMA){const msg=document.createElement('div');msg.setAttribute('data-no-ma','1');msg.style.cssText='font-family:\'IBM Plex Mono\',monospace;font-size:9px;color:var(--m);margin-top:6px';msg.textContent='Erst Mitarbeiter im Tab Zeiten eintragen';block.appendChild(msg);}return;}if(noMA)noMA.remove();if(!zone){zone=document.createElement('div');zone.className='ma-zuweisung';block.appendChild(zone);}zone.innerHTML='<div class="ma-zuw-title">Mitarbeiter zuweisen</div>'+maRows.map(ma=>{const ic=checked[ma.name]||false;const h=stunden[ma.name]||'';return'<div class="ma-check-row"><input type="checkbox" class="ma-cb" data-name="'+ma.name+'" '+(ic?'checked':'')+' onchange="updateStepMA('+idx+')"><span class="ma-name-lbl">'+ma.name+'</span><span class="ma-budget" data-name="'+ma.name+'"></span><input type="number" class="ma-h" data-name="'+ma.name+'" value="'+h+'" placeholder="Std." min="0" step="0.5" style="opacity:'+(ic?'1':'0.4')+'" oninput="updateStepMA('+idx+')"></div>';}).join('');});updateMAOffen();}
+function refreshStepMAs(){const blocks=document.querySelectorAll('[id^="step-"]');if(!blocks.length)return;const maRows=getZeitRowsSimple();blocks.forEach(block=>{const idx=block.id.replace('step-','');let zone=block.querySelector('.ma-zuweisung');const noMA=block.querySelector('[data-no-ma]');const checked={};block.querySelectorAll('.ma-cb').forEach(cb=>{checked[cb.dataset.name]=cb.checked;});const stunden={};block.querySelectorAll('.ma-h').forEach(h=>{stunden[h.dataset.name]=h.value;});if(maRows.length===0){if(zone)zone.remove();if(!noMA){const msg=document.createElement('div');msg.setAttribute('data-no-ma','1');msg.style.cssText='font-family:\'IBM Plex Mono\',monospace;font-size:9px;color:var(--m);margin-top:6px';msg.textContent='Erst Mitarbeiter im Tab Zeiten eintragen';block.appendChild(msg);}return;}if(noMA)noMA.remove();if(!zone){zone=document.createElement('div');zone.className='ma-zuweisung';block.appendChild(zone);}zone.innerHTML='<div class="ma-zuw-title">Mitarbeiter zuweisen</div>'+maRows.map(ma=>{const ic=checked[ma.name]||false;const h=stunden[ma.name]||'';return'<div class="ma-check-row"><input type="checkbox" class="ma-cb" data-name="'+_dfEsc(ma.name)+'" '+(ic?'checked':'')+' onchange="updateStepMA('+idx+')"><span class="ma-name-lbl">'+_dfEsc(ma.name)+'</span><span class="ma-budget" data-name="'+_dfEsc(ma.name)+'"></span><input type="number" class="ma-h" data-name="'+_dfEsc(ma.name)+'" value="'+_dfEsc(h)+'" placeholder="Std." min="0" step="0.5" style="opacity:'+(ic?'1':'0.4')+'" oninput="updateStepMA('+idx+')"></div>';}).join('');});updateMAOffen();}
 function getStepMAs(idx){const block=document.getElementById('step-'+idx);if(!block)return[];const result=[];block.querySelectorAll('.ma-cb:checked').forEach(cb=>{const h=block.querySelector('.ma-h[data-name="'+cb.dataset.name+'"]');result.push({name:cb.dataset.name,stunden:h?.value||''});});return result;}
 function getSteps(){return[...document.querySelectorAll('[id^="step-"]')].filter(b=>b.id.match(/^step-\d+$/)).map(b=>{const i=b.id.replace('step-','');const pid=b.querySelector('#st-pr-'+i)?.value||'';return{txt:b.querySelector('#st-txt-'+i)?.value||'',projektId:pid,projektNr:projektFind(p=>p.id===pid)?.nr||'',pos:b.querySelector('#st-pos-'+i)?.value||'',leistung:b.querySelector('#st-leist-'+i)?.value||'',menge:b.querySelector('#st-mg-'+i)?.value||'',eh:b.querySelector('#st-eh-'+i)?.value||'',lvId:b.querySelector('#st-lvid-'+i)?.value||'',mitarbeiter:getStepMAs(i)};}).filter(s=>s.txt||s.lvId);}
 function addLief(data={}){liefIdx++;const i=liefIdx;const div=document.createElement('div');div.className='lief-block';div.innerHTML='<div class="lief-head"><div class="lief-num" style="background:var(--earthg);border-color:var(--earth);color:var(--earth)">'+i+'</div><button class="delbtn" style="margin-left:auto" ontouchstart="tsTap(event,this,function(){this.closest(\'.lief-block\').remove()}.bind(this))" onclick="tsKlick(function(){this.closest(\'.lief-block\').remove()}.bind(this))">&#x2715;</button></div><div class="row"><div class="fg w50"><label>Lieferant</label><input type="text" id="lf-firma-'+i+'" value="'+_dfEsc(data.firma||'')+'" placeholder="Muster GmbH..."></div><div class="fg w50"><label>Lieferschein-Nr.</label><input type="text" id="lf-ls-'+i+'" value="'+_dfEsc(data.ls||'')+'" placeholder="LS-001"></div><div class="fg w50"><label>Material</label><input type="text" id="lf-mat-'+i+'" value="'+_dfEsc(data.mat||'')+'" placeholder="Rollrasen...">'+'</div><div class="fg w25"><label>Menge</label><input type="number" id="lf-mg-'+i+'" value="'+_dfEsc(data.menge||'')+'"></div><div class="fg w25"><label>Einheit</label><select id="lf-eh-'+i+'"><option>m2</option><option>m3</option><option>t</option><option>lfm</option><option>Stk</option><option>kg</option><option>l</option></select></div><div class="fg w50"><label>Status</label><select id="lf-ok-'+i+'"><option>OK</option><option>Teillieferung</option><option>Falsche Ware</option><option>Maengel</option><option>Verzug</option></select></div><div class="fg w50"><label>Bemerkung</label><input type="text" id="lf-bem-'+i+'" value="'+_dfEsc(data.bem||'')+'"></div></div>';const lfEh=div.querySelector('#lf-eh-'+i);if(lfEh&&data.eh)lfEh.value=data.eh;const lfOk=div.querySelector('#lf-ok-'+i);if(lfOk&&data.ok)lfOk.value=data.ok;document.getElementById('lief-con')?.appendChild(div);}
 function getLiefData(){return[...document.querySelectorAll('#lief-con .lief-block')].map(b=>{const f=function(p){const el=b.querySelector('[id^="'+p+'"]');return el?el.value:undefined;};return{firma:f('lf-firma-'),ls:f('lf-ls-'),mat:f('lf-mat-'),menge:f('lf-mg-'),eh:f('lf-eh-'),ok:f('lf-ok-'),bem:f('lf-bem-')};}).filter(l=>l.firma||l.mat);}
 function addMenge(data={}){const div=document.createElement('div');div.className='lief-block';div.style.padding='8px';div.innerHTML='<div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap"><input type="text" placeholder="Bezeichnung" value="'+_dfEsc(data.bez||'')+'" style="flex:2;min-width:100px"><input type="number" placeholder="Menge" value="'+_dfEsc(data.menge||'')+'" style="flex:0 0 75px"><select style="flex:0 0 65px;font-size:10px"><option>m2</option><option>m3</option><option>t</option><option>lfm</option><option>Stk</option><option>kg</option></select><input type="text" placeholder="LV-Pos." value="'+_dfEsc(data.pos||'')+'" style="flex:0 0 80px;font-family:\'IBM Plex Mono\',monospace;font-size:10px"><button class="delbtn" ontouchstart="tsTap(event,this,function(){this.closest(\'.lief-block\').remove()}.bind(this))" onclick="tsKlick(function(){this.closest(\'.lief-block\').remove()}.bind(this))">&#x2715;</button></div>';const mgEh=div.querySelector('select');if(mgEh&&data.eh)mgEh.value=data.eh;document.getElementById('mengen-con')?.appendChild(div);}
 function getMengen(){return[...document.querySelectorAll('#mengen-con .lief-block')].map(b=>{const is=b.querySelectorAll('input'),se=b.querySelector('select');return{bez:is[0]?.value,menge:is[1]?.value,eh:se?.value,pos:is[2]?.value};}).filter(m=>m.bez);}
-function addLVRow(data={}){const tbody=document.getElementById('lv-body');if(!tbody)return;const tr=document.createElement('tr');const rowKat=data.projektId?getProjektKat(data.projektId):currentVAKat();const prOpts=rowProjektOpts(rowKat,data.projektId||'');tr.innerHTML='<td><input type="text" value="'+(data.pos||'')+'" placeholder="03.02.01" style="width:75px;font-family:\'IBM Plex Mono\',monospace;font-size:10px"></td><td><input type="text" value="'+(data.bez||'')+'" placeholder="Bezeichnung" style="min-width:110px"></td><td><select style="font-size:10px"><option>m2</option><option>m3</option><option>t</option><option>lfm</option><option>Stk</option><option>h</option></select></td><td><input type="number" value="'+(data.soll||'')+'" placeholder="0" style="width:60px"></td><td><input type="number" value="'+(data.ist||'')+'" placeholder="0" style="width:60px;color:var(--gl);font-weight:700"></td><td><select class="row-pr" data-kat="'+rowKat+'" style="font-size:9px;min-width:70px">'+prOpts+'</select></td><td><button class="delbtn" ontouchstart="tsTap(event,this,function(){this.closest(\'tr\').remove()}.bind(this))" onclick="tsKlick(function(){this.closest(\'tr\').remove()}.bind(this))">&#x2715;</button></td>';tbody.appendChild(tr);}
+function addLVRow(data={}){const tbody=document.getElementById('lv-body');if(!tbody)return;const tr=document.createElement('tr');const rowKat=data.projektId?getProjektKat(data.projektId):currentVAKat();const prOpts=rowProjektOpts(rowKat,data.projektId||'');tr.innerHTML='<td><input type="text" value="'+_dfEsc(data.pos||'')+'" placeholder="03.02.01" style="width:75px;font-family:\'IBM Plex Mono\',monospace;font-size:10px"></td><td><input type="text" value="'+_dfEsc(data.bez||'')+'" placeholder="Bezeichnung" style="min-width:110px"></td><td><select style="font-size:10px"><option>m2</option><option>m3</option><option>t</option><option>lfm</option><option>Stk</option><option>h</option></select></td><td><input type="number" value="'+_dfEsc(data.soll||'')+'" placeholder="0" style="width:60px"></td><td><input type="number" value="'+_dfEsc(data.ist||'')+'" placeholder="0" style="width:60px;color:var(--gl);font-weight:700"></td><td><select class="row-pr" data-kat="'+rowKat+'" style="font-size:9px;min-width:70px">'+prOpts+'</select></td><td><button class="delbtn" ontouchstart="tsTap(event,this,function(){this.closest(\'tr\').remove()}.bind(this))" onclick="tsKlick(function(){this.closest(\'tr\').remove()}.bind(this))">&#x2715;</button></td>';tbody.appendChild(tr);}
 function getLVRows(){return[...document.querySelectorAll('#lv-body tr')].map(tr=>{const is=tr.querySelectorAll('input'),ss=tr.querySelectorAll('select');return{pos:is[0]?.value,bez:is[1]?.value,eh:ss[0]?.value,soll:is[2]?.value,ist:is[3]?.value,projektId:ss[1]?.value};}).filter(r=>r.pos||r.bez);}
 function addMangel(data={}){mangelIdx++;const i=mangelIdx;const div=document.createElement('div');div.className='mangel-block';div.innerHTML='<div style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1"><div style="display:flex;gap:5px;margin-bottom:6px"><select style="font-size:10px;border-color:rgba(196,72,40,.3);background:var(--s1)"><option>Mangel (Material)</option><option>Mangel (Ausfuehrung)</option><option>Behinderung</option><option>Lieferverzug</option><option>Sicherheit</option></select><select style="font-size:10px;border-color:rgba(196,72,40,.3);background:var(--s1)"><option>Mittel</option><option>Hoch</option><option>Niedrig</option></select></div><textarea id="mg-'+i+'" placeholder="Mangelbeschreibung..." style="min-height:50px;border-color:rgba(196,72,40,.25)">'+_dfEsc(data.txt||'')+'</textarea>'+'<input type="text" placeholder="Massnahme / Verantwortlich" style="margin-top:6px;border-color:rgba(196,72,40,.2)" value="'+_dfEsc(data.massnahme||'')+'"></div><button class="delbtn" ontouchstart="tsTap(event,this,function(){this.closest(\'.mangel-block\').remove()}.bind(this))" onclick="tsKlick(function(){this.closest(\'.mangel-block\').remove()}.bind(this))">&#x2715;</button></div>';const mgSel=div.querySelectorAll('select');if(data.typ&&mgSel[0])mgSel[0].value=data.typ;if(data.schwere&&mgSel[1])mgSel[1].value=data.schwere;document.getElementById('mangel-con')?.appendChild(div);}
 function getMangelData(){return[...document.querySelectorAll('.mangel-block')].map(b=>{const sels=b.querySelectorAll('select'),ta=b.querySelector('textarea'),m=b.querySelector('input[type=text]');return{typ:sels[0]?.value,schwere:sels[1]?.value,txt:ta?.value,massnahme:m?.value};}).filter(m=>m.txt);}
@@ -13178,10 +13182,10 @@ function inboxRender(){
     const anMA=(n.typ==='frage'||n.typ==='korrektur');
     let btns='';
     if(anMA){
-      btns='<button class="btn btn-p" ontouchstart="tsTap(event,this,function(){inboxBerichtOeffnen(\''+n.bericht_id+'\')})" onclick="tsKlick(function(){inboxBerichtOeffnen(\''+n.bericht_id+'\')})">'+(n.typ==='korrektur'?'Bericht korrigieren':'Bericht oeffnen')+'</button>'+
+      btns='<button class="btn btn-p" ontouchstart="tsTap(event,this,function(){inboxBerichtOeffnen(\''+idSicher(n.bericht_id)+'\')})" onclick="tsKlick(function(){inboxBerichtOeffnen(\''+idSicher(n.bericht_id)+'\')})">'+(n.typ==='korrektur'?'Bericht korrigieren':'Bericht oeffnen')+'</button>'+
         '<button class="btn btn-sky" ontouchstart="tsTap(event,this,function(){inboxAntworten(\''+n.id+'\')})" onclick="tsKlick(function(){inboxAntworten(\''+n.id+'\')})">Antworten</button>';
     }else{
-      btns='<button class="btn btn-sky" ontouchstart="tsTap(event,this,function(){inboxPdf(\''+n.bericht_id+'\')})" onclick="tsKlick(function(){inboxPdf(\''+n.bericht_id+'\')})">PDF ansehen</button>'+
+      btns='<button class="btn btn-sky" ontouchstart="tsTap(event,this,function(){inboxPdf(\''+idSicher(n.bericht_id)+'\')})" onclick="tsKlick(function(){inboxPdf(\''+idSicher(n.bericht_id)+'\')})">PDF ansehen</button>'+
         '<button class="btn" ontouchstart="tsTap(event,this,function(){inboxErledigt(\''+n.id+'\')})" onclick="tsKlick(function(){inboxErledigt(\''+n.id+'\')})">Erledigt &#x2713;</button>';
     }
     return '<div class="ib-item '+_dfEsc(n.typ)+'">'+
@@ -13569,8 +13573,8 @@ let AUSB_BH=[];        // Berichtsheft-Eintraege (Kontext: eigene oder alle)
 let bhEditId=null;     // gerade bearbeiteter Berichtsheft-Eintrag
 const AUSB_BUCKET='ausbildung';  // Supabase-Storage-Bucket
 
-function escH(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
-function azFmtD(d){if(!d)return'--';const p=String(d).substring(0,10).split('-');return p.length===3?p[2]+'.'+p[1]+'.'+p[0]:d;}
+function escH(s){return _dfEsc(s);}
+function azFmtD(d){if(!d)return'--';d=String(d).replace(/[<>"'&]/g,'');const p=String(d).substring(0,10).split('-');return p.length===3?p[2]+'.'+p[1]+'.'+p[0]:d;}
 function azFmtDT(d){if(!d)return'--';const dt=new Date(d);if(isNaN(dt))return azFmtD(d);return azFmtD(d)+' '+String(dt.getHours()).padStart(2,'0')+':'+String(dt.getMinutes()).padStart(2,'0');}
 // Botanische Namen: *Text* wird kursiv dargestellt (nach dem Escapen!).
 function botH(s){
@@ -13655,6 +13659,7 @@ function bilderHTML(bilder){
   var html='<div class="az-bilder">';
   bilder.forEach(function(b){
     if(!b||!b.url)return;
+    if(!urlSicher(b.url)&&!/^data:image\//i.test(b.url))return;
     html+='<figure class="az-bild">'+
       '<a href="'+escH(b.url)+'" target="_blank" rel="noopener">'+
       '<img src="'+escH(b.url)+'" alt="'+escH(b.bez||'Bild')+'" loading="lazy">'+
@@ -13865,7 +13870,7 @@ function openMaterial(id){
     (m.beschreibung?'<div class="az-muted" style="margin-bottom:12px">'+escH(m.beschreibung)+'</div>':'')+
     inhalt+
     bilderHTML(m.bilder)+
-    (m.link_url?'<div style="margin-top:14px"><a href="'+escH(m.link_url)+'" target="_blank" rel="noopener" class="btn btn-sky" style="text-decoration:none">Externes Material oeffnen &#8599;</a></div>':'')+
+    (urlSicher(m.link_url)?'<div style="margin-top:14px"><a href="'+urlSicher(m.link_url)+'" target="_blank" rel="noopener" class="btn btn-sky" style="text-decoration:none">Externes Material oeffnen &#8599;</a></div>':'')+
     '</div>';
 }
 
@@ -14018,12 +14023,12 @@ function abgDetailHTML(a){
   let html='';
   (a.antworten||[]).forEach(function(x,i){
     const hatP=(x.punkte!=null&&x.max!=null);
-    html+='<div class="az-qbox"><div class="az-qnr">Frage '+(i+1)+(hatP?' &middot; '+x.punkte+' / '+x.max+' Punkte':'')+'</div>'+
+    html+='<div class="az-qbox"><div class="az-qnr">Frage '+(i+1)+(hatP?' &middot; '+_dfEsc(x.punkte)+' / '+_dfEsc(x.max)+' Punkte':'')+'</div>'+
       '<div class="az-qfrage">'+botH(x.frage)+'</div>'+
       bilderHTML(x.bilder);
     if(x.typ==='text'){
       html+='<div class="az-muted"><b>Antwort:</b> '+(x.antwort?botH(x.antwort):'<i>keine Antwort</i>')+'</div>';
-      var trefferTxt=(x.mind_anzahl&&x.treffer!=null)?' ('+x.treffer+' von '+x.mind_anzahl+' geforderten Nennungen erkannt)':'';
+      var trefferTxt=(x.mind_anzahl&&x.treffer!=null)?' ('+_dfEsc(x.treffer)+' von '+_dfEsc(x.mind_anzahl)+' geforderten Nennungen erkannt)':'';
       if(x.teil)html+='<div class="az-ansbad" style="margin-top:4px">&#8226; teilweise richtig'+trefferTxt+'</div>';
       else if(x.korrekt===true)html+='<div class="az-ansok" style="margin-top:4px">&#10003; richtig'+trefferTxt+'</div>';
       else if(x.korrekt===false)html+='<div class="az-ansbad" style="margin-top:4px">&#10007; falsch'+trefferTxt+'</div>';
@@ -16714,7 +16719,7 @@ function aendKopf(a){
 }
 const AEND_FELD={datum:'Datum',projekt_nr:'Projekt',von:'Beginn',bis:'Ende',pause_min:'Pause (min)',fahrzeit_min:'Fahrzeit (min)',fahrt_status:'Fahrt',
   netto_arbeit_h:'Arbeitszeit (h)',netto_gesamt_h:'Gesamt (h)',taetigkeit_text:'Taetigkeit',besonder:'Besonderheiten',bemerkungen:'Bemerkungen',naechstes:'Naechste Schritte',
-  zeit_rows:'Zeiten',mach_rows:'Geraete',fahrer_begruendung:'Begruendung Fahrer',steps:'Arbeitsschritte',mengen:'Mengen',lieferungen:'Lieferungen',taetigkeiten:'Taetigkeiten',maengel:'Maengel',wetter:'Wetter'};
+  zeit_rows:'Zeiten',mach_rows:'Geraete',fahrer_begruendung:'Begruendung Fahrer',steps:'Arbeitsschritte',mengen:'Mengen',lieferungen:'Lieferungen',taetigkeiten:'Taetigkeiten',maengel:'Maengel',wetter:'Wetter',ag_name:'Unterschrift Auftraggeber',ag_am:'Unterschrieben am'};
 const AEND_SCHLUESSEL={name:'Name',personalNr:'Personal-Nr.',geraetNr:'Geraet',geraetBez:'Geraet',von:'Beginn',bis:'Ende',pause:'Pause',fahrzeitMin:'Fahrzeit',fahrt:'Fahrt',nettoArbeit:'Arbeit',fahrtAnteil:'Fahrtanteil',gesamt:'Gesamt',
   projektNr:'Projekt',netto:'Stunden',fahrzeugnr:'Kfz',txt:'Text',menge:'Menge',eh:'Einheit',pos:'LV-Pos.',bez:'Bezeichnung',mat:'Material',firma:'Lieferant',bem:'Bemerkung',ls:'Lieferschein',ok:'Status',leistung:'Leistung'};
 const AEND_OHNE=['projekt_id','projektId','lvId','mitarbeiter_nr','mitarbeiter_name','erstellt_am','mitarbeiter','qual','tae'];
