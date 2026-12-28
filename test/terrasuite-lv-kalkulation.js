@@ -19,6 +19,7 @@
 //   el.getResult()                          aktuelles Ergebnis (Engine-Objekt)
 //   el.addPositionen(liste, titelNamen)     Positionen ergänzen, vorhandene OZ bleiben; gibt die Anzahl zurück
 //   el.setAppStand(obj)                     Verweis auf den in der App gespeicherten Stand (projekt.app)
+//   el.sichernJetzt() / el.verwerfen()      Browser-Speicher sofort schreiben / leeren (Abmelden)
 //   Event 'lv-kalkulation-change'           detail = Ergebnisobjekt
 // =============================================================================
 
@@ -145,6 +146,11 @@ class TerrasuiteLvKalkulation extends HTMLElement {
     return c;
   }
   setAppStand(obj) { if (obj) this.p.app = obj; else delete this.p.app; this._sichern(); }
+  sichernJetzt() { this._flush(); }
+  verwerfen() {
+    this._dirty = false; clearTimeout(this._t);
+    try { localStorage.removeItem(this._key()); } catch (e) { console.error('Angebotskalkulation: Browser-Speicher nicht geleert', e); }
+  }
   _key() { const u = this.dataset.nutzer; return u ? KEY + '-' + u : KEY; }
 
   // ---- Daten
@@ -211,7 +217,7 @@ class TerrasuiteLvKalkulation extends HTMLElement {
     else if (a === 'json') this._download(JSON.stringify(p, null, 1), (p.meta.name || 'projekt').replace(/[^\wäöüÄÖÜß-]+/g, '_') + '.json', 'application/json');
     else if (a === 'csv') this._download('\ufeff' + toCSV(this.r), 'kalkulation.csv', 'text/csv');
     else if (a === 'laden') { this.shadowRoot.querySelector('[data-datei]').click(); return; }
-    else if (a === 'demo') { if (!confirm('Beispielprojekt laden? Das aktuelle Projekt im Browser wird ersetzt - vorher als Datei sichern.')) return; this.setProjekt(JSON.parse(JSON.stringify(DEMO_PROJEKT))); return; }
+    else if (a === 'demo') { if (!confirm('Beispielprojekt laden? Das aktuelle Projekt im Browser wird ersetzt - vorher als Datei sichern.')) return; this.setProjekt(JSON.parse(JSON.stringify(DEMO_PROJEKT))); this.verwerfen(); return; }
     else if (a === 'neu') { if (!confirm('Leeres Projekt anlegen? Das aktuelle Projekt im Browser wird ersetzt - vorher als Datei sichern.')) return; this.setProjekt(leeresProjekt()); return; }
     else if (a === 'lv') {
       const neu = importLV(this.shadowRoot.querySelector('[data-lvtext]').value);
@@ -227,7 +233,14 @@ class TerrasuiteLvKalkulation extends HTMLElement {
       else if (v === 'firma') { const k = (prompt('Kürzel der Firma (ein Buchstabe, z. B. B):') || '').trim().toUpperCase(); if (!k || p.firmen.some(x => x.id === k)) return; const f = leeresProjekt().firmen[0]; f.id = k; f.name = 'Partnerfirma ' + k; p.firmen.push(f); }
     }
     else if (a === 'del') { const arr = this._get(v); const i = +t.dataset.i; if (Array.isArray(arr) && confirm('Eintrag löschen?')) arr.splice(i, 1); else return; }
-    this._calc(); this._sichern(); this.render();
+    else if (a === 'posdel') {
+      const i = this.idx[this.sel], q = p.positionen[i], x = this.r.positionen[i];
+      if (!q || !confirm('Position ' + q.oz + ' "' + (q.kurz || '') + '" (' + eur(x.gp) + ') endgültig aus dieser Kalkulation löschen?')) return;
+      p.positionen.splice(i, 1); this.sel = null; this.msg = 'Position ' + q.oz + ' gelöscht.';
+    }
+    this._calc();
+    if (a === 'lv' || a === 'add' || a === 'del' || a === 'posdel') this._sichern(); // Blättern allein ist keine Änderung
+    this.render();
   }
   _datei(inp) {
     const f = inp.files && inp.files[0]; if (!f) return;
@@ -288,7 +301,7 @@ class TerrasuiteLvKalkulation extends HTMLElement {
       '<div class="card"><h3>Projekt</h3><div class="f2">' + this._f('Projektname', 'meta.name', 'txt') + this._f('Auftraggeber', 'meta.auftraggeber', 'txt') + this._f('Vergabe-Nr.', 'meta.vergabeNr', 'txt') + this._f('Abgabe', 'meta.abgabe', 'txt', 'type="date"') + '</div>' +
       (p.meta.hinweis ? '<div class="note">' + esc(p.meta.hinweis) + '</div>' : '') +
       '<div class="btns"><button class="btn" data-act="json">Projekt als Datei sichern</button><button class="btn ghost" data-act="laden">Projektdatei laden</button><button class="btn ghost" data-act="csv">Positionen als CSV</button><button class="btn ghost" data-act="demo">Beispielprojekt</button><button class="btn warn" data-act="neu">Leeres Projekt</button></div>' +
-      '<div class="note">Eingaben werden laufend in diesem Browser gesichert. Für ein anderes Gerät oder andere Personen: oben in der App speichern (nur Admin) oder als Datei sichern.</div>' +
+      '<div class="note">Eingaben werden laufend in diesem Browser gesichert und beim Abmelden vom Gerät gelöscht. Für ein anderes Gerät oder andere Personen: oben in der App speichern (nur Admin) oder als Datei sichern.</div>' +
       '<details style="margin-top:10px"><summary>LV-Positionen einfügen (aus Excel kopiert oder CSV)</summary><textarea data-lvtext placeholder="1.1.10; Baustelle einrichten; 1; psch&#10;1.2.10; Pflaster 20/10/8 liefern und verlegen; 850; m2"></textarea><div class="btns"><button class="btn ghost" data-act="lv">Positionen übernehmen</button></div><div class="note">Je Zeile: OZ; Kurztext; Menge; Einheit - getrennt durch Semikolon oder Tabulator.</div></details></div>';
   }
   _prow(x) {
@@ -329,7 +342,8 @@ class TerrasuiteLvKalkulation extends HTMLElement {
       (names.length ? '<div class="note">Verwendet: ' + names.map(k => '<code>' + esc(k) + '</code> = ' + n(r.vars[k]) + (pm[k] ? ' (' + esc(pm[k].name) + ')' : k === 'H' ? ' (Stunden je Tag x Erschwernis)' : '')).join(' · ') + '</div>' : '') +
       '<div class="note">Zahl oder Formel mit Preis-Kürzeln, z. B. <code>2,3*(schotter+fracht)</code>. Kürzel stehen im Reiter Preise.</div></div>' +
       '<div class="card"><h3>So entsteht der Einheitspreis</h3>' + steps.map(s => '<div class="kv' + (s.s ? ' s' : '') + '"><span>' + esc(s.t) + '<small>' + esc(s.f) + '</small></span><b>' + esc(s.w) + '</b></div>').join('') +
-      '<div class="kv"><span>Lohnstunden dieser Position</span><b>' + n(x.aw * x.menge, 1) + ' h</b></div><div class="kv"><span>Kolonnentage</span><b>' + n(x.tl > 0 ? x.menge / x.tl * (1 + r.annahmen.erschwernis) : 0, 1) + '</b></div></div>';
+      '<div class="kv"><span>Lohnstunden dieser Position</span><b>' + n(x.aw * x.menge, 1) + ' h</b></div><div class="kv"><span>Kolonnentage</span><b>' + n(x.tl > 0 ? x.menge / x.tl * (1 + r.annahmen.erschwernis) : 0, 1) + '</b></div></div>' +
+      '<div class="btns" style="margin:0 0 12px"><button class="btn warn" data-act="posdel">Position löschen</button></div><div class="note" style="padding:0 0 12px">Nur nicht anbieten? Dann oben den Haken "Position wird angeboten" entfernen, der Ansatz bleibt erhalten.</div>';
   }
   _preise() {
     const p = this.p, use = {};
