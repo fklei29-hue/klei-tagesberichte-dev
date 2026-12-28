@@ -20,7 +20,7 @@ body.theme-light{--b:#c2ccb0;}
 body.theme-light input,body.theme-light textarea,body.theme-light select{background:#ffffff;color:#1f2a0d;}
 body.theme-light .toast{box-shadow:0 6px 20px rgba(0,0,0,.15);}
 body.theme-light #sig-canvas{background:white;}
-body.theme-light terrasuite-kalkulation{--bg:#eef0ea;--surface:#ffffff;--surface2:#f0f2ec;--line:#c2ccb0;--text:#1f2a0d;--muted:#5a6748;--accent:#3a6818;--warn:#b25e18;}
+body.theme-light terrasuite-kalkulation,body.theme-light terrasuite-lv-kalkulation{--bg:#eef0ea;--surface:#ffffff;--surface2:#f0f2ec;--line:#c2ccb0;--text:#1f2a0d;--muted:#5a6748;--accent:#3a6818;--warn:#b25e18;}
 .theme-btn{background:none;border:1px solid var(--b);border-radius:var(--rad);padding:6px 10px;color:var(--m);font-size:14px;cursor:pointer;line-height:1;}
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;touch-action:manipulation;}
 html,body{height:100%;overflow:hidden;}
@@ -618,7 +618,7 @@ input[type=date]::-webkit-date-and-time-value,input[type=time]::-webkit-date-and
   .ts-head .ts-word{font-size:14px;}
   .ts-head .ts-user,.ts-head .ib-txt,.ts-head .admin-badge{display:none;}
   .ts-head .hbtn,.ts-head .theme-btn{padding:6px 9px;}
-  #brpanel-kalk .a-sec,#apanel-kalk .a-sec{padding-left:6px;padding-right:6px;}
+  #brpanel-kalk .a-sec,#apanel-kalk .a-sec,#appanel-kalk .a-sec{padding-left:6px;padding-right:6px;}
   /* Werkstatt-Design: Seitenleiste ist ausgeblendet, der Inhalt sass trotzdem in der schmalen Spalte */
   body.wsd .app{grid-template-columns:1fr;}
   body.wsd .content{padding:14px 12px 28px;}
@@ -9250,7 +9250,7 @@ function ladeKalkModul(cb){
 function renderKalkPanel(panelId){
   var panel=document.getElementById(panelId);
   if(!panel)return;
-  if(panel.querySelector('terrasuite-kalkulation'))return; // schon eingebunden, Eingaben bleiben erhalten
+  if(panel.querySelector('terrasuite-kalkulation')){renderLvKalkPanel(panelId);return;} // schon eingebunden, Eingaben bleiben erhalten
   panel.innerHTML='<div class="a-sec"><div class="a-sec-title">Kalkulation Sportplatzbau</div>'+
     '<div style="font-size:11px;color:var(--m);line-height:1.5;margin-bottom:10px">Budget-Kalkulation fuer Sportplatz-Projekte: 75 LV-Positionen, Region Kassel/Nordhessen, Preisstand Juli 2026. Alle Preise netto, ohne Planungs- und Baunebenkosten (Budgetreserve 10-20 % empfohlen). Vor einer Vergabe die Einheitspreise mit aktuellen regionalen Preisen abgleichen.</div>'+
     '<div id="'+panelId+'-kalkslot"><div style="color:var(--m);font-size:11px;padding:8px">Kalkulationsmodul wird geladen...</div></div></div>';
@@ -9264,6 +9264,18 @@ function renderKalkPanel(panelId){
     slot.innerHTML='';
     slot.appendChild(document.createElement('terrasuite-kalkulation'));
   });
+  renderLvKalkPanel(panelId);
+}
+// Angebotskalkulation (LV) unter der Sportplatz-Kalkulation. Alles Weitere steht in lv-kalk-app.js,
+// geladen wird sie erst hier; lv-kalk-engine.js, lv-kalk-demo.js und terrasuite-lv-kalkulation.js
+// folgen erst beim Klick auf "Oeffnen".
+function renderLvKalkPanel(panelId){
+  if(typeof lvkRender==='function'){lvkRender(panelId);return;}
+  var s=document.createElement('script');
+  s.src='./lv-kalk-app.js';
+  s.onload=function(){lvkRender(panelId);};
+  s.onerror=function(){s.remove();toast('Angebotskalkulation (lv-kalk-app.js) konnte nicht geladen werden','err');};
+  document.head.appendChild(s);
 }
 
 function openPL(){inboxLaden();document.getElementById('pl-screen').style.display='flex';document.getElementById('pl-user-name').textContent=currentUser.name;showPLTab('ber');}
@@ -13105,7 +13117,7 @@ function testmodusBanner(){
 const MODULE_DEFS=[
   {key:'tagesberichte',name:'Tagesberichte',sub:'Zeiterfassung, Berichte, Freigaben'},
   {key:'ausbildung',name:'Ausbildung',sub:'Lernen, Tests, Ergebnisse'},
-  {key:'baurechner',name:'Baurechner',sub:'Kalkulation Sportplatzbau'}
+  {key:'baurechner',name:'Baurechner',sub:'Sportplatzbau und Angebote (LV)'}
 ];
 function userModule(u){
   // Vollzugriff sieht alle Module - auch nachdem die Ansicht gewechselt wurde
