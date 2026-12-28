@@ -363,6 +363,8 @@ function felderLesen(text) {
       if (s[i] === '"') {
         let k = i + 1, inhalt = '';
         while (k < s.length) {
+          // Beginnt nach einem Umbruch eine neue Position, fehlt das schließende Anführungszeichen: nicht weiterlesen
+          if (s[k] === '\n' && /^[ "]*\d+(\.\d+)*\.?[ "]*[;\t]/.test(s.slice(k + 1, k + 60))) break;
           if (s[k] !== '"') { inhalt += s[k++]; continue; }
           if (s[k + 1] === '"') { inhalt += '"'; k += 2; continue; }
           let e = k + 1; while (s[e] === ' ') e++;
@@ -385,6 +387,15 @@ function felderLesen(text) {
   return zeilen;
 }
 
+// Menge in deutscher oder technischer Schreibweise; NaN, wenn der Text keine eindeutige Zahl ist.
+// Tausenderpunkte nur in vollen Dreiergruppen. Ein einzelner Punkt ist wie bisher ein Dezimalpunkt.
+function mengeLesen(text) {
+  let m = text.replace(/\s/g, '');
+  if (/^[+-]?\d{1,3}(\.\d{3})+,\d+$/.test(m) || /^[+-]?\d{1,3}(\.\d{3}){2,}$/.test(m)) m = m.replace(/\./g, '');
+  m = m.replace(',', '.');
+  return /^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$/.test(m) ? parseFloat(m) : NaN;
+}
+
 // LV aus Text einlesen: je Zeile OZ; Kurztext; Menge; Einheit (Semikolon oder Tabulator, z. B. aus Excel kopiert).
 // Zeilen, deren Menge keine Zahl ist, werden nicht übernommen; ihre OZ stehen in der Eigenschaft "verworfen".
 export function importLV(text) {
@@ -392,11 +403,9 @@ export function importLV(text) {
   for (const c of felderLesen(text)) {
     if (c.length < 3 || !/^\d+(\.\d+)*\.?$/.test(c[0])) continue;
     const oz = c[0].replace(/\.$/, '');
-    let m = c[2].replace(/\s/g, '');
-    if (!m) continue; // Titelzeile ohne Menge
-    if (/,/.test(m) || (m.match(/\./g) || []).length > 1) m = m.replace(/\./g, '').replace(',', '.');
-    if (!/^[+-]?(\d+(\.\d+)?|\.\d+)$/.test(m)) { verworfen.push(oz); continue; }
-    const menge = parseFloat(m);
+    if (!c[2]) continue; // Titelzeile ohne Menge
+    const menge = mengeLesen(c[2]);
+    if (!isFinite(menge)) { verworfen.push(oz); continue; }
     out.push({ oz, kurz: c[1], menge, einheit: c[3] || '', titel: titelVon({ oz }), kol: '', tl: 0, haupt: 0, verl: 0, bet: 0, sonst: 0, nu: 0, aktiv: 1, bem: '' });
   }
   out.verworfen = verworfen;

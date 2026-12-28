@@ -70,6 +70,13 @@ function lvkOeffnen(panelId){
       return;
     }
     // Nur eine offene Kalkulation gleichzeitig, sonst ueberschreiben sich zwei Reiter gegenseitig
+    var andere=['apanel-kalk','appanel-kalk','brpanel-kalk'].filter(function(id){return id!==panelId&&lvkEl(id);});
+    // Liegt dort ein Stand, der im Browser nicht gesichert werden konnte, ginge er beim Schliessen verloren
+    if(andere.some(function(id){var e=lvkEl(id);e.sichernJetzt();return e.ungesichert();})){
+      lvkZu(panelId);
+      toast('Nicht geoeffnet: Im anderen Bereich der App ist eine Kalkulation mit ungesicherten Aenderungen offen. Bitte dort zuerst sichern.','err');
+      return;
+    }
     ['apanel-kalk','appanel-kalk','brpanel-kalk'].forEach(function(id){if(id!==panelId&&lvkEl(id)){lvkEl(id).remove();lvkZu(id);}});
     slot.innerHTML='<div class="lvk-leiste" style="margin-bottom:10px"></div>';
     var el=document.createElement('klei-app-lv-kalkulation');
@@ -206,7 +213,8 @@ function lvkStandEintragen(el,stand,vorher,p,neu){
   var ziel=el.isConnected?el:document.querySelector('klei-app-lv-kalkulation');
   if(!ziel||ziel.getAttribute('data-nutzer')!==el.getAttribute('data-nutzer'))return;
   var jetzt=lvkVerweis(ziel);
-  var gleich=(ziel===el&&el.stand===stand)||(vorher&&jetzt&&jetzt.id===vorher.id&&jetzt.stand===vorher.stand)||lvkPruef(lvkInhalt(ziel))===neu.pruef;
+  var gleich=(ziel===el&&el.stand===stand)||(vorher&&jetzt&&jetzt.id===vorher.id&&jetzt.stand===vorher.stand)||
+    (!vorher&&!jetzt&&lvkPruef(lvkInhalt(ziel))===neu.pruef);
   if(!gleich)return;
   ziel.setAppStand(neu);
   if(ziel!==el){var sec=ziel.closest('.a-sec');if(sec)lvkStatus(sec.id.replace(/-lvkalk$/,''));}

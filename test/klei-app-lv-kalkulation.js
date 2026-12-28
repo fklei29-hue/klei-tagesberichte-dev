@@ -116,7 +116,7 @@ class KleiAppLvKalkulation extends HTMLElement {
     super();
     this.attachShadow({ mode: 'open' });
     this.tab = 'ueb'; this.q = ''; this.ff = ''; this.nurLeer = false; this.offen = {}; this.sel = null; this.basis = null; this.msg = '';
-    this.max = SEITE; this.stand = 0; this._zuletzt = null; this._warnung = '';
+    this.max = SEITE; this.stand = 0; this._zuletzt = null; this._warnung = ''; this.lvText = '';
     this.p = null;
   }
   connectedCallback() {
@@ -124,7 +124,7 @@ class KleiAppLvKalkulation extends HTMLElement {
     const sr = this.shadowRoot;
     sr.addEventListener('click', e => this._click(e));
     sr.addEventListener('change', e => this._change(e));
-    sr.addEventListener('input', e => { const t = e.target; if (t.dataset && t.dataset.such != null) { this.q = t.value; this.max = SEITE; this._body(); } });
+    sr.addEventListener('input', e => { const t = e.target; if (t.dataset && t.dataset.lvtext != null) this.lvText = t.value; if (t.dataset && t.dataset.such != null) { this.q = t.value; this.max = SEITE; this._body(); } });
     this._onHide = () => { this._flush(); if (document.visibilityState !== 'hidden') this._abgleich(); };
     this._onStorage = e => { if (e.key === this._key()) this._abgleich(); };
     window.addEventListener('storage', this._onStorage);
@@ -296,7 +296,7 @@ class KleiAppLvKalkulation extends HTMLElement {
     else if (a === 'lv') {
       const neu = importLV(this.shadowRoot.querySelector('[data-lvtext]').value);
       if (!neu.length) { this.msg = 'Keine LV-Zeilen erkannt. Erwartet wird je Zeile: OZ; Kurztext; Menge; Einheit.'; }
-      else { const c = this.addPositionen(neu); this.msg = c + ' Position(en) übernommen, ' + (neu.length - c) + ' waren schon vorhanden.'; }
+      else { this.lvText = ''; const c = this.addPositionen(neu); this.msg = c + ' Position(en) übernommen, ' + (neu.length - c) + ' waren schon vorhanden.'; }
       if (neu.verworfen.length) this.msg += ' ' + neu.verworfen.length + ' Zeile(n) nicht übernommen, weil die Menge keine Zahl ist: ' + neu.verworfen.slice(0, 10).join(', ') + (neu.verworfen.length > 10 ? ' ...' : '');
     }
     else if (a === 'add') {
@@ -379,7 +379,7 @@ class KleiAppLvKalkulation extends HTMLElement {
       (p.meta.hinweis ? '<div class="note">' + esc(p.meta.hinweis) + '</div>' : '') +
       '<div class="btns"><button class="btn" data-act="json">Projekt als Datei sichern</button><button class="btn ghost" data-act="laden">Projektdatei laden</button><button class="btn ghost" data-act="csv">Positionen als CSV</button><button class="btn ghost" data-act="demo">Beispielprojekt</button><button class="btn warn" data-act="neu">Leeres Projekt</button></div>' +
       '<div class="note">Eingaben werden laufend in diesem Browser gesichert und beim Abmelden vom Gerät gelöscht. Für ein anderes Gerät oder andere Personen: oben in der App speichern (nur Admin) oder als Datei sichern.</div>' +
-      '<details style="margin-top:10px"><summary>LV-Positionen einfügen (aus Excel kopiert oder CSV)</summary><textarea data-lvtext placeholder="1.1.10; Baustelle einrichten; 1; psch&#10;1.2.10; Pflaster 20/10/8 liefern und verlegen; 850; m2"></textarea><div class="btns"><button class="btn ghost" data-act="lv">Positionen übernehmen</button></div><div class="note">Je Zeile: OZ; Kurztext; Menge; Einheit - getrennt durch Semikolon oder Tabulator.</div></details></div>';
+      '<details style="margin-top:10px"' + (this.lvText ? ' open' : '') + '><summary>LV-Positionen einfügen (aus Excel kopiert oder CSV)</summary><textarea data-lvtext placeholder="1.1.10; Baustelle einrichten; 1; psch&#10;1.2.10; Pflaster 20/10/8 liefern und verlegen; 850; m2">' + esc(this.lvText) + '</textarea><div class="btns"><button class="btn ghost" data-act="lv">Positionen übernehmen</button></div><div class="note">Je Zeile: OZ; Kurztext; Menge; Einheit - getrennt durch Semikolon oder Tabulator.</div></details></div>';
   }
   _prow(x) {
     return '<div class="prow' + (x.imAngebot ? '' : ' off') + (x.imAngebot && x.ekt === 0 ? ' leer' : '') + '" data-act="pos" data-v="' + esc(x.oz) + '"><div class="oz">' + esc(x.oz) + '</div><div class="kt">' + esc(x.kurz) + (x.fehler ? ' <span class="badge" style="color:var(--warn)">Fehler</span>' : '') + '</div><div class="m">' + n(x.menge, x.menge % 1 ? 2 : 0) + ' ' + esc(x.einheit) + '</div><div class="ep">' + (x.imAngebot && x.ekt === 0 ? 'offen' : n(x.ep)) + '</div><div class="gp">' + n(x.gp) + '</div></div>';
