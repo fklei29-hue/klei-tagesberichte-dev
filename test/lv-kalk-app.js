@@ -7,6 +7,7 @@
 //     lv_positionen. Die lesen ALLE angemeldeten Mitarbeiter, deshalb gehen dorthin nie Preise.
 //   - Kalkulierte Stunden als Plan-Stunden des Projekts setzen (Soll/Ist im Cockpit).
 //   - Mengen aus der Kalkulation Sportplatzbau uebernehmen.
+//   - Angebot als PDF, ohne interne Ansaetze.
 // Normales Skript (kein ES-Modul): nutzt sb, toast, tsAttr, _dfEsc, projektOpts usw. aus der index.html.
 var LVK_KATEGORIE='angebot_lv';
 var _lvkGeladen=false,_lvkFehler=false,_lvkCallbacks=[];
@@ -94,7 +95,7 @@ function lvkLeiste(panelId){
   html+='<div class="fg"><label>Projekt der App</label><select class="lvk-projekt">'+projektOpts('')+'</select></div>'+
     reihe+knopf('LV aus Projekt laden','lvkAusProjekt')+
     (lvkIstAdmin()?knopf('LV ohne Preise an Projekt uebergeben','lvkAnProjekt')+knopf('Stunden als Plan-Stunden setzen','lvkPlanStunden'):'')+
-    knopf('Mengen aus Sportplatzbau laden','lvkAusSportplatz')+'</div>';
+    knopf('Mengen aus Sportplatzbau laden','lvkAusSportplatz')+knopf('Angebot als PDF','lvkPdf')+'</div>';
   l.innerHTML=html;
   lvkStatus(panelId);
 }
@@ -118,12 +119,8 @@ async function lvkAktion(was,fn){
 // projekt.app = {id, stand, pruef}: Zeile in br_kalkulationen, deren updated_at und Pruefsumme des
 // gespeicherten Inhalts. Beispiel, leeres Projekt und fremde Dateien haben keinen Verweis und
 // koennen deshalb keine gespeicherte Kalkulation ueberschreiben.
+// Pruefsumme: lvkPruef() in index.html, sie wird auch beim Abmelden gebraucht.
 function lvkInhalt(el){var p=el.getProjekt();delete p.app;return p;}
-function lvkPruef(p){
-  var t=JSON.stringify(p),h=5381;
-  for(var i=0;i<t.length;i++)h=((h*33)^t.charCodeAt(i))>>>0;
-  return t.length+'-'+h;
-}
 function lvkVerweis(el){var a=el.getProjekt().app;return a&&idSicher(a.id)?a:null;}
 function lvkUngespeichert(el){var a=lvkVerweis(el);return !a||a.pruef!==lvkPruef(lvkInhalt(el));}
 function lvkStatus(panelId){
@@ -320,4 +317,96 @@ function lvkAusSportplatz(panelId){
     if(!confirm(neu.length+' Positionen aus der Kalkulation Sportplatzbau als Abschnitt '+kopf+' in "'+p.meta.name+'" uebernehmen? Es kommen nur Text, Menge und Einheit, keine Richtpreise.'))return;
     toast(el.addPositionen(neu,titel)+' Positionen als Abschnitt '+kopf+' uebernommen','ok');
   });
+}
+
+// ---------- Angebot als PDF ----------
+// Enthaelt nur, was der Auftraggeber sehen darf: Nummer, Text, Menge, Einheit, Einheitspreis, Gesamtpreis.
+// Loehne, Zuschlaege, Einzelkosten, Firmenaufteilung und Bemerkungen bleiben draussen.
+function lvkPdfText(t){
+  return String(t==null?'':t).replace(/\u20ac/g,'EUR').replace(/\u2264/g,'<=').replace(/\u2265/g,'>=').replace(/[\u2010-\u2015\u2212]/g,'-')
+    .replace(/[\u201c-\u201f]/g,'"').replace(/[\u2018-\u201b]/g,"'").replace(/\u2026/g,'...').replace(/[\u2022\u25cf]/g,'-').replace(/\u2300/g,'\u00d8')
+    .replace(/[\u202f\u2007\u2009]/g,' ').replace(/\s+/g,' ').replace(/[^\x20-\x7e\u00a0-\u00ff]/g,'?').trim();
+}
+function lvkZahl(x,d){return (Number(x)||0).toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d});}
+function lvkPdf(panelId){
+  return lvkAktion('PDF erstellen',async function(){
+    var el=lvkEl(panelId);if(!el)return;
+    if(!window.jspdf||!window.jspdf.jsPDF)throw new Error('PDF-Bibliothek nicht geladen');
+    var p=el.getProjekt(),r=el.getResult();
+    var pos=r.positionen.filter(function(x){return x.imAngebot;});
+    if(!pos.length){toast('Die Kalkulation hat keine Positionen im Angebot','err');return;}
+    var fehler=pos.filter(function(x){return x.fehler;}).length,leer=pos.filter(function(x){return !x.fehler&&!x.ep;}).length,warn=[];
+    if(fehler)warn.push(fehler+' Position(en) mit Formelfehler');
+    if(leer)warn.push(leer+' Position(en) ohne Preis');
+    if(warn.length&&!confirm('Achtung: '+warn.join(' und ')+' im Angebot. PDF trotzdem erstellen?'))return;
+    lvkPdfBauen(p,r).save('Angebot_'+(lvkPdfText(p.meta.name).replace(/[^\w\u00c0-\u00ff-]+/g,'_').slice(0,60)||'Kalkulation')+'.pdf');
+    toast('Angebot als PDF erstellt','ok');
+  });
+}
+function lvkPdfBauen(p,r){
+  var doc=new window.jspdf.jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
+  var M=15,R=195,UNTEN=278,y=M,GRUEN=[50,120,20],DUNKEL=[30,30,30],GRAU=[100,100,100];
+  var X={oz:M,text:M+21,menge:134,eh:136,ep:169,gp:R},TB=78;
+  var S=r.schluss;
+  function schrift(gr,fett,farbe){doc.setFont('helvetica',fett?'bold':'normal');doc.setFontSize(gr);var f=farbe||DUNKEL;doc.setTextColor(f[0],f[1],f[2]);}
+  function txt(t,x,yy,rechts){doc.text(lvkPdfText(t),x,yy,rechts?{align:'right'}:undefined);}
+  function linie(yy,farbe,dicke){var f=farbe||[210,210,210];doc.setDrawColor(f[0],f[1],f[2]);doc.setLineWidth(dicke||0.2);doc.line(M,yy,R,yy);}
+  function kopfzeile(){
+    doc.setFillColor(238,242,234);doc.rect(M,y,R-M,6.5,'F');schrift(8,true);
+    txt('Pos.',X.oz+1,y+4.4);txt('Leistung',X.text,y+4.4);txt('Menge',X.menge,y+4.4,true);txt('Einh.',X.eh,y+4.4);txt('EP in EUR',X.ep,y+4.4,true);txt('GP in EUR',X.gp-1,y+4.4,true);
+    y+=10.5;
+  }
+  function platz(h,tabelle){if(y+h<=UNTEN)return;doc.addPage();y=M;if(tabelle)kopfzeile();}
+  // Briefkopf wie im Tagesbericht
+  if(FIRMA_LOGO_DATA){
+    try{var b=doc.getImageProperties(FIRMA_LOGO_DATA);doc.addImage(FIRMA_LOGO_DATA,'PNG',M,y,Math.min(14*b.width/b.height,52),14);}
+    catch(e){console.error('Angebot: Logo nicht eingefuegt',e);toast('PDF ohne Logo: '+lvkFehlerText(e),'err');}
+  }
+  schrift(11,true);txt(FIRMA_NAME,R,y+7,true);
+  schrift(8,false,GRAU);txt(FIRMA_ADRESSE,R,y+12,true);txt(FIRMA_TEL+' - '+FIRMA_WEB,R,y+17,true);
+  y+=22;linie(y,GRUEN,1);y+=11;
+  schrift(18,true);txt((TESTMODUS?'TEST - ':'')+'Angebot',M,y);
+  schrift(9,false,GRAU);txt('Datum '+new Date().toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric'}),R,y,true);y+=8;
+  schrift(12,true);doc.splitTextToSize(lvkPdfText(p.meta.name),R-M).forEach(function(z){doc.text(z,M,y);y+=5.5;});y+=1;
+  [['Auftraggeber',p.meta.auftraggeber],['Vergabe-Nr.',p.meta.vergabeNr],['Abgabe',p.meta.abgabe?String(p.meta.abgabe).split('-').reverse().join('.'):'']].forEach(function(z){
+    if(!z[1])return;
+    schrift(9,false,GRAU);txt(z[0],M,y);schrift(9,false);
+    doc.splitTextToSize(lvkPdfText(z[1]),R-M-30).forEach(function(t){doc.text(t,M+30,y);y+=5;});
+  });
+  y+=4;kopfzeile();
+  var titel=r.titel.filter(function(t){return t.an&&r.positionen.some(function(x){return x.titel===t.oz&&x.imAngebot;});});
+  titel.forEach(function(t){
+    platz(16,true);
+    schrift(9.5,true);
+    var tz=doc.splitTextToSize(lvkPdfText(t.name||'Titel '+t.oz),X.ep-X.text);
+    txt(t.oz,X.oz+1,y);doc.text(tz,X.text,y);y+=tz.length*4.2+1.8;
+    r.positionen.forEach(function(x){
+      if(x.titel!==t.oz||!x.imAngebot)return;
+      schrift(8.5,false);
+      var z=doc.splitTextToSize(lvkPdfText(x.kurz||'Position '+x.oz),TB),h=z.length*3.8+2.4;
+      platz(h,true);schrift(8.5,false);
+      var eh=doc.splitTextToSize(lvkPdfText(x.einheit),12)[0]||'';
+      txt(x.oz,X.oz+1,y);doc.text(z,X.text,y);txt(lvkZahl(x.menge,3).replace(/,?0+$/,''),X.menge,y,true);txt(eh,X.eh,y);txt(lvkZahl(x.ep,2),X.ep,y,true);txt(lvkZahl(x.gp,2),X.gp-1,y,true);
+      y+=h;linie(y-3.4,[230,230,230],0.1);
+    });
+    platz(9,true);schrift(9,true);txt('Summe '+t.oz,X.text,y+0.6);txt(lvkZahl(t.gp,2),X.gp-1,y+0.6,true);y+=8.5;
+  });
+  // Zusammenstellung: netto = Summe der gerundeten Gesamtpreise, Umsatzsteuer auf Cent gerundet
+  var netto=Math.round(S.summeGP*100)/100,satz=Number(r.annahmen.mwst)||0,ust=Math.round(netto*satz*100)/100;
+  platz(Math.min(14+titel.length*5+24,120));y+=4;
+  schrift(12,true);txt('Zusammenstellung',M,y);y+=7;
+  titel.forEach(function(t){
+    platz(6);schrift(9,false);
+    txt(t.oz,X.oz+1,y);doc.text(doc.splitTextToSize(lvkPdfText(t.name||'Titel '+t.oz),120)[0]||'',X.text,y);txt(lvkZahl(t.gp,2),X.gp-1,y,true);y+=5;
+  });
+  platz(24);linie(y-1.5,DUNKEL,0.3);y+=4;
+  [['Angebotssumme netto',netto],['zuzueglich '+lvkZahl(satz*100,2).replace(/,?0+$/,'')+' % Umsatzsteuer',ust],['Angebotssumme brutto',netto+ust]].forEach(function(z,i){
+    schrift(i===2?11:9.5,i!==1);txt(z[0].replace('zuzueglich','zuz\u00fcglich'),X.text,y);txt(lvkZahl(z[1],2)+' EUR',X.gp-1,y,true);y+=6;
+  });
+  var n=doc.getNumberOfPages();
+  for(var i=1;i<=n;i++){
+    doc.setPage(i);linie(284);schrift(7.5,false,GRAU);
+    doc.text(doc.splitTextToSize(lvkPdfText(FIRMA_NAME+' - Angebot '+p.meta.name),150)[0],M,288.5);txt('Seite '+i+' von '+n,R,288.5,true);
+  }
+  return doc;
 }
