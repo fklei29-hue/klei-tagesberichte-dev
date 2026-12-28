@@ -57,6 +57,7 @@ body{background:var(--bg);color:var(--t);font-family:'IBM Plex Sans',sans-serif;
 #mo-pdfv.ag-modus #pdfv-korr,#mo-pdfv.ag-modus #pdfv-drive,#mo-pdfv.ag-modus #pdfv-nz,#mo-pdfv.ag-modus #pdfv-laden,#mo-pdfv.ag-modus #pdfv-zu,#mo-pdfv.ag-modus #pdfv-notizen{display:none!important;}
 #pdfv-agab,#pdfv-agsig{display:none;}
 #mo-pdfv.ag-modus #pdfv-agab,#mo-pdfv.ag-modus #pdfv-agsig{display:inline-flex;}
+#mo-agsperre{position:fixed;inset:0;z-index:99995;background:var(--bg);color:var(--t);overflow:auto;display:none;align-items:center;justify-content:center;padding:16px;}
 #mo-agsig{position:fixed;inset:0;z-index:10001;background:var(--bg);color:var(--t);overflow:auto;-webkit-overflow-scrolling:touch;display:none;padding:16px;padding-top:calc(16px + env(safe-area-inset-top));padding-bottom:calc(16px + env(safe-area-inset-bottom));}
 .ag-sig-box{max-width:820px;margin:0 auto;}
 .ag-sig-liste{max-height:24vh;overflow:auto;font-family:'IBM Plex Mono',monospace;font-size:11px;line-height:1.7;background:var(--s3);border:1px solid var(--b);border-radius:var(--rad);padding:6px 10px;}
@@ -1706,6 +1707,7 @@ async function doLogout(nurLokal,hinweis,kalkVerwerfen){
   _abmeldungLaeuft=true;
   try{if(!nurLokal)await sitzungBeenden();}finally{_abmeldungLaeuft=false;}
   lvkGeraetLeeren(kalkVerwerfen===true);
+  agAufraeumen();
   stopVAAutoSave();
   gqNurEnde();
   nzLeeren();
@@ -16281,7 +16283,7 @@ function agRender(panelId){
   ['apanel-ag','appanel-ag'].forEach(function(p){const x=document.getElementById(p);if(x&&p!==panelId)x.innerHTML='';});
   if(!agDarf()){el.innerHTML='<div class="a-sec" style="font-size:12px;color:var(--m)">Nur Bauleiter, Buchhaltung und Admin.</div>';return;}
   el.innerHTML='<div class="a-sec"><div class="a-sec-title earth">Auftraggeber unterschreiben lassen</div>'+
-    '<div style="font-size:11px;color:var(--m);line-height:1.5;margin-bottom:10px">Berichte eines Projekts auswaehlen und das Geraet dem Auftraggeber geben. Er sieht nur die Berichte als PDF (letzter Stand, ohne Notizen) und unterschreibt einmal fuer alle ausgewaehlten. Die Unterschrift steht danach in jedem dieser PDFs unten neben der des Mitarbeiters.</div>'+
+    '<div style="font-size:11px;color:var(--m);line-height:1.5;margin-bottom:10px">Berichte eines Projekts auswaehlen und das Geraet dem Auftraggeber geben. Er sieht nur die Berichte als PDF (letzter Stand, ohne Notizen) und unterschreibt einmal fuer alle ausgewaehlten. Die Unterschrift steht danach in jedem dieser PDFs unten neben der des Mitarbeiters.<br><b>Danach ist das Geraet gesperrt.</b> Zurueck in die App geht es nur mit deinem Passwort.</div>'+
     '<div class="row"><div class="fg"><label>Projekt</label><select id="ag-proj" onchange="agProjektWahl(this.value)"><option value="">Projekt waehlen ...</option>'+
     agProjekte().map(function(p){return '<option value="'+_dfEsc(String(p.id))+'"'+(String(p.id)===String(_ag.pid)?' selected':'')+'>'+_dfEsc((p.nr||'')+' - '+(p.name||''))+(p.aktiv===false?' (archiviert)':'')+'</option>';}).join('')+
     '</select></div></div><div id="ag-liste"></div></div>';
@@ -16375,6 +16377,7 @@ function agKioskStart(){
   if(!w.length){toast('Bitte zuerst Berichte auswaehlen','info');return;}
   const nf=w.filter(function(b){return !b.bh_freigegeben;}).length;
   if(nf&&!confirm(nf+' der ausgewaehlten Berichte '+(nf===1?'ist':'sind')+' noch nicht freigegeben. Trotzdem dem Auftraggeber zeigen?'))return;
+  if(!agSperreSetzen()){toast('Sperre nicht moeglich (Browser-Speicher gesperrt) - bitte das Geraet nicht aus der Hand geben','err');return;}
   _ag.ids=w.map(function(b){return String(b.id);});
   _pdfv.ag=true;
   const mo=pdfvOverlay();
@@ -16389,15 +16392,23 @@ function agKioskStart(){
     box.appendChild(ab);box.appendChild(k);
   }
   k.textContent='Zur Unterschrift ('+_ag.ids.length+')';
+  agAbschirmen(['mo-pdfv','mo-agsig','toast']);
   pdfAnsehen(_ag.ids[0],_ag.ids);
 }
-function agKioskEnde(fragen){
+// Ende der Ansicht fuer den Auftraggeber: immer erst der Sperrbildschirm, die App kommt nur mit Passwort zurueck.
+function agKioskEnde(fragen,text,danach){
+  if(_ag.laeuft)return;
   if(fragen&&!confirm('Unterschrift abbrechen? Es wird nichts gespeichert.'))return;
+  agSperreZeigen(text||'Es wurde nichts unterschrieben.',danach);
+  agAnsichtWeg();
+}
+function agAnsichtWeg(){
   const s=document.getElementById('mo-agsig');if(s){s.style.display='none';s.innerHTML='';}
   const mo=document.getElementById('mo-pdfv');if(mo)mo.classList.remove('ag-modus');
   pdfvSchliessen();
   _pdfv.ag=false;_ag.ids=null;_ag.canvas=null;_ag.punkte=0;
 }
+function agAufraeumen(){if(_pdfv.ag)agAnsichtWeg();agSperreWeg();}
 function agSigOeffnen(){
   if(!_ag.ids||!_ag.ids.length)return;
   let s=document.getElementById('mo-agsig');
@@ -16458,17 +16469,102 @@ async function agUnterschreiben(){
     console.error('Auftraggeber-Unterschrift nicht gespeichert',e);
     _ag.laeuft=false;if(ok)ok.disabled=false;
     toast((fertig?fertig+' Berichte unterschrieben, Rest ':'Unterschrift ')+'nicht gespeichert: '+(e.message||String(e)),'err');
-    if(fertig){agKioskEnde(false);agProjektWahl(_ag.pid,true);}
+    if(fertig)agKioskEnde(false,'Es konnten nicht alle Berichte gespeichert werden.',function(){
+      toast(fertig+' von '+ids.length+' Berichten unterschrieben, der Rest nicht: '+(e.message||String(e)),'err');agProjektWahl(_ag.pid,true);
+    });
     return;
   }
   _ag.laeuft=false;
-  agKioskEnde(false);
   const rest=ids.length-fertig;
-  if(rest)toast(fertig+' unterschrieben, '+rest+' nicht (schon unterschrieben oder keine Berechtigung)','err');
-  else toast(fertig+' Bericht'+(fertig===1?'':'e')+' unterschrieben - steht jetzt im PDF','ok');
   _ag.wahl={};
-  agProjektWahl(_ag.pid,true);
+  agKioskEnde(false,fertig?'Vielen Dank! Die Unterschrift ist gespeichert.':'Die Unterschrift wurde nicht gespeichert.',function(){
+    if(rest)toast(fertig+' unterschrieben, '+rest+' nicht (schon unterschrieben oder keine Berechtigung)','err');
+    else toast(fertig+' Bericht'+(fertig===1?'':'e')+' unterschrieben - steht jetzt im PDF','ok');
+    agProjektWahl(_ag.pid,true);
+  });
 }
+// ---- Sperrbildschirm nach der Ansicht fuer den Auftraggeber (v50) ----
+// Der Merker im Browser-Speicher gilt ab "Dem Auftraggeber zeigen": auch nach Neu laden oder in einem zweiten Tab
+// steht zuerst die Sperre. Entsperren nur mit dem Passwort des angemeldeten Kontos, sonst bleibt nur "Abmelden".
+const AG_SPERRE='klei-ag-sperre';
+var _agSperre={an:false,danach:null,laeuft:false};
+function agSperreSetzen(){
+  try{localStorage.setItem(AG_SPERRE,'1');return localStorage.getItem(AG_SPERRE)==='1';}
+  catch(e){console.error('Auftraggeber: Sperre nicht gespeichert',e);return false;}
+}
+function agSperreDa(){
+  try{return localStorage.getItem(AG_SPERRE)==='1';}
+  catch(e){console.error('Auftraggeber: Sperre nicht lesbar',e);return false;}
+}
+// Alles ausser den genannten Bereichen fuer Tastatur und Finger abschalten; ohne Liste wieder freigeben
+function agAbschirmen(frei){
+  Array.prototype.forEach.call(document.body.children,function(el){
+    if(frei&&frei.indexOf(el.id)<0)el.setAttribute('inert','');else el.removeAttribute('inert');
+  });
+}
+function agSperreZeigen(text,danach){
+  agSperreSetzen();
+  _agSperre.an=true;_agSperre.danach=danach||null;
+  let el=document.getElementById('mo-agsperre');
+  if(!el){el=document.createElement('div');el.id='mo-agsperre';document.body.appendChild(el);}
+  el.innerHTML='<div style="width:min(420px,95vw);text-align:center">'+
+    '<div style="font-size:22px;font-weight:700;color:var(--c);margin-bottom:10px">'+_dfEsc(text||'Geraet gesperrt')+'</div>'+
+    '<div style="font-size:16px;line-height:1.5;margin-bottom:26px">Bitte geben Sie das Geraet jetzt zurueck.</div>'+
+    '<div style="border-top:1px solid var(--b);padding-top:18px;text-align:left">'+
+    '<div class="fg w100"><label>Fuer das Buero: Passwort des angemeldeten Kontos</label><input type="password" id="ag-entsperren" autocomplete="new-password" autocapitalize="none" style="font-size:16px" onkeydown="if(event.key===\'Enter\')agEntsperren()"></div>'+
+    '<div id="ag-sperre-fehler" style="font-size:13px;color:var(--r);min-height:20px;margin:6px 0"></div>'+
+    '<button class="btn btn-p" id="ag-entsperren-ok" style="width:100%;padding:14px;font-size:14px;justify-content:center" '+tsAttr('agEntsperren()')+'>Entsperren</button>'+
+    '<button class="btn" style="width:100%;margin-top:8px;justify-content:center" '+tsAttr('agSperreAbmelden()')+'>Abmelden</button></div></div>';
+  el.style.display='flex';
+  agAbschirmen(['mo-agsperre']);
+}
+function agSperreWeg(){
+  try{localStorage.removeItem(AG_SPERRE);}catch(e){console.error('Auftraggeber: Sperre nicht entfernt',e);}
+  _agSperre.an=false;_agSperre.danach=null;
+  const el=document.getElementById('mo-agsperre');if(el){el.style.display='none';el.innerHTML='';}
+  agAbschirmen(null);
+}
+async function agEntsperren(){
+  if(_agSperre.laeuft||!_agSperre.an)return;
+  const feld=document.getElementById('ag-entsperren'),f=document.getElementById('ag-sperre-fehler'),ok=document.getElementById('ag-entsperren-ok');
+  const pw=String(feld?feld.value:'').trim();
+  if(!pw){f.textContent='Bitte das Passwort eingeben';return;}
+  _agSperre.laeuft=true;ok.disabled=true;f.textContent='';
+  try{
+    const s=await sb.auth.getSession(),nutzer=s.data&&s.data.session&&s.data.session.user;
+    if(!nutzer){doLogout(true,'Sitzung abgelaufen - bitte neu anmelden.');return;}
+    const an=await sb.auth.signInWithPassword({email:nutzer.email,password:pw});
+    if(an.error){
+      console.error('Auftraggeber: Entsperren abgelehnt',an.error);
+      f.textContent=(an.error.status===400||/invalid login credentials/i.test(an.error.message||''))?'Das Passwort stimmt nicht':'Entsperren nicht moeglich: '+(an.error.message||'Serverfehler');
+      feld.value='';return;
+    }
+    const danach=_agSperre.danach;
+    agSperreWeg();
+    if(danach)danach();
+  }catch(e){console.error('Auftraggeber: Entsperren',e);f.textContent='Entsperren nicht moeglich: '+(e.message||String(e));}
+  finally{_agSperre.laeuft=false;ok.disabled=false;}
+}
+async function agSperreAbmelden(){
+  if(_agSperre.laeuft)return;
+  const f=document.getElementById('ag-sperre-fehler');
+  _agSperre.laeuft=true;_abmeldungLaeuft=true;
+  try{
+    // scope local: die Sitzung verschwindet auch ohne Verbindung von diesem Geraet
+    const r=await sb.auth.signOut({scope:'local'});
+    if(r&&r.error)console.error('Auftraggeber: Abmelden beim Server',r.error);
+    const s=await sb.auth.getSession();
+    if(s.data&&s.data.session){f.textContent='Abmelden nicht moeglich, bitte noch einmal versuchen';return;}
+    await doLogout(true,'');
+  }catch(e){console.error('Auftraggeber: Abmelden',e);f.textContent='Abmelden nicht moeglich: '+(e.message||String(e));}
+  finally{_agSperre.laeuft=false;_abmeldungLaeuft=false;}
+}
+// Zweiter Tab derselben App: mitsperren und mitentsperren
+window.addEventListener('storage',function(e){
+  if(e.key!==AG_SPERRE)return;
+  if(e.newValue==='1'){if(currentUser&&!_agSperre.an)agSperreZeigen('Geraet gesperrt');}
+  else if(_agSperre.an&&!_agSperre.laeuft){const d=_agSperre.danach;agSperreWeg();if(d)d();}
+});
 
 // ══════ NOTIZEN AN BERICHTEN (v38, 18.12.2026; v44, 20.12.2026: neben dem Bericht, laufender Abgleich) ══════
 // Nur Buero intern: Bauleiter (Rolle projektleiter), Verwaltung, Admin lesen und schreiben (Tabelle bericht_notizen,
@@ -18180,7 +18276,8 @@ async function sitzungStart(){
     if(r.error)console.error('Gespeicherte Sitzung nicht lesbar:',r.error);
     ses=r.data&&r.data.session;
   }catch(e){console.error('Gespeicherte Sitzung nicht lesbar:',e);}
-  if(!ses||!ses.user)return;
+  if(!ses||!ses.user){agSperreWeg();return;}
+  if(agSperreDa()){agSperreZeigen('Geraet gesperrt',function(){sitzungStart();});return;}
   btn.innerHTML='<div class="spin"></div>';btn.disabled=true;
   try{
     const data=await eigeneZeileLaden(ses.user.id);
