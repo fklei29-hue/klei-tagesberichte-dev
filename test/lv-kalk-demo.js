@@ -7,7 +7,7 @@ const P = (oz, kurz, menge, einheit, kol, tl, haupt, verl, bet, sonst, nu, bem) 
   ({ oz, kurz, menge, einheit, titel: oz.split('.').slice(0, -1).join('.'), kol, tl, haupt, verl, bet, sonst, nu, aktiv: 1, bem: bem || '' });
 
 export const DEMO_PROJEKT = {
-  schema: 'terrasuite-lv-kalk/1',
+  schema: 'klei-app-lv-kalk/1',
   meta: { name: 'Beispiel: Schulhof Musterstadt', auftraggeber: 'Stadt Musterstadt', vergabeNr: 'DEMO-001', abgabe: '', stand: '2026-12', hinweis: 'Erfundenes Beispielprojekt mit runden Beispielwerten.' },
   gliederung: { 1: 'Baustelleneinrichtung', 2: 'Erd- und Tragschichtarbeiten', 3: 'Beläge und Einfassungen', 4: 'Entwässerung', 5: 'Pflanzarbeiten', 6: 'Stundenlohnarbeiten' },
   annahmen: { htag: 8, erschwernis: 0.05, beton: 160, stoffreserve: 0.02, agk: 0.08, wug: 0.05, zStoffe: 0.12, zGeraet: 0.12, zNu: 0.08, mwst: 0.19, umlageModus: 'lohn', variablen: [] },
