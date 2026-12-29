@@ -1,0 +1,85 @@
+// lv-kalk-demo.js
+// Frei erfundenes Beispielprojekt für das Modul Angebotskalkulation (LV).
+// Alle Mengen, Löhne und Preise sind runde Beispielwerte ohne Bezug zu einem echten Projekt
+// oder Betrieb - vor einer echten Kalkulation durch eigene Zahlen ersetzen.
+
+const P = (oz, kurz, menge, einheit, kol, tl, haupt, verl, bet, sonst, nu, bem) =>
+  ({ oz, kurz, menge, einheit, titel: oz.split('.').slice(0, -1).join('.'), kol, tl, haupt, verl, bet, sonst, nu, aktiv: 1, bem: bem || '' });
+
+export const DEMO_PROJEKT = {
+  schema: 'klei-app-lv-kalk/1',
+  meta: { name: 'Beispiel: Schulhof Musterstadt', auftraggeber: 'Stadt Musterstadt', vergabeNr: 'DEMO-001', abgabe: '', stand: '2026-12', hinweis: 'Erfundenes Beispielprojekt mit runden Beispielwerten.' },
+  gliederung: { 1: 'Baustelleneinrichtung', 2: 'Erd- und Tragschichtarbeiten', 3: 'Beläge und Einfassungen', 4: 'Entwässerung', 5: 'Pflanzarbeiten', 6: 'Stundenlohnarbeiten' },
+  annahmen: { htag: 8, erschwernis: 0.05, beton: 160, stoffreserve: 0.02, agk: 0.08, wug: 0.05, zStoffe: 0.12, zGeraet: 0.12, zNu: 0.08, mwst: 0.19, umlageModus: 'lohn', variablen: [] },
+  termine: { beginn: '2027-04-05', meilenstein: '', ende: '2027-08-27', feiertage: 6, schlechtwetter: 8, sperrtage: 0 },
+  firmen: [
+    { id: 'A', name: 'Tiefbau Muster GmbH', rolle: 'federführend', aufschlagHU: 0,
+      lohn: { gruppen: [{ name: 'Vorarbeiter', anteil: 0.2, lohn: 28 }, { name: 'Facharbeiter / Maschinist', anteil: 0.6, lohn: 24 }, { name: 'Fachwerker', anteil: 0.2, lohn: 18 }], steigerung: 0.02, ueAnteil: 0.05, ueZuschlag: 0.25, zulage: 0.5, lzk: 0.8, lnk: 1 },
+      betrieb: { mitarbeiter: 40, stundenJahr: 1600, einsetzbareAK: 8, umsatz: 8000000, agkJahr: 700000, platzhalter: true } },
+    { id: 'B', name: 'Gartenbau Beispiel GmbH', rolle: 'Partner', aufschlagHU: 0,
+      lohn: { gruppen: [{ name: 'Vorarbeiter', anteil: 0.2, lohn: 26 }, { name: 'Landschaftsgärtner', anteil: 0.6, lohn: 22 }, { name: 'Helfer', anteil: 0.2, lohn: 18 }], steigerung: 0.02, ueAnteil: 0.05, ueZuschlag: 0.25, zulage: 0.5, lzk: 0.75, lnk: 1 },
+      betrieb: { mitarbeiter: 20, stundenJahr: 1600, einsetzbareAK: 6, umsatz: 2500000, agkJahr: 280000, platzhalter: true } },
+  ],
+  titel: [
+    { oz: '1.1', name: 'Baustelleneinrichtung', an: 1, firma: 'A' },
+    { oz: '2.1', name: 'Erdarbeiten', an: 1, firma: 'A' },
+    { oz: '2.2', name: 'Tragschichten', an: 1, firma: 'A' },
+    { oz: '3.1', name: 'Pflaster und Einfassungen', an: 1, firma: 'B' },
+    { oz: '3.2', name: 'Asphalt', an: 1, firma: 'A' },
+    { oz: '4.1', name: 'Entwässerung', an: 1, firma: 'A' },
+    { oz: '5.1', name: 'Pflanzarbeiten', an: 1, firma: 'B' },
+    { oz: '6.1', name: 'Stundenlohnarbeiten', an: 1, firma: 'A' },
+  ],
+  kolonnen: [
+    { id: 'ERD', name: 'Erdbaukolonne', ak: 3, geraete: [{ name: 'Kettenbagger 22 t', tag: 520 }, { name: 'Radlader', tag: 200 }, { name: 'Walzenzug', tag: 130 }], fenster: 40, anteilMeilenstein: 0, tageMeilenstein: 0 },
+    { id: 'PFL', name: 'Pflasterkolonne', ak: 4, geraete: [{ name: 'Verlegemaschine', tag: 220 }, { name: 'Radlader mit Zange', tag: 180 }, { name: 'Rüttelplatte, Schneidtisch', tag: 90 }], fenster: 45, anteilMeilenstein: 0, tageMeilenstein: 0 },
+    { id: 'BORD', name: 'Bordsteinkolonne', ak: 3, geraete: [{ name: 'Minibagger mit Versetzzange', tag: 190 }, { name: 'Kolonnenfahrzeug', tag: 70 }], fenster: 30, anteilMeilenstein: 0, tageMeilenstein: 0 },
+    { id: 'KANAL', name: 'Kanalbaukolonne', ak: 4, geraete: [{ name: 'Mobilbagger 16 t', tag: 480 }, { name: 'Verbau, Verdichtung', tag: 260 }], fenster: 25, anteilMeilenstein: 0, tageMeilenstein: 0 },
+    { id: 'PFLANZ', name: 'Pflanzkolonne', ak: 3, geraete: [{ name: 'Minibagger', tag: 160 }, { name: 'Kolonnenfahrzeug', tag: 70 }], fenster: 20, anteilMeilenstein: 0, tageMeilenstein: 0 },
+    { id: 'STD', name: 'Stundenlohn (1 AK)', ak: 1, geraete: [], fenster: 0, anteilMeilenstein: 0, tageMeilenstein: 0 },
+    { id: 'OHNE', name: 'ohne eigene Kolonne (Lieferung / Fremdleistung)', ak: 0, geraete: [], fenster: 0, anteilMeilenstein: 0, tageMeilenstein: 0 },
+  ],
+  preise: [
+    { key: 'schotter', gruppe: 'Schüttgüter', name: 'Schottertragschicht 0/45 ab Werk', einheit: 'EUR/t', preis: 18, stand: 'Beispiel', quelle: 'Beispielwert', guete: 'niedrig', hinweis: '' },
+    { key: 'frostschutz', gruppe: 'Schüttgüter', name: 'Frostschutzschicht 0/45 ab Werk', einheit: 'EUR/t', preis: 15, stand: 'Beispiel', quelle: 'Beispielwert', guete: 'niedrig', hinweis: '' },
+    { key: 'fracht', gruppe: 'Schüttgüter', name: 'Fracht Werk - Baustelle', einheit: 'EUR/t', preis: 8, stand: 'Beispiel', quelle: 'Beispielwert', guete: 'niedrig', hinweis: '' },
+    { key: 'pflaster', gruppe: 'Beläge', name: 'Betonpflaster 20/10/8 grau, frei Bau', einheit: 'EUR/m2', preis: 16, stand: 'Beispiel', quelle: 'Beispielwert', guete: 'niedrig', hinweis: '' },
+    { key: 'bord', gruppe: 'Beläge', name: 'Tiefbord 8/25, frei Bau', einheit: 'EUR/m', preis: 6, stand: 'Beispiel', quelle: 'Beispielwert', guete: 'niedrig', hinweis: '' },
+    { key: 'mischgut', gruppe: 'Asphalt', name: 'Asphalttragschicht AC 22 ab Werk', einheit: 'EUR/t', preis: 75, stand: 'Beispiel', quelle: 'Beispielwert', guete: 'niedrig', hinweis: '' },
+    { key: 'kippe', gruppe: 'Entsorgung', name: 'Bodenannahme unbelastet', einheit: 'EUR/t', preis: 14, stand: 'Beispiel', quelle: 'Beispielwert', guete: 'niedrig', hinweis: '' },
+    { key: 'abfuhr', gruppe: 'Entsorgung', name: 'Transport zur Kippe', einheit: 'EUR/t', preis: 6, stand: 'Beispiel', quelle: 'Beispielwert', guete: 'niedrig', hinweis: '' },
+    { key: 'rohr', gruppe: 'Entwässerung', name: 'Kanalrohr PP DN 200', einheit: 'EUR/m', preis: 25, stand: 'Beispiel', quelle: 'Beispielwert', guete: 'niedrig', hinweis: '' },
+    { key: 'baum', gruppe: 'Pflanzen', name: 'Hochstamm 18-20, mit Drahtballen', einheit: 'EUR/St', preis: 420, stand: 'Beispiel', quelle: 'Beispielwert', guete: 'niedrig', hinweis: '' },
+  ],
+  bgk: [
+    { name: 'Bauleitung anteilig', basis: 'monate', faktor: 0.4, satz: 9000, einheit: 'Monate', bem: '40 % Präsenz' },
+    { name: 'Container, WC, Baustrom', basis: 'monate', faktor: 1, satz: 900, einheit: 'Monate', bem: '' },
+    { name: 'Absteckung und Vermessung', basis: 'fix', faktor: 1, satz: 4500, einheit: 'psch', bem: '' },
+    { name: 'Unproduktive Zeiten Vorarbeiter', basis: 'lohnstunden', faktor: 0.02, satz: 'ml', einheit: 'h', bem: '2 % der Lohnstunden' },
+    { name: 'Bürgschaften, Versicherung, Vorfinanzierung', basis: 'ekt', faktor: 0.012, satz: 1, einheit: 'EUR', bem: '1,2 % der Einzelkosten' },
+  ],
+  positionen: [
+    P('1.1.10', 'Baustelle einrichten und räumen', 1, 'psch', 'ERD', 0.5, 0, 0, 0, 1800, 2500, '2 Kolonnentage, Kleinmaterial, Tieflader'),
+    P('1.1.20', 'Bauzaun aufstellen, vorhalten, abbauen', 180, 'm', 'OHNE', 0, 0, 0, 0, 0, 14, 'Mietzaun mit Montage'),
+    P('2.1.10', 'Oberboden abtragen und seitlich lagern', 420, 'm3', 'ERD', 260, 0, 0, 0, 0, 0, ''),
+    P('2.1.20', 'Boden lösen, laden und entsorgen', 950, 'm3', 'ERD', 240, 0, 0, 0, 0, '=1,9*(kippe+abfuhr)', '1,9 t/m3 x (Annahme + Transport)'),
+    P('2.1.30', 'Planum herstellen und verdichten', 2400, 'm2', 'ERD', 1500, 0, 0, 0, 0, 0, ''),
+    P('2.2.10', 'Frostschutzschicht 0/45, d = 30 cm', 720, 'm3', 'ERD', 220, '=2,2*(frostschutz+fracht)', 0.03, 0, 0, 0, '2,2 t/m3 x (Preis ab Werk + Fracht)'),
+    P('2.2.20', 'Schottertragschicht 0/45, d = 20 cm', 480, 'm3', 'ERD', 190, '=2,3*(schotter+fracht)', 0.03, 0, 0, 0, '2,3 t/m3 x (Preis ab Werk + Fracht)'),
+    P('3.1.10', 'Betonpflaster 20/10/8 liefern und verlegen', 1650, 'm2', 'PFL', 150, '=pflaster', 0.03, 0, 4.5, 0, 'Bettung und Fugenmaterial in Sonstiges'),
+    P('3.1.20', 'Pflaster schneiden, Anschlüsse herstellen', 310, 'm', 'PFL', 90, 0, 0, 0, 0.8, 0, ''),
+    P('3.1.30', 'Tiefbord 8/25 in Beton setzen', 540, 'm', 'BORD', 70, '=bord', 0.02, 0.045, 0, 0, 'Fundament und Rückenstütze 0,045 m3/m'),
+    P('3.1.40', 'Sitzblock Betonfertigteil liefern und versetzen', 12, 'St', 'BORD', 8, 480, 0, 0.1, 15, 0, ''),
+    P('3.2.10', 'Asphalttragschicht AC 22, d = 10 cm', 750, 'm2', 'OHNE', 0, 0, 0, 0, 0, '=0,245*(mischgut+fracht)+6', '0,245 t/m2 x Mischgut frei Bau + Einbau'),
+    P('4.1.10', 'Rohrgraben ausheben, verbauen, verfüllen', 260, 'm3', 'KANAL', 55, 0, 0, 0, 2, 0, ''),
+    P('4.1.20', 'Kanalrohr DN 200 liefern und verlegen', 145, 'm', 'KANAL', 45, '=rohr', 0.03, 0, 9, 0, 'Bettung und Formteile in Sonstiges'),
+    P('4.1.30', 'Straßenablauf liefern und setzen', 8, 'St', 'KANAL', 5, 390, 0, 0.25, 20, 0, ''),
+    P('4.1.40', 'Entwässerungsrinne NW 150 liefern und setzen', 36, 'm', 'BORD', 18, 95, 0, 0.09, 3, 0, ''),
+    P('5.1.10', 'Baumgrube herstellen, Substrat einbauen', 14, 'St', 'PFLANZ', 6, 180, 0, 0, 12, 0, ''),
+    P('5.1.20', 'Hochstamm 18-20 liefern und pflanzen', 14, 'St', 'PFLANZ', 7, '=baum', 0, 0, 65, 0, 'Verankerung und Stammschutz in Sonstiges'),
+    P('5.1.30', 'Rasenfläche herstellen', 600, 'm2', 'PFLANZ', 450, 0.6, 0, 0, 0, 0, 'Saatgut und Dünger'),
+    P('5.1.40', 'Fertigstellungspflege', 1, 'psch', 'PFLANZ', 0.2, 0, 0, 0, 350, 0, '5 Kolonnentage'),
+    P('6.1.10', 'Stundenlohn Facharbeiter', 40, 'h', 'STD', '=H', 0, 0, 0, 0, 0, ''),
+    P('6.1.20', 'Stundenlohn Bagger mit Fahrer', 20, 'h', 'STD', '=H', 0, 0, 0, 0, 55, 'Gerät als Zulage'),
+  ],
+};
