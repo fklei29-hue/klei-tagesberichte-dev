@@ -9261,35 +9261,70 @@ function ladeKalkModul(cb){
   s.onerror=function(){_kalkModulFehler=true;var cbs=_kalkCallbacks;_kalkCallbacks=[];cbs.forEach(function(f){f();});};
   document.head.appendChild(s);
 }
+// Reiter Kalkulation: zuerst zwei Kacheln, dahinter je eine eigene Ansicht. Die Ansichten werden nur
+// aus- und eingeblendet, damit Eingaben beim Wechseln erhalten bleiben.
+const KALK_ICONS={
+  sport:'<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="1"/><path d="M12 5v14"/><circle cx="12" cy="12" r="2.5"/><path d="M3 9.5h3v5H3M21 9.5h-3v5h3"/></svg>',
+  lv:'<svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8.5 8h7M8.5 12h7M8.5 16h3"/><path d="M14 16.5h2.5"/></svg>'
+};
+function kalkKachelHTML(panelId,ansicht,farbe,name,sub){
+  return '<div class="mk" '+tsAttr('kalkAnsicht(\''+panelId+'\',\''+ansicht+'\')')+'>'+
+    '<div class="mk-ic f-'+farbe+'">'+KALK_ICONS[ansicht]+'</div>'+
+    '<div class="mk-tx"><div class="mk-name">'+name+'</div><div class="mk-sub">'+sub+'</div></div>'+
+    '<div class="mk-chev">&#8250;</div></div>';
+}
+function kalkAnsicht(panelId,ansicht){
+  ['start','sport','lv'].forEach(function(a){
+    var el=document.getElementById(panelId+'-kv-'+a);
+    if(el)el.style.display=a===ansicht?'':'none';
+  });
+  var panel=document.getElementById(panelId),box=panel&&panel.closest('.admin-content');
+  if(box)box.scrollTop=0;
+  window.scrollTo(0,0);
+  if(ansicht==='lv')renderLvKalkPanel(panelId);
+}
 function renderKalkPanel(panelId){
   var panel=document.getElementById(panelId);
   if(!panel)return;
-  if(panel.querySelector('klei-app-kalkulation')){renderLvKalkPanel(panelId);return;} // schon eingebunden, Eingaben bleiben erhalten
-  panel.innerHTML='<div class="a-sec"><div class="a-sec-title">Kalkulation Sportplatzbau</div>'+
-    '<div style="font-size:11px;color:var(--m);line-height:1.5;margin-bottom:10px">Budget-Kalkulation fuer Sportplatz-Projekte: 75 LV-Positionen, Region Kassel/Nordhessen, Preisstand Juli 2026. Alle Preise netto, ohne Planungs- und Baunebenkosten (Budgetreserve 10-20 % empfohlen). Vor einer Vergabe die Einheitspreise mit aktuellen regionalen Preisen abgleichen.</div>'+
-    '<div id="'+panelId+'-kalkslot"><div style="color:var(--m);font-size:11px;padding:8px">Kalkulationsmodul wird geladen...</div></div></div>';
-  ladeKalkModul(function(){
-    var slot=document.getElementById(panelId+'-kalkslot');
-    if(!slot)return;
-    if(_kalkModulFehler){
-      slot.innerHTML='<div style="color:var(--r);font-size:11px;padding:8px;line-height:1.5">Kalkulationsmodul konnte nicht geladen werden.<br>Bitte pruefen, ob die drei Dateien <b>kalk-data.js</b>, <b>kalk-engine.js</b> und <b>klei-app-kalkulation.js</b> im Repo neben der index.html liegen.</div>';
-      return;
-    }
-    slot.innerHTML='';
-    slot.appendChild(document.createElement('klei-app-kalkulation'));
-  });
-  renderLvKalkPanel(panelId);
+  if(!document.getElementById(panelId+'-kv-start')){
+    var zurueck='<button class="btn" type="button" style="margin-bottom:10px" '+tsAttr('kalkAnsicht(\''+panelId+'\',\'start\')')+'>&#8249; Zurueck zur Auswahl</button>';
+    panel.innerHTML='<div id="'+panelId+'-kv-start"><div class="mk-grid">'+
+        kalkKachelHTML(panelId,'sport','g','Sportplatzbau','Budget fuer Sportplatz-Projekte mit Richtpreisen')+
+        kalkKachelHTML(panelId,'lv','sky','Angebotskalkulation','Leistungsverzeichnis kalkulieren, Angebot als PDF')+
+      '</div></div>'+
+      '<div id="'+panelId+'-kv-sport" style="display:none">'+zurueck+
+        '<div class="a-sec"><div class="a-sec-title">Kalkulation Sportplatzbau</div>'+
+        '<div style="font-size:11px;color:var(--m);line-height:1.5;margin-bottom:10px">Budget-Kalkulation fuer Sportplatz-Projekte: 75 LV-Positionen, Region Kassel/Nordhessen, Preisstand Juli 2026. Alle Preise netto, ohne Planungs- und Baunebenkosten (Budgetreserve 10-20 % empfohlen). Vor einer Vergabe die Einheitspreise mit aktuellen regionalen Preisen abgleichen.</div>'+
+        '<div id="'+panelId+'-kalkslot"><div style="color:var(--m);font-size:11px;padding:8px">Kalkulationsmodul wird geladen...</div></div></div></div>'+
+      '<div id="'+panelId+'-kv-lv" style="display:none">'+zurueck+'</div>';
+    // Gleich laden: "Mengen aus Sportplatzbau laden" braucht das Modul auch, wenn die Kachel nie offen war
+    ladeKalkModul(function(){
+      var slot=document.getElementById(panelId+'-kalkslot');
+      if(!slot)return;
+      if(_kalkModulFehler){
+        slot.innerHTML='<div style="color:var(--r);font-size:11px;padding:8px;line-height:1.5">Kalkulationsmodul konnte nicht geladen werden.<br>Bitte pruefen, ob die drei Dateien <b>kalk-data.js</b>, <b>kalk-engine.js</b> und <b>klei-app-kalkulation.js</b> im Repo neben der index.html liegen.</div>';
+        return;
+      }
+      slot.innerHTML='';
+      slot.appendChild(document.createElement('klei-app-kalkulation'));
+    });
+  }
+  kalkAnsicht(panelId,'start');
 }
-// Angebotskalkulation (LV) unter der Sportplatz-Kalkulation. Alles Weitere steht in lv-kalk-app.js,
-// geladen wird sie erst hier; lv-kalk-engine.js, lv-kalk-demo.js und klei-app-lv-kalkulation.js
-// folgen erst beim Klick auf "Oeffnen".
+// Angebotskalkulation (LV) hinter ihrer Kachel. Alles Weitere steht in lv-kalk-app.js, geladen wird sie
+// erst beim Tippen auf die Kachel und oeffnet dann direkt die Kalkulation.
 function renderLvKalkPanel(panelId){
   lvkSpeicherUmzug();
-  if(typeof lvkRender==='function'){lvkRender(panelId);return;}
+  var auf=function(){
+    lvkRender(panelId);
+    var ansicht=document.getElementById(panelId+'-kv-lv');
+    if(ansicht&&ansicht.style.display!=='none')lvkOeffnen(panelId);
+  };
+  if(typeof lvkRender==='function'){auf();return;}
   var s=document.createElement('script');
   s.src='./lv-kalk-app.js';
-  s.onload=function(){lvkRender(panelId);};
-  s.onerror=function(){s.remove();toast('Angebotskalkulation (lv-kalk-app.js) konnte nicht geladen werden','err');};
+  s.onload=auf;
+  s.onerror=function(){s.remove();kalkAnsicht(panelId,'start');toast('Angebotskalkulation (lv-kalk-app.js) konnte nicht geladen werden','err');};
   document.head.appendChild(s);
 }
 
