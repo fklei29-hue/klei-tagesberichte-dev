@@ -49,7 +49,7 @@ function lvkRender(panelId){
   sec.innerHTML='<div class="a-sec-title">Angebotskalkulation (LV)</div>'+
     '<div style="font-size:11px;color:var(--m);line-height:1.5;margin-bottom:10px">Kalkulation ueber die Angebotssumme fuer ein Leistungsverzeichnis: je Position Kolonne und Tagesleistung, Stoffe, Geraet und Fremdleistung. Daraus entstehen Einheitspreise, Schlussblatt, Aufteilung auf Partnerfirmen und Kapazitaetsabgleich.</div>'+
     '<div class="lvk-slot"></div>';
-  panel.appendChild(sec);
+  (document.getElementById(panelId+'-kv-lv')||panel).appendChild(sec);
   lvkZu(panelId);
 }
 function lvkSlot(panelId){return document.querySelector('#'+panelId+'-lvkalk .lvk-slot');}
