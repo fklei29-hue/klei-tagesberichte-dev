@@ -1,5 +1,5 @@
 // =============================================================================
-// Terrasuite · Kalkulationsmodul Sportplatzbau · Datenbasis
+// KLEI App · Kalkulationsmodul Sportplatzbau · Datenbasis
 // Quelle: Sportplatz_Kalkulationssystem_Phase1_Kreis_Kassel.xlsx
 // Regionalkalibrierung Landkreis Kassel / Nordhessen · Preisstand Juli 2026 · netto
 // ep = [niedrig, Standard, hoch] · lo/ma/mi = Lohn-/Material-/Geräteanteil in %

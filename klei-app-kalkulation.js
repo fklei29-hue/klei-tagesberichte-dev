@@ -1,8 +1,8 @@
 // =============================================================================
-// Terrasuite · Kalkulationsmodul Sportplatzbau · UI als Web Component
+// KLEI App · Kalkulationsmodul Sportplatzbau · UI als Web Component
 //
-//   <script type="module" src="./terrasuite-kalkulation.js"></script>
-//   <terrasuite-kalkulation></terrasuite-kalkulation>
+//   <script type="module" src="./klei-app-kalkulation.js"></script>
+//   <klei-app-kalkulation></klei-app-kalkulation>
 //
 // Funktioniert in jeder HTML-Seite und in Frameworks (React/Vue/Angular).
 // Rechnet komplett über kalk-engine.js – keine weiteren Abhängigkeiten.
@@ -74,7 +74,7 @@ const STYLE = `
   }
 `;
 
-class TerrasuiteKalkulation extends HTMLElement {
+class KleiAppKalkulation extends HTMLElement {
   constructor(){
     super();
     this._inputs = structuredClone ? structuredClone(DEFAULT_INPUTS) : JSON.parse(JSON.stringify(DEFAULT_INPUTS));
@@ -268,5 +268,5 @@ class TerrasuiteKalkulation extends HTMLElement {
   }
 }
 
-customElements.define('terrasuite-kalkulation', TerrasuiteKalkulation);
-export { TerrasuiteKalkulation };
+customElements.define('klei-app-kalkulation', KleiAppKalkulation);
+export { KleiAppKalkulation };
