@@ -11217,7 +11217,8 @@ async function generatePDF(report){
 
   if(report.role==='ar'||report.role==='ws'){
     doc.setFont('helvetica','bold');doc.setFontSize(16);doc.setTextColor(...C.dunkel);
-    doc.text(FIT(report.name||report.mitarbeiter_name||'--',cw,16,true),M,y);y+=8;
+    doc.text(FIT(report.name||report.mitarbeiter_name||'--',cw-45,16,true),M,y);
+    T('Personal-Nr. '+(maNr4(report.mitarbeiter_nr)||'--'),W-M,y,10,true,C.grau,'right');y+=8;
     LINE(M,y,W-M,y,C.rahmen);y+=6;
     const pLabel=getProjektLabel(report.projekt_id||report.projektNr||'');
     [[' Projekt',pLabel],['Qualifikation',currentUser?.qualifikation||'--'],['Wetter',report.wetter||'--']].forEach(([l,v],i)=>{
@@ -11282,10 +11283,11 @@ async function generatePDF(report){
     }
 
     LINE(M,y,W-M,y,C.rahmen);y+=6;
-    [['Bauherr',report.bauherr||'--'],['Bauleiter',report.bauleiter||'--'],['Projekt-Nr.',report.projektnr_intern||'--'],['Datum',fmtD(report.datum)]].forEach(([l,v],i)=>{
-      const cx=M+(i%2)*(cw/2);const cy=y+Math.floor(i/2)*10;
+    // Dritte Spalte (v53): wer den Bericht geschrieben hat, aus dem gespeicherten Bericht - nie der gerade Angemeldete
+    [['Bauherr',report.bauherr||'--'],['Bauleiter',report.bauleiter||'--'],['Verfasser',report.mitarbeiter_name||report.name||'--'],['Projekt-Nr.',report.projektnr_intern||'--'],['Datum',fmtD(report.datum)],['Personal-Nr.',maNr4(report.mitarbeiter_nr)||'--']].forEach(([l,v],i)=>{
+      const cx=M+(i%3)*(cw/3);const cy=y+Math.floor(i/3)*10;
       doc.setFont('helvetica','normal');doc.setFontSize(7);doc.setTextColor(...C.hellgrau);doc.text(l,cx,cy);
-      const vFit=FIT(v,cw/2-4,9,true);doc.setFont('helvetica','bold');doc.setFontSize(9);doc.setTextColor(...C.dunkel);doc.text(vFit,cx,cy+5);
+      const vFit=FIT(v,cw/3-4,9,true);doc.setFont('helvetica','bold');doc.setFontSize(9);doc.setTextColor(...C.dunkel);doc.text(vFit,cx,cy+5);
     });y+=22;
     if(report.taetigkeiten?.length){doc.setFont('helvetica','normal');doc.setFontSize(8);const taeL=doc.splitTextToSize(clean('Taetigkeiten: '+report.taetigkeiten.join(' | ')),cw-6);const taeH=3+taeL.length*4;RECT(M,y,cw,taeH,C.heller);LINE(M,y,W-M,y,C.rahmen);LINE(M,y+taeH,W-M,y+taeH,C.rahmen);doc.setTextColor(...C.grau);doc.text(taeL,M+3,y+4.8);y+=taeH+4;}
     RECT(M,y,cw,7,C.heller);LINE(M,y,W-M,y,C.rahmen);LINE(M,y+7,W-M,y+7,C.rahmen);
