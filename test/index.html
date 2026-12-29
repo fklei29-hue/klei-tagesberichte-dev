@@ -11164,6 +11164,15 @@ function basWiederOeffnen(){
   var mo=document.getElementById('mo-bas');if(mo)mo.style.display='flex';
 }
 // ══════ PDF ══════
+// Qualifikation des Verfassers (steht nicht im Bericht): aus der Mitarbeiterliste, nie die eines anderen Angemeldeten
+async function verfasserQual(report){
+  const id=String(report.mitarbeiter_id||'');
+  // Bauleiter und Buero haben die Liste beim Oeffnen eines PDFs nicht immer schon geladen (Fehler meldet das Laden selbst)
+  if(id&&(!MALISTE||!MALISTE.length))await loadMitarbeiterListe();
+  const m=id?MALISTE.find(function(x){return String(x.id)===id;}):null;
+  if(m&&m.qualifikation)return m.qualifikation;
+  return (id&&currentUser&&String(currentUser.id)===id&&currentUser.qualifikation)||'--';
+}
 async function generatePDF(report){
   const{jsPDF}=window.jspdf;
   const doc=new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
@@ -11221,7 +11230,8 @@ async function generatePDF(report){
     T('Personal-Nr. '+(maNr4(report.mitarbeiter_nr)||'--'),W-M,y,10,true,C.grau,'right');y+=8;
     LINE(M,y,W-M,y,C.rahmen);y+=6;
     const pLabel=getProjektLabel(report.projekt_id||report.projektNr||'');
-    [[' Projekt',pLabel],['Qualifikation',currentUser?.qualifikation||'--'],['Wetter',report.wetter||'--']].forEach(([l,v],i)=>{
+    const qualV=await verfasserQual(report);
+    [[' Projekt',pLabel],['Qualifikation',qualV],['Wetter',report.wetter||'--']].forEach(([l,v],i)=>{
       const x=M+(i*62);doc.setFont('helvetica','normal');doc.setFontSize(7);doc.setTextColor(...C.hellgrau);doc.text(l,x,y);
       const vFit=FIT(v,58,9,true);doc.setFont('helvetica','bold');doc.setFontSize(9);doc.setTextColor(...C.dunkel);doc.text(vFit,x,y+5);
     });y+=14;
