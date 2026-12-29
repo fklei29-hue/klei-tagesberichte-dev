@@ -11280,7 +11280,7 @@ async function generatePDF(report){
   if(aendListe.length){
     doc.addPage();y=M;
     T('AENDERUNGEN NACH ABGABE',M,y+4,10,true,hCol);y+=8;
-    T('Nachtraeglich im Buero geaendert. Die Werte oben im Bericht sind bereits die korrigierten.',M,y+2,8,false,C.grau);y+=8;
+    T('Nach der Abgabe geaendert. Die Werte oben im Bericht sind bereits die korrigierten.',M,y+2,8,false,C.grau);y+=8;
     if(aendListe.some(aendNachAg)){T('Der Auftraggeber hat am '+agDatum(report.ag_am)+' unterschrieben. Spaetere Aenderungen sind markiert.',M,y,8,true,C.orange);y+=6;}
     LINE(M,y,W-M,y,hCol,0.5);y+=6;
     aendListe.forEach(function(a){
@@ -11467,8 +11467,32 @@ function bearbeitungAnzeigen(){
     '<button class="btn" '+tsAttr('newReport()')+'>Neuer Bericht</button>';
   el.classList.add('on');
 }
+// Vom Auftraggeber unterschriebener eigener Bericht: aendern nur, wenn das Buero eine Rueckfrage/Korrektur offen hat
+// (die Datenbank prueft dasselbe, SQL v53). Buchhaltung und Admin duerfen nach Rueckfrage. Der Stand wird frisch geholt,
+// weil die Berichtsliste noch von der Anmeldung sein kann.
+let _agBearbeitenOk=null;
+async function agBearbeitenPruefen(id){
+  const q=await sb.from(tblBerichte()).select('*').eq('id',id).maybeSingle();
+  if(q.error){toast('Bericht nicht ladbar: '+q.error.message,'err');return;}
+  if(!q.data){toast('Bericht nicht mehr vorhanden','err');return;}
+  const b=q.data,i=reports.findIndex(function(x){return x.id===id;});
+  if(i<0)return; // inzwischen abgemeldet oder andere Ansicht
+  reports[i]=b;
+  if(b.ag_am&&!b.rueckfrage_offen&&!bkDarf()){
+    berichtNurAnsehen(b);
+    toast('Der Bericht ist vom Auftraggeber unterschrieben. Bitte das Buero bitten, ihn zur Korrektur zurueckzugeben.','err');
+    return;
+  }
+  if(b.ag_am&&!confirm(agBearbeitenFrage(b)))return;
+  _agBearbeitenOk=id;
+  try{loadReport(id);}finally{_agBearbeitenOk=null;}
+}
+function agBearbeitenFrage(b){
+  return 'Dieser Bericht ist vom Auftraggeber unterschrieben ('+(b.ag_name||'--')+', '+agDatum(b.ag_am)+').\n\nAenderungen kommen im PDF auf die Seite "Aenderungen nach Abgabe" und sind dort als nach der Unterschrift markiert. Die Unterschrift bleibt. Trotzdem bearbeiten?';
+}
 function loadReport(id){
   const r=reports.find(x=>x.id===id);if(!r)return;
+  if(r.ag_am&&!_fremd&&_agBearbeitenOk!==id&&(r.rolle||'ar')===uiRolle()){agBearbeitenPruefen(id);return;}
   // Bericht aus einer anderen Ansicht (z.B. VA-Bericht in der Arbeiter-Ansicht): das Formular hier kann ihn nicht
   // darstellen. Frueher blieb die Seite dann leer UND der Bericht galt als "in Bearbeitung" - ein Senden haette ihn
   // ueberschrieben. Jetzt: nur ansehen, nichts ist in Bearbeitung.
@@ -13359,7 +13383,7 @@ async function inboxBerichtOeffnen(berichtId){
   }
   inboxSchliessen();
   loadReport(r.id);
-  toast('Bericht geladen - nach der Korrektur einfach neu senden','info');
+  if(!r.ag_am)toast('Bericht geladen - nach der Korrektur einfach neu senden','info');
 }
 async function inboxPdf(berichtId){
   inboxSchliessen();
@@ -16907,7 +16931,7 @@ async function fremdBearbeiten(id){
   if(r.error){toast('Bericht nicht ladbar: '+r.error.message,'err');return;}
   if(!r.data){toast('Bericht nicht mehr vorhanden','err');return;}
   const b=r.data;
-  if(b.ag_am&&!confirm('Dieser Bericht ist vom Auftraggeber unterschrieben ('+(b.ag_name||'--')+', '+agDatum(b.ag_am)+').\n\nAenderungen kommen im PDF auf die Seite "Aenderungen nach Abgabe" und sind dort als nach der Unterschrift markiert. Die Unterschrift bleibt. Trotzdem bearbeiten?'))return;
+  if(b.ag_am&&!confirm(agBearbeitenFrage(b)))return;
   const rolle=b.rolle==='va'?'vorarbeiter':(b.rolle==='ws'?'werkstatt':'arbeiter');
   const tabEl=document.querySelector('.admin-tab.act');
   _fremd={orig:b,rolleVorher:currentUser.rolle,tab:tabEl?tabEl.id.replace('atab-',''):'frei',db:dbxOffen()};
@@ -16992,12 +17016,12 @@ function aendKopf(a){
   const d=new Date(a.geaendert_am);
   const z=function(n){return (n<10?'0':'')+n;};
   const wann=isNaN(d.getTime())?'':(z(d.getDate())+'.'+z(d.getMonth()+1)+'.'+d.getFullYear()+' '+z(d.getHours())+':'+z(d.getMinutes()));
-  const wer=(a.von_name||'?')+(a.von_rolle?' ('+(a.von_rolle==='verwaltung'?'Verwaltung':a.von_rolle==='admin'?'Admin':a.von_rolle==='projektleiter'?'Bauleiter':a.von_rolle)+')':'');
+  const wer=(a.von_name||'?')+(a.von_rolle?' ('+(a.von_rolle==='verwaltung'?'Verwaltung':a.von_rolle==='admin'?'Admin':a.von_rolle==='projektleiter'?'Bauleiter':(RF_ROLLE[a.von_rolle]||a.von_rolle))+')':'');
   return wann+' - '+wer;
 }
 const AEND_FELD={datum:'Datum',projekt_nr:'Projekt',von:'Beginn',bis:'Ende',pause_min:'Pause (min)',fahrzeit_min:'Fahrzeit (min)',fahrt_status:'Fahrt',
   netto_arbeit_h:'Arbeitszeit (h)',netto_gesamt_h:'Gesamt (h)',taetigkeit_text:'Taetigkeit',besonder:'Besonderheiten',bemerkungen:'Bemerkungen',naechstes:'Naechste Schritte',
-  zeit_rows:'Zeiten',mach_rows:'Geraete',fahrer_begruendung:'Begruendung Fahrer',steps:'Arbeitsschritte',mengen:'Mengen',lieferungen:'Lieferungen',taetigkeiten:'Taetigkeiten',maengel:'Maengel',wetter:'Wetter',ag_name:'Unterschrift Auftraggeber',ag_am:'Unterschrieben am'};
+  zeit_rows:'Zeiten',mach_rows:'Geraete',fahrer_begruendung:'Begruendung Fahrer',steps:'Arbeitsschritte',mengen:'Mengen',lieferungen:'Lieferungen',taetigkeiten:'Taetigkeiten',maengel:'Maengel',wetter:'Wetter',ag_name:'Unterschrift Auftraggeber',ag_am:'Unterschrieben am',unterschrift_mitarbeiter:'Unterschrift Mitarbeiter',foto_count:'Anzahl Fotos'};
 const AEND_SCHLUESSEL={name:'Name',personalNr:'Personal-Nr.',geraetNr:'Geraet',geraetBez:'Geraet',von:'Beginn',bis:'Ende',pause:'Pause',fahrzeitMin:'Fahrzeit',fahrt:'Fahrt',nettoArbeit:'Arbeit',fahrtAnteil:'Fahrtanteil',gesamt:'Gesamt',
   projektNr:'Projekt',netto:'Stunden',fahrzeugnr:'Kfz',txt:'Text',menge:'Menge',eh:'Einheit',pos:'LV-Pos.',bez:'Bezeichnung',mat:'Material',firma:'Lieferant',bem:'Bemerkung',ls:'Lieferschein',ok:'Status',leistung:'Leistung'};
 const AEND_OHNE=['projekt_id','projektId','lvId','mitarbeiter_nr','mitarbeiter_name','erstellt_am','mitarbeiter','qual','tae'];
@@ -17196,7 +17220,7 @@ var DBX_TAB={
   einteilung_aliase:{n:'Namens-Schreibweisen der Einteilung',ord:['alias_anzeige','id'],titel:['alias_anzeige'],sub:[],sp:[['mitarbeiter_id','Mitarbeiter',170],['angelegt_am','Angelegt',124]]},
   datenschutz_bestaetigungen:{n:'Datenschutz-Bestaetigungen',ord:['-bestaetigt_am','id'],titel:['mitarbeiter_id'],sub:[],sp:[['fassung','Fassung',90],['bestaetigt_am','Bestaetigt am',124]]},
   rueckfragen:{n:'Rueckfragen und Antworten'},
-  bericht_aenderungen:{n:'Korrekturen durch das Buero'},
+  bericht_aenderungen:{n:'Aenderungen nach Abgabe'},
   bericht_notizen:{n:'Notizen an Berichten (nur Buero)',ord:['erstellt_am','id']},
   geraete:{n:'Kleingeraete und Werkzeug'},
   ausbildung_material:{n:'Lernmaterial',ord:['kategorie','titel','id'],titel:['titel'],sub:['beschreibung'],sp:[['kategorie','Kategorie',130],['erstellt_am','Angelegt',124]]},
@@ -17878,7 +17902,7 @@ async function dbxBerichtSatz(id){
   if(!r[2].ok)a.html+='<div class="dbx-hinweis dbx-rot">Rueckfragen nicht lesbar: '+_dfEsc(r[2].fehler)+'</div>';
   else if(r[2].d.length)a.html+='<div class="dbx-abschnitt">Rueckfragen zu diesem Bericht</div>'+dbxUnterTabelle('',r[2].d.map(function(x){return {Wann:dbxZeit(x.erstellt_am),Art:(typeof RF_TYP!=='undefined'&&RF_TYP[x.typ])||x.typ,Von:x.von_name,An:x.an_name,Text:x.text,Stand:x.erledigt?'erledigt':'offen'};}));
   if(!r[3].ok)a.html+='<div class="dbx-hinweis dbx-rot">Korrekturen nicht lesbar: '+_dfEsc(r[3].fehler)+'</div>';
-  else if(r[3].d.length)a.html+='<div class="dbx-abschnitt">Korrekturen durch das Buero</div>'+r[3].d.map(dbxAenderungHtml).join('');
+  else if(r[3].d.length)a.html+='<div class="dbx-abschnitt">Aenderungen nach Abgabe</div>'+r[3].d.map(dbxAenderungHtml).join('');
   return a;
 }
 async function dbxTeilSatz(ziel,art){
