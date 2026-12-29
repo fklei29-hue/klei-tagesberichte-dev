@@ -9303,10 +9303,21 @@ function lvkSpeicherUmzug(){
   var alt='terrasuite-lv-kalk-projekt-'+idSicher(currentUser.id);
   try{
     var t=localStorage.getItem(alt);
-    if(t===null)return;
-    if(localStorage.getItem(lvkSpeicherKey())===null)localStorage.setItem(lvkSpeicherKey(),t);
+    if(t===null||localStorage.getItem(lvkSpeicherKey())!==null)return; // vorhandenen neuen Entwurf nie ersetzen, den alten nie still loeschen
+    var neu=t;
+    try{
+      var p=JSON.parse(t),a=p.app;delete p.app;
+      var gleich=a&&a.pruef===lvkPruef(p);
+      p.schema='klei-app-lv-kalk/1';
+      if(gleich)a.pruef=lvkPruef(p); // sonst gilt der unveraenderte Entwurf als geaendert
+      if(a)p.app=a;
+      neu=JSON.stringify(p);
+    }catch(e2){console.error('Angebotskalkulation: alter Entwurf nicht lesbar, wird unveraendert umgezogen',e2);}
+    // Zuerst Platz machen: beide Fassungen zusammen passen bei vollem Speicher nicht
     localStorage.removeItem(alt);
-  }catch(e){console.error('Angebotskalkulation: alter Entwurf nicht umgezogen',e);}
+    try{localStorage.setItem(lvkSpeicherKey(),neu);}
+    catch(e3){localStorage.setItem(alt,t);throw e3;}
+  }catch(e){console.error('Angebotskalkulation: alter Entwurf nicht umgezogen',e);toast('Alter Entwurf der Angebotskalkulation konnte nicht uebernommen werden: '+e.message,'err');}
 }
 function lvkPruef(p){
   var t=JSON.stringify(p),h=5381;
@@ -9342,7 +9353,7 @@ function lvkGeraetLeeren(auchOffen){
   if(k&&k.nurOffen&&!auchOffen)toast('Angebotskalkulation "'+k.name+'": Die letzten Aenderungen konnten im Browser nicht gesichert werden und sind verloren','err');
   if(k&&(auchOffen||!k.offen)){
     document.querySelectorAll('klei-app-lv-kalkulation').forEach(function(el){if(el.verwerfen)el.verwerfen();});
-    try{localStorage.removeItem(lvkSpeicherKey());}
+    try{localStorage.removeItem(lvkSpeicherKey());localStorage.removeItem('terrasuite-lv-kalk-projekt-'+idSicher(currentUser&&currentUser.id));}
     catch(e){console.error('Angebotskalkulation: nicht vom Geraet geloescht',e);toast('Angebotskalkulation konnte nicht vom Geraet geloescht werden: '+e.message,'err');}
   }
   document.querySelectorAll('.a-sec[id$="-lvkalk"]').forEach(function(el){el.remove();});

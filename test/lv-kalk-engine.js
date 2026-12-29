@@ -350,29 +350,38 @@ export function toCSV(res) {
 }
 
 // Text in Zeilen und Felder zerlegen. Felder in Anführungszeichen dürfen Trennzeichen und Zeilenumbrüche
-// enthalten ("" = ein Anführungszeichen). Ein Anführungszeichen ohne passendes Ende bleibt normaler Text.
+// enthalten ("" = ein Anführungszeichen). Fehlt das Ende, bleibt das Anführungszeichen normaler Text.
+const POSITIONSZEILE = /[\r\n][ "]*\d+(\.\d+)*\.?[ "]*[;\t]/;
+function feldInAnfuehrung(s, i, sep) {
+  let k = i + 1, inhalt = '', einzelne = false;
+  while (k < s.length) {
+    if (s[k] !== '"') {
+      // Einzelne Anführungszeichen im Text (Zollangaben) sind nur innerhalb einer Zeile eindeutig
+      if (s[k] === '\n' && einzelne) return null;
+      inhalt += s[k++]; continue;
+    }
+    if (s[k + 1] === '"') { inhalt += '"'; k += 2; continue; }
+    let e = k + 1; while (s[e] === ' ') e++;
+    if (e >= s.length || s[e] === sep || s[e] === '\n' || s[e] === '\r') return { inhalt, ende: e };
+    if (inhalt.indexOf('\n') >= 0) return null;
+    einzelne = true; inhalt += s[k++];
+  }
+  return null;
+}
 function felderLesen(text) {
   const s = String(text || ''), zeilen = [];
   let i = 0;
   while (i < s.length) {
-    const nl = s.indexOf('\n', i), sep = s.slice(i, nl < 0 ? s.length : nl).indexOf('\t') >= 0 ? '\t' : ';';
+    // Trennzeichen steht direkt hinter der OZ; Zeichen im Kurztext zählen nicht
+    const nl = s.indexOf('\n', i), roh = s.slice(i, nl < 0 ? s.length : nl), t = /^\s*"?\s*[\d.]*\s*"?\s*([;\t])/.exec(roh);
+    const sep = t ? t[1] : (roh.indexOf('\t') >= 0 ? '\t' : ';');
     const zeile = [];
     for (;;) {
       while (s[i] === ' ') i++;
-      let feld = null;
-      if (s[i] === '"') {
-        let k = i + 1, inhalt = '';
-        while (k < s.length) {
-          // Beginnt nach einem Umbruch eine neue Position, fehlt das schließende Anführungszeichen: nicht weiterlesen
-          if (s[k] === '\n' && /^[ "]*\d+(\.\d+)*\.?[ "]*[;\t]/.test(s.slice(k + 1, k + 60))) break;
-          if (s[k] !== '"') { inhalt += s[k++]; continue; }
-          if (s[k + 1] === '"') { inhalt += '"'; k += 2; continue; }
-          let e = k + 1; while (s[e] === ' ') e++;
-          if (e >= s.length || s[e] === sep || s[e] === '\n' || s[e] === '\r') { feld = inhalt; i = e; break; }
-          inhalt += s[k++];
-        }
-      }
-      if (feld === null) {
+      const f = s[i] === '"' ? feldInAnfuehrung(s, i, sep) : null;
+      let feld;
+      if (f) { feld = f.inhalt; i = f.ende; if (POSITIONSZEILE.test(feld)) zeile.pruefen = true; }
+      else {
         let e = i; while (e < s.length && s[e] !== sep && s[e] !== '\n' && s[e] !== '\r') e++;
         feld = s.slice(i, e); i = e;
       }
@@ -398,17 +407,19 @@ function mengeLesen(text) {
 
 // LV aus Text einlesen: je Zeile OZ; Kurztext; Menge; Einheit (Semikolon oder Tabulator, z. B. aus Excel kopiert).
 // Zeilen, deren Menge keine Zahl ist, werden nicht übernommen; ihre OZ stehen in der Eigenschaft "verworfen".
+// "pruefen" nennt OZ, deren mehrzeiliger Text eine weitere Position enthalten könnte.
 export function importLV(text) {
-  const out = [], verworfen = [];
+  const out = [], verworfen = [], pruefen = [];
   for (const c of felderLesen(text)) {
     if (c.length < 3 || !/^\d+(\.\d+)*\.?$/.test(c[0])) continue;
     const oz = c[0].replace(/\.$/, '');
     if (!c[2]) continue; // Titelzeile ohne Menge
+    if (c.pruefen) pruefen.push(oz);
     const menge = mengeLesen(c[2]);
     if (!isFinite(menge)) { verworfen.push(oz); continue; }
     out.push({ oz, kurz: c[1], menge, einheit: c[3] || '', titel: titelVon({ oz }), kol: '', tl: 0, haupt: 0, verl: 0, bet: 0, sonst: 0, nu: 0, aktiv: 1, bem: '' });
   }
-  out.verworfen = verworfen;
+  out.verworfen = verworfen; out.pruefen = pruefen;
   return out;
 }
 

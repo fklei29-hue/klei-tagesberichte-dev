@@ -212,6 +212,8 @@ class KleiAppLvKalkulation extends HTMLElement {
     let o;
     try { o = this._norm(JSON.parse(da)); } catch (e) { console.error('Angebotskalkulation: Stand des anderen Tabs nicht lesbar', e); this._dirty = true; this._warnen('tab'); return; }
     clearTimeout(this._t); this._dirty = false; this._zuletzt = da; this._warnung = '';
+    const app = x => (x.app && x.app.id) || '';
+    if (app(o) !== app(this.p) || o.meta.name !== this.p.meta.name) this.basis = null; // anderes Projekt: Vergleichssumme passt nicht mehr
     this.p = o; this.stand++;
     if (this.sel && !o.positionen.some(q => q.oz === this.sel)) this.sel = null;
     this.msg = 'Stand aus dem anderen Tab übernommen.';
@@ -297,6 +299,7 @@ class KleiAppLvKalkulation extends HTMLElement {
       const neu = importLV(this.shadowRoot.querySelector('[data-lvtext]').value);
       if (!neu.length) { this.msg = 'Keine LV-Zeilen erkannt. Erwartet wird je Zeile: OZ; Kurztext; Menge; Einheit.'; }
       else { this.lvText = ''; const c = this.addPositionen(neu); this.msg = c + ' Position(en) übernommen, ' + (neu.length - c) + ' waren schon vorhanden.'; }
+      if (neu.pruefen.length) this.msg += ' Bitte prüfen: Im Text von ' + neu.pruefen.slice(0, 10).join(', ') + ' steht eine Zeile, die wie eine eigene Position aussieht. Fehlt dort ein Anführungszeichen?';
       if (neu.verworfen.length) this.msg += ' ' + neu.verworfen.length + ' Zeile(n) nicht übernommen, weil die Menge keine Zahl ist: ' + neu.verworfen.slice(0, 10).join(', ') + (neu.verworfen.length > 10 ? ' ...' : '');
     }
     else if (a === 'add') {

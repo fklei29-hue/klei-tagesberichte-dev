@@ -208,13 +208,14 @@ async function lvkSichern(panelId,alsNeu){
   lvkStatus(panelId);
 }
 // Waehrend des Speicherns kann der Editor geschlossen oder eine andere Kalkulation geladen worden sein.
-// Den neuen Verweis bekommt nur ein Editor, der noch denselben Entwurf zeigt.
+// Den neuen Verweis bekommt nur derselbe Entwurf oder ein inhaltlich gleicher Stand. Sonst wuerde die Versionspruefung
+// beim naechsten Speichern Aenderungen uebersehen; so meldet sie dann den Konflikt.
 function lvkStandEintragen(el,stand,vorher,p,neu){
   var ziel=el.isConnected?el:document.querySelector('klei-app-lv-kalkulation');
   if(!ziel||ziel.getAttribute('data-nutzer')!==el.getAttribute('data-nutzer'))return;
   var jetzt=lvkVerweis(ziel);
-  var gleich=(ziel===el&&el.stand===stand)||(vorher&&jetzt&&jetzt.id===vorher.id&&jetzt.stand===vorher.stand)||
-    (!vorher&&!jetzt&&lvkPruef(lvkInhalt(ziel))===neu.pruef);
+  var gleich=(ziel===el&&el.stand===stand)||
+    ((vorher?!!jetzt&&jetzt.id===vorher.id&&jetzt.stand===vorher.stand:!jetzt)&&lvkPruef(lvkInhalt(ziel))===neu.pruef);
   if(!gleich)return;
   ziel.setAppStand(neu);
   if(ziel!==el){var sec=ziel.closest('.a-sec');if(sec)lvkStatus(sec.id.replace(/-lvkalk$/,''));}
