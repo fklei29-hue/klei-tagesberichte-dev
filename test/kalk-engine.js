@@ -1,5 +1,5 @@
 // =============================================================================
-// Terrasuite · Kalkulationsmodul Sportplatzbau · Rechen-Engine
+// KLEI App · Kalkulationsmodul Sportplatzbau · Rechen-Engine
 // Reine Logik ohne DOM-/Framework-Abhängigkeiten.
 // Einsetzbar im Browser (ES-Module), in Node.js (Backend/Tests) und in React & Co.
 // =============================================================================

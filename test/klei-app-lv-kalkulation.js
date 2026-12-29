@@ -1,8 +1,8 @@
 // =============================================================================
-// Terrasuite · Angebotskalkulation für Leistungsverzeichnisse · Web Component
+// KLEI App · Angebotskalkulation für Leistungsverzeichnisse · Web Component
 //
-//   <script type="module" src="./terrasuite-lv-kalkulation.js"></script>
-//   <terrasuite-lv-kalkulation></terrasuite-lv-kalkulation>
+//   <script type="module" src="./klei-app-lv-kalkulation.js"></script>
+//   <klei-app-lv-kalkulation></klei-app-lv-kalkulation>
 //
 // Rechnet komplett über lv-kalk-engine.js (Kalkulation über die Angebotssumme):
 // Kolonne + Tagesleistung -> Aufwandswert -> Lohn, dazu Stoffe, Gerät, Fremdleistung,
@@ -20,13 +20,17 @@
 //   el.addPositionen(liste, titelNamen)     Positionen ergänzen, vorhandene OZ bleiben; gibt die Anzahl zurück
 //   el.setAppStand(obj)                     Verweis auf den in der App gespeicherten Stand (projekt.app)
 //   el.sichernJetzt() / el.verwerfen()      Browser-Speicher sofort schreiben / leeren (Abmelden)
+//   el.uebernehmen()                        noch nicht bestätigte Eingabe im aktiven Feld übernehmen
+//   el.ungesichert()                        true = Stand liegt nur im Arbeitsspeicher (Speicher voll oder anderer Tab)
+//   el.stand                                Zähler, steigt mit jedem Austausch des ganzen Projekts
 //   Event 'lv-kalkulation-change'           detail = Ergebnisobjekt
 // =============================================================================
 
 import { calculate, erklaerePosition, toCSV, importLV, leeresProjekt, exprNames, ozCompare, SCHEMA } from './lv-kalk-engine.js';
 import { DEMO_PROJEKT } from './lv-kalk-demo.js';
 
-const KEY = 'terrasuite-lv-kalk-projekt';
+const KEY = 'klei-app-lv-kalk-projekt';
+const SEITE = 400; // so viele Positionen zeigt die Liste auf einmal
 const TABS = [['ueb', 'Übersicht'], ['pos', 'Positionen'], ['preise', 'Preise'], ['ann', 'Annahmen'], ['kol', 'Kolonnen'], ['bgk', 'BGK'], ['kap', 'Kapazität'], ['hilfe', 'So wird gerechnet']];
 const BASIS = { fix: 'feste Menge', monate: 'Monate Bauzeit', wochen: 'Wochen Bauzeit', lohnstunden: 'Lohnstunden', ekt: 'Einzelkosten (EKT)', nu: 'Fremdleistungen' };
 const GUETE = { hoch: '#57c274', mittel: '#e0a33e', niedrig: '#e05a5a' };
@@ -107,11 +111,12 @@ const STYLE = `
   }
 `;
 
-class TerrasuiteLvKalkulation extends HTMLElement {
+class KleiAppLvKalkulation extends HTMLElement {
   constructor() {
     super();
     this.attachShadow({ mode: 'open' });
     this.tab = 'ueb'; this.q = ''; this.ff = ''; this.nurLeer = false; this.offen = {}; this.sel = null; this.basis = null; this.msg = '';
+    this.max = SEITE; this.stand = 0; this._zuletzt = null; this._warnung = ''; this.lvText = '';
     this.p = null;
   }
   connectedCallback() {
@@ -119,8 +124,10 @@ class TerrasuiteLvKalkulation extends HTMLElement {
     const sr = this.shadowRoot;
     sr.addEventListener('click', e => this._click(e));
     sr.addEventListener('change', e => this._change(e));
-    sr.addEventListener('input', e => { const t = e.target; if (t.dataset && t.dataset.such != null) { this.q = t.value; this._body(); } });
-    this._onHide = () => this._flush();
+    sr.addEventListener('input', e => { const t = e.target; if (t.dataset && t.dataset.lvtext != null) this.lvText = t.value; if (t.dataset && t.dataset.such != null) { this.q = t.value; this.max = SEITE; this._body(); } });
+    this._onHide = () => { this._flush(); if (document.visibilityState !== 'hidden') this._abgleich(); };
+    this._onStorage = e => { if (e.key === this._key()) this._abgleich(); };
+    window.addEventListener('storage', this._onStorage);
     window.addEventListener('pagehide', this._onHide);
     document.addEventListener('visibilitychange', this._onHide);
     this._calc(); this.render();
@@ -128,12 +135,13 @@ class TerrasuiteLvKalkulation extends HTMLElement {
   disconnectedCallback() {
     this._flush();
     window.removeEventListener('pagehide', this._onHide);
+    window.removeEventListener('storage', this._onStorage);
     document.removeEventListener('visibilitychange', this._onHide);
   }
 
   // ---- öffentliche API
   getProjekt() { return JSON.parse(JSON.stringify(this.p)); }
-  setProjekt(obj) { this.p = this._norm(obj); this.sel = null; this.basis = null; this._calc(); this._sichern(); this.render(); }
+  setProjekt(obj) { this.p = this._norm(obj); this.stand++; this.sel = null; this.basis = null; this.max = SEITE; this._calc(); this._sichern(); this.render(); }
   getResult() { return this.r; }
   addPositionen(liste, titelNamen) {
     const p = this.p, hat = {}; let c = 0;
@@ -145,10 +153,17 @@ class TerrasuiteLvKalkulation extends HTMLElement {
     this._calc(); this._sichern(); this.render();
     return c;
   }
-  setAppStand(obj) { if (obj) this.p.app = obj; else delete this.p.app; this._sichern(); }
-  sichernJetzt() { this._flush(); }
+  setAppStand(obj) { if (!this.isConnected) return; if (obj) this.p.app = obj; else delete this.p.app; this._sichern(); }
+  sichernJetzt() { this.uebernehmen(); this._flush(); }
+  ungesichert() { return !!this._dirty; }
+  uebernehmen() {
+    const t = this.shadowRoot.activeElement;
+    if (!t || !t.dataset || !t.dataset.path || t.tagName !== 'INPUT' || t.type === 'checkbox') return;
+    if (t.value === t.defaultValue || t._uebernommen === t.value) return;
+    this._eingabe(t); this._neuZeichnen();
+  }
   verwerfen() {
-    this._dirty = false; clearTimeout(this._t);
+    this._dirty = false; clearTimeout(this._t); this._zuletzt = null; this._warnen('');
     try { localStorage.removeItem(this._key()); } catch (e) { console.error('Angebotskalkulation: Browser-Speicher nicht geleert', e); }
   }
   _key() { const u = this.dataset.nutzer; return u ? KEY + '-' + u : KEY; }
@@ -166,12 +181,50 @@ class TerrasuiteLvKalkulation extends HTMLElement {
     p.titel.sort((a, b) => ozCompare(a.oz, b.oz));
     return p;
   }
-  _laden() { try { const s = localStorage.getItem(this._key()); return s ? this._norm(JSON.parse(s)) : null; } catch (e) { return null; } }
+  _laden() {
+    try { const s = localStorage.getItem(this._key()); this._zuletzt = s; return s ? this._norm(JSON.parse(s)) : null; }
+    catch (e) { console.error('Angebotskalkulation: Stand im Browser nicht lesbar', e); return null; }
+  }
   _sichern() { this._dirty = true; clearTimeout(this._t); this._t = setTimeout(() => this._flush(), 400); }
   _flush() {
     if (!this._dirty) return;
-    this._dirty = false; clearTimeout(this._t);
-    try { localStorage.setItem(this._key(), JSON.stringify(this.p)); } catch (e) { this.msg = 'Speichern im Browser nicht möglich - bitte Projekt als Datei sichern.'; }
+    clearTimeout(this._t);
+    try {
+      const da = localStorage.getItem(this._key());
+      // Ein anderer Tab hat inzwischen gespeichert: nicht überschreiben, sondern fragen
+      if (da !== null && da !== this._zuletzt) { this._warnen('tab'); return; }
+      const s = JSON.stringify(this.p);
+      localStorage.setItem(this._key(), s);
+      this._zuletzt = s; this._dirty = false; this._warnen('');
+    } catch (e) { console.error('Angebotskalkulation: Browser-Speicher nicht geschrieben', e); this._warnen('speicher'); }
+  }
+  // Stand eines anderen Tabs übernehmen, wenn hier nichts Ungesichertes liegt; sonst Hinweis mit Auswahl.
+  _abgleich() {
+    let da = null;
+    try { da = localStorage.getItem(this._key()); } catch (e) { console.error('Angebotskalkulation: Browser-Speicher nicht lesbar', e); return; }
+    if (da === null || da === this._zuletzt) return;
+    const t = this.shadowRoot.activeElement;
+    const tippt = t && t.dataset && t.dataset.path && t.tagName === 'INPUT' && t.type !== 'checkbox' && t.value !== t.defaultValue;
+    if (this._dirty || tippt) { this._dirty = true; this._warnen('tab'); return; }
+    this._fremdLaden(da);
+  }
+  _fremdLaden(da) {
+    let o;
+    try { o = this._norm(JSON.parse(da)); } catch (e) { console.error('Angebotskalkulation: Stand des anderen Tabs nicht lesbar', e); this._dirty = true; this._warnen('tab'); return; }
+    clearTimeout(this._t); this._dirty = false; this._zuletzt = da; this._warnung = '';
+    const app = x => (x.app && x.app.id) || '';
+    if (app(o) !== app(this.p) || o.meta.name !== this.p.meta.name) this.basis = null; // anderes Projekt: Vergleichssumme passt nicht mehr
+    this.p = o; this.stand++;
+    if (this.sel && !o.positionen.some(q => q.oz === this.sel)) this.sel = null;
+    this.msg = 'Stand aus dem anderen Tab übernommen.';
+    this._calc(); this.render();
+  }
+  // Nur die Hinweiszeile ändern: Ein komplettes Neuzeichnen würde eine laufende Eingabe löschen.
+  _warnen(art) { if (this._warnung === art) return; this._warnung = art; const b = this.shadowRoot.getElementById('speicher'); if (b) b.innerHTML = this._warnHtml(); }
+  _warnHtml() {
+    if (this._warnung === 'speicher') return '<div class="warnbox"><b>Nicht gesichert:</b> Speichern im Browser nicht möglich. Bitte das Projekt in der App speichern oder in der Übersicht als Datei sichern.</div>';
+    if (this._warnung === 'tab') return '<div class="warnbox"><b>Nicht gesichert:</b> Die Kalkulation wurde in einem anderen Tab geändert. Welcher Stand soll bleiben? Der andere geht verloren.<div class="btns"><button class="btn" data-act="tabhier">Stand hier behalten</button><button class="btn ghost" data-act="tabandere">Stand des anderen Tabs laden</button></div></div>';
+    return '';
   }
   _calc() {
     this.r = calculate(this.p);
@@ -189,17 +242,27 @@ class TerrasuiteLvKalkulation extends HTMLElement {
   _change(e) {
     const t = e.target, d = t.dataset || {};
     if (d.datei != null) { this._datei(t); return; }
-    if (d.ff != null) { this.ff = t.value; this._body(); return; }
-    if (d.leer != null) { this.nurLeer = t.checked; this._body(); return; }
+    if (d.ff != null) { this.ff = t.value; this.max = SEITE; this._body(); return; }
+    if (d.leer != null) { this.nurLeer = t.checked; this.max = SEITE; this._body(); return; }
     if (!d.path) return;
+    if (t._uebernommen !== t.value || t.type === 'checkbox') this._eingabe(t);
+    this._neuZeichnen();
+  }
+  // Wert eines Eingabefelds in das Projekt schreiben und rechnen
+  _eingabe(t) {
+    const d = t.dataset;
     let v = t.value;
+    t._uebernommen = v;
     if (d.typ === 'num') v = parse(v);
     else if (d.typ === 'pct') v = parse(v) / 100;
     else if (d.typ === 'chk') v = t.checked ? 1 : 0;
     else if (d.typ === 'expr') { const s = String(v).trim().replace(/^=/, ''); v = s === '' ? 0 : (/^-?\d+([.,]\d+)?$/.test(s) ? parse(s) : '=' + s); }
     this._set(d.path, v);
     this._calc(); this._sichern();
-    setTimeout(() => {
+  }
+  _neuZeichnen() {
+    clearTimeout(this._nz);
+    this._nz = setTimeout(() => {
       const a = this.shadowRoot.activeElement, fp = a && a.dataset ? a.dataset.path : null;
       this.render();
       if (fp) { const el = this.shadowRoot.querySelector('[data-path="' + fp + '"]'); if (el) { el.focus(); if (el.select && el.type !== 'checkbox') el.select(); } }
@@ -207,8 +270,21 @@ class TerrasuiteLvKalkulation extends HTMLElement {
   }
   _click(e) {
     const t = e.target.closest('[data-act]'); if (!t) return;
-    const a = t.dataset.act, v = t.dataset.v, p = this.p;
-    if (a === 'tab') { this.tab = v; this.sel = null; }
+    const a = t.dataset.act, v = t.dataset.v;
+    this.uebernehmen(); // auf dem iPad bleibt das Feld beim Tippen auf einen Knopf manchmal aktiv
+    const p = this.p;
+    if (a === 'tabhier') {
+      try { this._zuletzt = localStorage.getItem(this._key()); } catch (e) { console.error('Angebotskalkulation: Browser-Speicher nicht lesbar', e); }
+      this._dirty = true; this._flush(); return;
+    }
+    if (a === 'tabandere') {
+      let da = null;
+      try { da = localStorage.getItem(this._key()); } catch (e) { console.error('Angebotskalkulation: Browser-Speicher nicht lesbar', e); }
+      if (da !== null) this._fremdLaden(da); else { this.msg = 'Der andere Tab hat seinen Stand inzwischen gelöscht. Der Stand hier bleibt.'; this._flush(); this.render(); }
+      return;
+    }
+    if (a === 'tab') { this.tab = v; this.sel = null; this.max = SEITE; }
+    else if (a === 'mehr') this.max += SEITE;
     else if (a === 'titel') this.offen[v] = !this.offen[v];
     else if (a === 'pos') { this.sel = v; this.tab = 'pos'; }
     else if (a === 'zurueck') this.sel = null;
@@ -222,7 +298,9 @@ class TerrasuiteLvKalkulation extends HTMLElement {
     else if (a === 'lv') {
       const neu = importLV(this.shadowRoot.querySelector('[data-lvtext]').value);
       if (!neu.length) { this.msg = 'Keine LV-Zeilen erkannt. Erwartet wird je Zeile: OZ; Kurztext; Menge; Einheit.'; }
-      else { const c = this.addPositionen(neu); this.msg = c + ' Position(en) übernommen, ' + (neu.length - c) + ' waren schon vorhanden.'; }
+      else { this.lvText = ''; const c = this.addPositionen(neu); this.msg = c + ' Position(en) übernommen, ' + (neu.length - c) + ' waren schon vorhanden.'; }
+      if (neu.pruefen.length) this.msg += ' Bitte prüfen: Im Text von ' + neu.pruefen.slice(0, 10).join(', ') + ' steht eine Zeile, die wie eine eigene Position aussieht. Fehlt dort ein Anführungszeichen?';
+      if (neu.verworfen.length) this.msg += ' ' + neu.verworfen.length + ' Zeile(n) nicht übernommen, weil die Menge keine Zahl ist: ' + neu.verworfen.slice(0, 10).join(', ') + (neu.verworfen.length > 10 ? ' ...' : '');
     }
     else if (a === 'add') {
       if (v === 'preis') { const k = (prompt('Kürzel für den neuen Preis (Buchstaben/Ziffern, z. B. schotter):') || '').trim(); if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(k) || k === 'H' || p.preise.some(x => x.key === k)) { if (k) alert('Kürzel ungültig oder schon vergeben.'); return; } p.preise.push({ key: k, gruppe: 'Eigene Preise', name: k, einheit: '', preis: 0, stand: new Date().toISOString().slice(0, 7), quelle: '', guete: 'niedrig', hinweis: '' }); }
@@ -245,7 +323,7 @@ class TerrasuiteLvKalkulation extends HTMLElement {
   _datei(inp) {
     const f = inp.files && inp.files[0]; if (!f) return;
     const rd = new FileReader();
-    rd.onload = () => { try { const o = JSON.parse(rd.result); if (!o || !Array.isArray(o.positionen)) throw new Error('keine Projektdatei'); this.msg = 'Projekt "' + ((o.meta && o.meta.name) || f.name) + '" geladen.'; this.setProjekt(o); } catch (err) { this.msg = 'Datei konnte nicht gelesen werden: ' + err.message; this.render(); } };
+    rd.onload = () => { try { const o = JSON.parse(rd.result); if (!o || !Array.isArray(o.positionen)) throw new Error('keine Projektdatei'); if (!confirm('Projektdatei "' + ((o.meta && o.meta.name) || f.name) + '" laden? Die geöffnete Kalkulation "' + this.p.meta.name + '" wird ersetzt - vorher in der App speichern oder als Datei sichern.')) return; this.msg = 'Projekt "' + ((o.meta && o.meta.name) || f.name) + '" geladen.'; this.setProjekt(o); } catch (err) { this.msg = 'Datei konnte nicht gelesen werden: ' + err.message; this.render(); } };
     rd.readAsText(f); inp.value = '';
   }
   _download(text, name, typ) {
@@ -267,11 +345,13 @@ class TerrasuiteLvKalkulation extends HTMLElement {
 
   // ---- Rendern
   render() {
+    clearTimeout(this._nz);
     const sr = this.shadowRoot, r = this.r, p = this.p, y = window.scrollY;
     sr.innerHTML = '<style>' + STYLE + '</style>' +
       '<div class="head"><div><div class="pname">' + esc(p.meta.name) + '</div><div class="psub">' + esc([p.meta.auftraggeber, p.meta.vergabeNr, p.meta.abgabe ? 'Abgabe ' + p.meta.abgabe.split('-').reverse().join('.') : ''].filter(Boolean).join(' · ')) + '</div></div>' +
       '<div class="sum"><div class="psub">Angebotssumme netto</div><b>' + eur(r.schluss.summeGP) + '</b></div></div>' +
       '<div class="tabs">' + TABS.map(t => '<button class="tab' + (this.tab === t[0] ? ' on' : '') + '" data-act="tab" data-v="' + t[0] + '">' + t[1] + '</button>').join('') + '</div>' +
+      '<div id="speicher">' + this._warnHtml() + '</div>' +
       (this.msg ? '<div class="warnbox">' + esc(this.msg) + '</div>' : '') +
       (r.hinweise.length ? '<div class="warnbox">' + r.hinweise.map(esc).join('<br>') + '</div>' : '') +
       '<div id="body"></div><input type="file" accept=".json,application/json" data-datei hidden>';
@@ -302,7 +382,7 @@ class TerrasuiteLvKalkulation extends HTMLElement {
       (p.meta.hinweis ? '<div class="note">' + esc(p.meta.hinweis) + '</div>' : '') +
       '<div class="btns"><button class="btn" data-act="json">Projekt als Datei sichern</button><button class="btn ghost" data-act="laden">Projektdatei laden</button><button class="btn ghost" data-act="csv">Positionen als CSV</button><button class="btn ghost" data-act="demo">Beispielprojekt</button><button class="btn warn" data-act="neu">Leeres Projekt</button></div>' +
       '<div class="note">Eingaben werden laufend in diesem Browser gesichert und beim Abmelden vom Gerät gelöscht. Für ein anderes Gerät oder andere Personen: oben in der App speichern (nur Admin) oder als Datei sichern.</div>' +
-      '<details style="margin-top:10px"><summary>LV-Positionen einfügen (aus Excel kopiert oder CSV)</summary><textarea data-lvtext placeholder="1.1.10; Baustelle einrichten; 1; psch&#10;1.2.10; Pflaster 20/10/8 liefern und verlegen; 850; m2"></textarea><div class="btns"><button class="btn ghost" data-act="lv">Positionen übernehmen</button></div><div class="note">Je Zeile: OZ; Kurztext; Menge; Einheit - getrennt durch Semikolon oder Tabulator.</div></details></div>';
+      '<details style="margin-top:10px"' + (this.lvText ? ' open' : '') + '><summary>LV-Positionen einfügen (aus Excel kopiert oder CSV)</summary><textarea data-lvtext placeholder="1.1.10; Baustelle einrichten; 1; psch&#10;1.2.10; Pflaster 20/10/8 liefern und verlegen; 850; m2">' + esc(this.lvText) + '</textarea><div class="btns"><button class="btn ghost" data-act="lv">Positionen übernehmen</button></div><div class="note">Je Zeile: OZ; Kurztext; Menge; Einheit - getrennt durch Semikolon oder Tabulator.</div></details></div>';
   }
   _prow(x) {
     return '<div class="prow' + (x.imAngebot ? '' : ' off') + (x.imAngebot && x.ekt === 0 ? ' leer' : '') + '" data-act="pos" data-v="' + esc(x.oz) + '"><div class="oz">' + esc(x.oz) + '</div><div class="kt">' + esc(x.kurz) + (x.fehler ? ' <span class="badge" style="color:var(--warn)">Fehler</span>' : '') + '</div><div class="m">' + n(x.menge, x.menge % 1 ? 2 : 0) + ' ' + esc(x.einheit) + '</div><div class="ep">' + (x.imAngebot && x.ekt === 0 ? 'offen' : n(x.ep)) + '</div><div class="gp">' + n(x.gp) + '</div></div>';
@@ -315,14 +395,19 @@ class TerrasuiteLvKalkulation extends HTMLElement {
       '<label style="display:flex;gap:8px;align-items:center;text-transform:none;font-size:12px"><input type="checkbox" data-leer' + (this.nurLeer ? ' checked' : '') + '> nur Positionen ohne Ansatz oder mit Fehler</label></div>';
     const flach = q || this.nurLeer;
     const by = {}; r.positionen.forEach(x => { if (passt(x)) (by[x.titel] = by[x.titel] || []).push(x); });
-    let html = '', cnt = 0;
+    let html = '', cnt = 0, rest = 0;
     for (const t of r.titel) {
       const list = by[t.oz]; if (!list) continue;
       const auf = flach || this.offen[t.oz];
       html += '<div class="thead' + (t.an ? '' : ' off') + '" data-act="titel" data-v="' + esc(t.oz) + '"><span class="tn">' + (auf ? '▾ ' : '▸ ') + esc(t.oz + ' ' + t.name) + (r.firmen.length > 1 ? ' <span class="badge">' + esc(this._fn(t.firma)) + '</span>' : '') + '</span><span class="ts">' + eur0(t.gp) + '</span></div>';
-      if (auf && cnt < 400) { html += list.map(x => this._prow(x)).join(''); cnt += list.length; }
+      if (auf) {
+        const zeigen = list.slice(0, Math.max(0, this.max - cnt)), fehlt = list.length - zeigen.length;
+        html += zeigen.map(x => this._prow(x)).join(''); cnt += zeigen.length; rest += fehlt;
+        if (fehlt) html += '<div class="note">' + fehlt + ' Position(en) dieses Titels noch nicht angezeigt</div>';
+      }
     }
-    return filter + '<div class="card">' + (html || '<div class="note">Keine Positionen gefunden.</div>') + '</div>';
+    return filter + '<div class="card">' + (html || '<div class="note">Keine Positionen gefunden.</div>') +
+      (rest ? '<div class="warnbox" style="margin-top:10px">' + rest + ' weitere Position(en) sind noch nicht angezeigt.<div class="btns"><button class="btn" data-act="mehr">Weitere anzeigen</button></div></div>' : '') + '</div>';
   }
   _blatt() {
     const r = this.r, i = this.idx[this.sel], q = this.p.positionen[i], x = r.positionen[i];
@@ -396,7 +481,7 @@ class TerrasuiteLvKalkulation extends HTMLElement {
   _kap() {
     const p = this.p, r = this.r, z = r.zeit;
     return '<div class="card"><h3>Termine und Arbeitstage</h3><div class="f2">' + this._f('Ausführungsbeginn', 'termine.beginn', 'txt', 'type="date"') + this._f('Fertigstellung', 'termine.ende', 'txt', 'type="date"') + this._f('Feiertage', 'termine.feiertage', 'num') + this._f('Schlechtwettertage', 'termine.schlechtwetter', 'num') + this._f('Sperrtage', 'termine.sperrtage', 'num') + '</div>' +
-      '<div class="kv"><span>Bauzeit</span><b>' + n(z.monate, 1) + ' Monate</b></div><div class="kv s"><span>Verfügbare Arbeitstage</span><b>' + n(z.verfuegbar, 0) + '</b></div></div>' +
+      '<div class="kv"><span>Bauzeit</span><b>' + n(z.monate, 1) + ' Monate</b></div><div class="kv s"><span>Verfügbare Arbeitstage (Montag bis Samstag)</span><b>' + n(z.verfuegbar, 0) + '</b></div></div>' +
       p.firmen.map((f, i) => { const R = r.firmen[i], k = R.kap, B = 'firmen.' + i + '.betrieb.'; if (!f.betrieb) f.betrieb = {};
         return '<div class="card"><h3>' + esc(f.name) + '</h3>' + (k.platzhalter ? '<div class="warnbox">Betriebsdaten sind Platzhalter - bitte mit den echten Zahlen überschreiben.</div>' : '') +
           '<div class="f2">' + this._f('Gewerbliche Mitarbeiter', B + 'mitarbeiter', 'num') + this._f('Produktive Stunden je MA und Jahr', B + 'stundenJahr', 'num') + this._f('Für das Projekt einsetzbare AK', B + 'einsetzbareAK', 'num') + this._f('Jahresumsatz netto (€)', B + 'umsatz', 'num') + this._f('AGK des Betriebs pro Jahr (€)', B + 'agkJahr', 'num') + '</div>' +
@@ -420,4 +505,4 @@ class TerrasuiteLvKalkulation extends HTMLElement {
   }
 }
 
-if (!customElements.get('terrasuite-lv-kalkulation')) customElements.define('terrasuite-lv-kalkulation', TerrasuiteLvKalkulation);
+if (!customElements.get('klei-app-lv-kalkulation')) customElements.define('klei-app-lv-kalkulation', KleiAppLvKalkulation);

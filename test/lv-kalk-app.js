@@ -1,5 +1,5 @@
 // ══════ ANGEBOTSKALKULATION (LV) IN DER KLEI-APP ══════
-// Bindet das Modul terrasuite-lv-kalkulation.js in den Reiter Kalkulation ein (Controlling,
+// Bindet das Modul klei-app-lv-kalkulation.js in den Reiter Kalkulation ein (Controlling,
 // Bauleiter, Baurechner) und verbindet es mit den Daten der App:
 //   - Kalkulationen in der App speichern/oeffnen: Tabelle br_kalkulationen, kategorie 'angebot_lv',
 //     das ganze Projekt liegt in der Spalte parameter. Lesen und Schreiben darf nur die Rolle admin (SQL v22).
@@ -16,7 +16,7 @@ var _lvkBeschaeftigt=false;
 
 function lvkIstAdmin(){return !!istAdminEcht;}
 function lvkNutzer(){return idSicher(currentUser&&currentUser.id);}
-function lvkEl(panelId){return document.querySelector('#'+panelId+'-lvkalk terrasuite-lv-kalkulation');}
+function lvkEl(panelId){return document.querySelector('#'+panelId+'-lvkalk klei-app-lv-kalkulation');}
 function lvkFehlerText(e){return e&&e.message?e.message:String(e);}
 function lvkLadeModul(cb){
   if(_lvkGeladen){cb();return;}
@@ -30,7 +30,7 @@ function lvkLadeModul(cb){
   };
   var s=document.createElement('script');
   s.type='module';
-  s.src='./terrasuite-lv-kalkulation.js';
+  s.src='./klei-app-lv-kalkulation.js';
   s.onload=function(){fertig(true);};
   s.onerror=function(){s.remove();fertig(false);};
   document.head.appendChild(s);
@@ -70,9 +70,16 @@ function lvkOeffnen(panelId){
       return;
     }
     // Nur eine offene Kalkulation gleichzeitig, sonst ueberschreiben sich zwei Reiter gegenseitig
+    var andere=['apanel-kalk','appanel-kalk','brpanel-kalk'].filter(function(id){return id!==panelId&&lvkEl(id);});
+    // Liegt dort ein Stand, der im Browser nicht gesichert werden konnte, ginge er beim Schliessen verloren
+    if(andere.some(function(id){var e=lvkEl(id);e.sichernJetzt();return e.ungesichert();})){
+      lvkZu(panelId);
+      toast('Nicht geoeffnet: Im anderen Bereich der App ist eine Kalkulation mit ungesicherten Aenderungen offen. Bitte dort zuerst sichern.','err');
+      return;
+    }
     ['apanel-kalk','appanel-kalk','brpanel-kalk'].forEach(function(id){if(id!==panelId&&lvkEl(id)){lvkEl(id).remove();lvkZu(id);}});
     slot.innerHTML='<div class="lvk-leiste" style="margin-bottom:10px"></div>';
-    var el=document.createElement('terrasuite-lv-kalkulation');
+    var el=document.createElement('klei-app-lv-kalkulation');
     el.setAttribute('data-nutzer',nutzer);
     el.style.padding='10px';el.style.borderRadius='10px';
     slot.appendChild(el);
@@ -110,7 +117,11 @@ function lvkProjName(p){return (p.nr?p.nr+' ':'')+p.name;}
 async function lvkAktion(was,fn){
   if(_lvkBeschaeftigt){toast('Bitte warten, die letzte Aktion laeuft noch','err');return;}
   _lvkBeschaeftigt=true;
-  try{await fn();}
+  try{
+    // tsTap unterdrueckt den Fokuswechsel: die letzte Eingabe zuerst uebernehmen, sonst rechnet die Aktion mit dem alten Wert
+    document.querySelectorAll('klei-app-lv-kalkulation').forEach(function(el){if(el.uebernehmen)el.uebernehmen();});
+    await fn();
+  }
   catch(e){console.error('Angebotskalkulation: '+was,e);toast(was+' fehlgeschlagen: '+lvkFehlerText(e),'err');}
   finally{_lvkBeschaeftigt=false;}
 }
@@ -172,7 +183,7 @@ function lvkSpeichern(panelId){return lvkAktion('Speichern',function(){return lv
 function lvkSpeichernNeu(panelId){return lvkAktion('Speichern',function(){return lvkSichern(panelId,true);});}
 async function lvkSichern(panelId,alsNeu){
   var el=lvkEl(panelId);if(!el)return;
-  var p=lvkInhalt(el),a=alsNeu?null:lvkVerweis(el);
+  var p=lvkInhalt(el),vorher=lvkVerweis(el),a=alsNeu?null:vorher,stand=el.stand;
   var name=String(p.meta.name||'').trim();
   if(!name){toast('Bitte in der Uebersicht einen Projektnamen eintragen','err');return;}
   if(!a&&_lvkListe.some(function(k){return k.name===name;})&&!confirm('Es gibt schon eine gespeicherte Kalkulation "'+name+'". Zusaetzlich eine zweite mit demselben Namen anlegen?'))return;
@@ -191,10 +202,23 @@ async function lvkSichern(panelId,alsNeu){
     if(r.error)throw r.error;
     if(!r.data||!r.data.length)throw new Error('keine Bestaetigung vom Server');
   }
-  el.setAppStand({id:r.data[0].id,stand:r.data[0].updated_at,pruef:lvkPruef(p)});
+  lvkStandEintragen(el,stand,vorher,p,{id:r.data[0].id,stand:r.data[0].updated_at,pruef:lvkPruef(p)});
   toast('Kalkulation gespeichert: '+name,'ok');
   await lvkListeLaden(panelId);
   lvkStatus(panelId);
+}
+// Waehrend des Speicherns kann der Editor geschlossen oder eine andere Kalkulation geladen worden sein.
+// Den neuen Verweis bekommt nur derselbe Entwurf oder ein inhaltlich gleicher Stand. Sonst wuerde die Versionspruefung
+// beim naechsten Speichern Aenderungen uebersehen; so meldet sie dann den Konflikt.
+function lvkStandEintragen(el,stand,vorher,p,neu){
+  var ziel=el.isConnected?el:document.querySelector('klei-app-lv-kalkulation');
+  if(!ziel||ziel.getAttribute('data-nutzer')!==el.getAttribute('data-nutzer'))return;
+  var jetzt=lvkVerweis(ziel);
+  var gleich=(ziel===el&&el.stand===stand)||
+    ((vorher?!!jetzt&&jetzt.id===vorher.id&&jetzt.stand===vorher.stand:!jetzt)&&lvkPruef(lvkInhalt(ziel))===neu.pruef);
+  if(!gleich)return;
+  ziel.setAppStand(neu);
+  if(ziel!==el){var sec=ziel.closest('.a-sec');if(sec)lvkStatus(sec.id.replace(/-lvkalk$/,''));}
 }
 
 // ---------- LV und Projekte der App ----------
@@ -300,7 +324,7 @@ function lvkPlanStunden(panelId){
 // bleiben draussen: sie enthalten schon Zuschlaege und wuerden sonst doppelt gerechnet.
 function lvkAusSportplatz(panelId){
   return lvkAktion('Uebernahme aus Sportplatzbau',async function(){
-    var el=lvkEl(panelId),sp=document.querySelector('#'+panelId+' terrasuite-kalkulation');if(!el)return;
+    var el=lvkEl(panelId),sp=document.querySelector('#'+panelId+' klei-app-kalkulation');if(!el)return;
     var r=sp&&sp.getResult?sp.getResult():null;
     if(!r){toast('Die Kalkulation Sportplatzbau ist noch nicht geladen','err');return;}
     var p=el.getProjekt(),kopf=0;
@@ -338,7 +362,10 @@ function lvkPdf(panelId){
     var fehler=pos.filter(function(x){return x.fehler;}).length,leer=pos.filter(function(x){return !x.fehler&&!x.ep;}).length,warn=[];
     if(fehler)warn.push(fehler+' Position(en) mit Formelfehler');
     if(leer)warn.push(leer+' Position(en) ohne Preis');
-    if(warn.length&&!confirm('Achtung: '+warn.join(' und ')+' im Angebot. PDF trotzdem erstellen?'))return;
+    // Hinweise der Rechnung (z. B. nicht verteilte Umlage) bedeuten falsche Preise; die Formelfehler stehen schon oben
+    var hinweise=r.hinweise.filter(function(h){return h.indexOf('Formel- oder Zuordnungsfehler')<0;});
+    var text=(warn.length?['- '+warn.join(' und ')+' im Angebot']:[]).concat(hinweise.map(function(h){return '- '+h;}));
+    if(text.length&&!confirm('Achtung, das Angebot kann falsche Preise enthalten:\n\n'+text.join('\n')+'\n\nPDF trotzdem erstellen?'))return;
     lvkPdfBauen(p,r).save('Angebot_'+(lvkPdfText(p.meta.name).replace(/[^\w\u00c0-\u00ff-]+/g,'_').slice(0,60)||'Kalkulation')+'.pdf');
     toast('Angebot als PDF erstellt','ok');
   });
@@ -392,7 +419,7 @@ function lvkPdfBauen(p,r){
     platz(9,true);schrift(9,true);txt('Summe '+t.oz,X.text,y+0.6);txt(lvkZahl(t.gp,2),X.gp-1,y+0.6,true);y+=8.5;
   });
   // Zusammenstellung: netto = Summe der gerundeten Gesamtpreise, Umsatzsteuer auf Cent gerundet
-  var netto=Math.round(S.summeGP*100)/100,satz=Number(r.annahmen.mwst)||0,ust=Math.round(netto*satz*100)/100;
+  var netto=S.netto,satz=Number(r.annahmen.mwst)||0,ust=S.mwst;
   platz(Math.min(14+titel.length*5+24,120));y+=4;
   schrift(12,true);txt('Zusammenstellung',M,y);y+=7;
   titel.forEach(function(t){
@@ -400,7 +427,7 @@ function lvkPdfBauen(p,r){
     txt(t.oz,X.oz+1,y);doc.text(doc.splitTextToSize(lvkPdfText(t.name||'Titel '+t.oz),120)[0]||'',X.text,y);txt(lvkZahl(t.gp,2),X.gp-1,y,true);y+=5;
   });
   platz(24);linie(y-1.5,DUNKEL,0.3);y+=4;
-  [['Angebotssumme netto',netto],['zuzueglich '+lvkZahl(satz*100,2).replace(/,?0+$/,'')+' % Umsatzsteuer',ust],['Angebotssumme brutto',netto+ust]].forEach(function(z,i){
+  [['Angebotssumme netto',netto],['zuzueglich '+lvkZahl(satz*100,2).replace(/,?0+$/,'')+' % Umsatzsteuer',ust],['Angebotssumme brutto',S.brutto]].forEach(function(z,i){
     schrift(i===2?11:9.5,i!==1);txt(z[0].replace('zuzueglich','zuz\u00fcglich'),X.text,y);txt(lvkZahl(z[1],2)+' EUR',X.gp-1,y,true);y+=6;
   });
   var n=doc.getNumberOfPages();

@@ -16,7 +16,7 @@
 //                    der Rest wird auf den Lohn gelegt (ergibt den Zuschlag auf Lohn)
 //   EP = Lohn x (1 + Zuschlag Lohn) + Stoffe x (1 + zS) + Gerät x (1 + zG) + NU x (1 + zN)
 
-export const SCHEMA = 'terrasuite-lv-kalk/1';
+export const SCHEMA = 'klei-app-lv-kalk/1';
 
 const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 const num = v => { const n = typeof v === 'number' ? v : parseFloat(String(v == null ? '' : v).replace(',', '.')); return isFinite(n) ? n : 0; };
@@ -58,7 +58,7 @@ export function evalExpr(v, vars) {
     for (;;) {
       const c = peek();
       if (c === '*') { i++; x *= prim(); }
-      else if (c === '/') { i++; const d = prim(); x = d === 0 ? 0 : x / d; }
+      else if (c === '/') { i++; const d = prim(); if (d === 0) throw new Error('Division durch null'); x = x / d; }
       else return x;
     }
   }
@@ -99,13 +99,23 @@ export function mittellohn(firma) {
 
 const tage = (a, b) => (Date.parse(b) - Date.parse(a)) / 86400000;
 
+// Werktage Montag bis Samstag, beide Tage eingeschlossen. Die Datumsfelder sind reine Kalendertage (UTC).
+export function werktageMoSa(beginn, ende) {
+  const anzahl = Math.round(tage(beginn, ende)) + 1;
+  if (!(anzahl > 0)) return 0;
+  const start = new Date(Date.parse(beginn)).getUTCDay();
+  let w = Math.floor(anzahl / 7) * 6;
+  for (let i = 0; i < anzahl % 7; i++) if ((start + i) % 7 !== 0) w++;
+  return w;
+}
+
 export function bauzeit(t) {
   t = t || {};
   if (!t.beginn || !t.ende || isNaN(Date.parse(t.beginn)) || isNaN(Date.parse(t.ende))) {
     return { monate: num(t.monate), wochen: Math.round(num(t.monate) * 30.4 / 7), werktage: 0, verfuegbar: num(t.arbeitstage) };
   }
   const d = tage(t.beginn, t.ende);
-  const werktage = Math.round((d + 1) / 7 * 6);
+  const werktage = werktageMoSa(t.beginn, t.ende);
   return {
     monate: (d + 1) / 30.4,
     wochen: Math.round(d / 7),
@@ -219,7 +229,12 @@ export function calculate(projekt) {
   } else {
     zs = num(an.zStoffe); zg = num(an.zGeraet); zn = num(an.zNu);
     zl = S.ekl > 0 ? (S.umlage - S.eks * zs - S.ekg * zg - S.ekn * zn) / S.ekl : 0;
-    if (S.ekl <= 0 && S.ekt > 0) hinweise.push('Keine Lohnkosten im Angebot: Die Umlage kann nicht auf den Lohn gelegt werden.');
+    if (S.ekl <= 0 && S.ekt > 0) {
+      const offen = S.umlage - S.eks * zs - S.ekg * zg - S.ekn * zn;
+      const eur = Math.abs(offen).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' EUR';
+      if (offen > 0.005) hinweise.push('Keine Lohnkosten im Angebot: Die Umlage kann nicht auf den Lohn gelegt werden. In den Preisen fehlen ' + eur + ' für Gemeinkosten und Zuschläge. Abhilfe: im Reiter Annahmen die Umlage gleichmäßig verteilen oder feste Zuschläge eintragen.');
+      else if (offen < -0.005) hinweise.push('Keine Lohnkosten im Angebot: Die festen Zuschläge liegen ' + eur + ' über der gesamten Umlage.');
+    }
     if (zl < 0) hinweise.push('Der Zuschlag auf Lohn ist negativ: Die festen Zuschläge auf Stoffe, Gerät und NU sind höher als die gesamte Umlage.');
   }
   S.zl = zl; S.zs = zs; S.zg = zg; S.zn = zn;
@@ -256,8 +271,10 @@ export function calculate(projekt) {
   S.abweichung = S.summeGP - S.soll - S.aufschlagHU;
   S.lohnAnteil = S.soll > 0 ? S.ekl * (1 + zl) / S.soll : 0;
   S.stoffAnteil = S.soll > 0 ? S.eks * (1 + zs) / S.soll : 0;
-  S.mwst = S.summeGP * num(an.mwst);
-  S.brutto = S.summeGP + S.mwst;
+  // Netto, Umsatzsteuer und Brutto auf Cent, damit Übersicht und PDF dieselben Beträge zeigen
+  S.netto = round2(S.summeGP);
+  S.mwst = round2(S.netto * num(an.mwst));
+  S.brutto = round2(S.netto + S.mwst);
 
   // 4. Kapazität
   const src = {};
@@ -332,20 +349,77 @@ export function toCSV(res) {
   return rows.join('\r\n');
 }
 
+// Text in Zeilen und Felder zerlegen. Felder in Anführungszeichen dürfen Trennzeichen und Zeilenumbrüche
+// enthalten ("" = ein Anführungszeichen). Fehlt das Ende, bleibt das Anführungszeichen normaler Text.
+const POSITIONSZEILE = /[\r\n][ "]*\d+(\.\d+)*\.?[ "]*[;\t]/;
+function feldInAnfuehrung(s, i, sep) {
+  let k = i + 1, inhalt = '', einzelne = false;
+  while (k < s.length) {
+    if (s[k] !== '"') {
+      // Einzelne Anführungszeichen im Text (Zollangaben) sind nur innerhalb einer Zeile eindeutig
+      if (s[k] === '\n' && einzelne) return null;
+      inhalt += s[k++]; continue;
+    }
+    if (s[k + 1] === '"') { inhalt += '"'; k += 2; continue; }
+    let e = k + 1; while (s[e] === ' ') e++;
+    if (e >= s.length || s[e] === sep || s[e] === '\n' || s[e] === '\r') return { inhalt, ende: e };
+    if (inhalt.indexOf('\n') >= 0) return null;
+    einzelne = true; inhalt += s[k++];
+  }
+  return null;
+}
+function felderLesen(text) {
+  const s = String(text || ''), zeilen = [];
+  let i = 0;
+  while (i < s.length) {
+    // Trennzeichen steht direkt hinter der OZ; Zeichen im Kurztext zählen nicht
+    const nl = s.indexOf('\n', i), roh = s.slice(i, nl < 0 ? s.length : nl), t = /^\s*"?\s*[\d.]*\s*"?\s*([;\t])/.exec(roh);
+    const sep = t ? t[1] : (roh.indexOf('\t') >= 0 ? '\t' : ';');
+    const zeile = [];
+    for (;;) {
+      while (s[i] === ' ') i++;
+      const f = s[i] === '"' ? feldInAnfuehrung(s, i, sep) : null;
+      let feld;
+      if (f) { feld = f.inhalt; i = f.ende; if (POSITIONSZEILE.test(feld)) zeile.pruefen = true; }
+      else {
+        let e = i; while (e < s.length && s[e] !== sep && s[e] !== '\n' && s[e] !== '\r') e++;
+        feld = s.slice(i, e); i = e;
+      }
+      zeile.push(feld.replace(/\s+/g, ' ').trim());
+      if (s[i] === sep) { i++; continue; }
+      break;
+    }
+    if (s[i] === '\r') i++;
+    if (s[i] === '\n') i++;
+    zeilen.push(zeile);
+  }
+  return zeilen;
+}
+
+// Menge in deutscher oder technischer Schreibweise; NaN, wenn der Text keine eindeutige Zahl ist.
+// Tausenderpunkte nur in vollen Dreiergruppen. Ein einzelner Punkt ist wie bisher ein Dezimalpunkt.
+function mengeLesen(text) {
+  let m = text.replace(/\s/g, '');
+  if (/^[+-]?\d{1,3}(\.\d{3})+,\d+$/.test(m) || /^[+-]?\d{1,3}(\.\d{3}){2,}$/.test(m)) m = m.replace(/\./g, '');
+  m = m.replace(',', '.');
+  return /^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$/.test(m) ? parseFloat(m) : NaN;
+}
+
 // LV aus Text einlesen: je Zeile OZ; Kurztext; Menge; Einheit (Semikolon oder Tabulator, z. B. aus Excel kopiert).
+// Zeilen, deren Menge keine Zahl ist, werden nicht übernommen; ihre OZ stehen in der Eigenschaft "verworfen".
+// "pruefen" nennt OZ, deren mehrzeiliger Text eine weitere Position enthalten könnte.
 export function importLV(text) {
-  const out = [];
-  for (const line of String(text || '').split(/\r?\n/)) {
-    if (!line.trim()) continue;
-    const c = line.split(line.indexOf('\t') >= 0 ? '\t' : ';').map(x => x.trim().replace(/^"|"$/g, ''));
+  const out = [], verworfen = [], pruefen = [];
+  for (const c of felderLesen(text)) {
     if (c.length < 3 || !/^\d+(\.\d+)*\.?$/.test(c[0])) continue;
-    let m = c[2].replace(/\s/g, '');
-    if (/,/.test(m)) m = m.replace(/\./g, '').replace(',', '.');
-    const menge = parseFloat(m);
-    if (!isFinite(menge)) continue;
     const oz = c[0].replace(/\.$/, '');
+    if (!c[2]) continue; // Titelzeile ohne Menge
+    if (c.pruefen) pruefen.push(oz);
+    const menge = mengeLesen(c[2]);
+    if (!isFinite(menge)) { verworfen.push(oz); continue; }
     out.push({ oz, kurz: c[1], menge, einheit: c[3] || '', titel: titelVon({ oz }), kol: '', tl: 0, haupt: 0, verl: 0, bet: 0, sonst: 0, nu: 0, aktiv: 1, bem: '' });
   }
+  out.verworfen = verworfen; out.pruefen = pruefen;
   return out;
 }
 

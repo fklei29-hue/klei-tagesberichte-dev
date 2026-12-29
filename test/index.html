@@ -20,7 +20,7 @@ body.theme-light{--b:#c2ccb0;}
 body.theme-light input,body.theme-light textarea,body.theme-light select{background:#ffffff;color:#1f2a0d;}
 body.theme-light .toast{box-shadow:0 6px 20px rgba(0,0,0,.15);}
 body.theme-light #sig-canvas{background:white;}
-body.theme-light terrasuite-kalkulation,body.theme-light terrasuite-lv-kalkulation{--bg:#eef0ea;--surface:#ffffff;--surface2:#f0f2ec;--line:#c2ccb0;--text:#1f2a0d;--muted:#5a6748;--accent:#3a6818;--warn:#b25e18;}
+body.theme-light klei-app-kalkulation,body.theme-light klei-app-lv-kalkulation{--bg:#eef0ea;--surface:#ffffff;--surface2:#f0f2ec;--line:#c2ccb0;--text:#1f2a0d;--muted:#5a6748;--accent:#3a6818;--warn:#b25e18;}
 .theme-btn{background:none;border:1px solid var(--b);border-radius:var(--rad);padding:6px 10px;color:var(--m);font-size:14px;cursor:pointer;line-height:1;}
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;touch-action:manipulation;}
 html,body{height:100%;overflow:hidden;}
@@ -9243,9 +9243,9 @@ function einteilungVorbelegen(){
 }
 
 // ══════ PROJEKTLEITER ══════
-// ══════ KALKULATION SPORTPLATZBAU (Terrasuite-Modul) ══════
+// ══════ KALKULATION SPORTPLATZBAU (Modul klei-app-kalkulation) ══════
 // Nutzt die externen Modul-Dateien kalk-data.js, kalk-engine.js und
-// terrasuite-kalkulation.js, die im selben Repo-Ordner wie diese index.html
+// klei-app-kalkulation.js, die im selben Repo-Ordner wie diese index.html
 // liegen muessen. Das Modul wird erst beim ersten Oeffnen des Tabs geladen.
 var _kalkModulGeladen=false;
 var _kalkModulFehler=false;
@@ -9256,7 +9256,7 @@ function ladeKalkModul(cb){
   if(_kalkCallbacks.length>1)return; // laedt bereits
   var s=document.createElement('script');
   s.type='module';
-  s.src='./terrasuite-kalkulation.js';
+  s.src='./klei-app-kalkulation.js';
   s.onload=function(){_kalkModulGeladen=true;var cbs=_kalkCallbacks;_kalkCallbacks=[];cbs.forEach(function(f){f();});};
   s.onerror=function(){_kalkModulFehler=true;var cbs=_kalkCallbacks;_kalkCallbacks=[];cbs.forEach(function(f){f();});};
   document.head.appendChild(s);
@@ -9264,7 +9264,7 @@ function ladeKalkModul(cb){
 function renderKalkPanel(panelId){
   var panel=document.getElementById(panelId);
   if(!panel)return;
-  if(panel.querySelector('terrasuite-kalkulation')){renderLvKalkPanel(panelId);return;} // schon eingebunden, Eingaben bleiben erhalten
+  if(panel.querySelector('klei-app-kalkulation')){renderLvKalkPanel(panelId);return;} // schon eingebunden, Eingaben bleiben erhalten
   panel.innerHTML='<div class="a-sec"><div class="a-sec-title">Kalkulation Sportplatzbau</div>'+
     '<div style="font-size:11px;color:var(--m);line-height:1.5;margin-bottom:10px">Budget-Kalkulation fuer Sportplatz-Projekte: 75 LV-Positionen, Region Kassel/Nordhessen, Preisstand Juli 2026. Alle Preise netto, ohne Planungs- und Baunebenkosten (Budgetreserve 10-20 % empfohlen). Vor einer Vergabe die Einheitspreise mit aktuellen regionalen Preisen abgleichen.</div>'+
     '<div id="'+panelId+'-kalkslot"><div style="color:var(--m);font-size:11px;padding:8px">Kalkulationsmodul wird geladen...</div></div></div>';
@@ -9272,18 +9272,19 @@ function renderKalkPanel(panelId){
     var slot=document.getElementById(panelId+'-kalkslot');
     if(!slot)return;
     if(_kalkModulFehler){
-      slot.innerHTML='<div style="color:var(--r);font-size:11px;padding:8px;line-height:1.5">Kalkulationsmodul konnte nicht geladen werden.<br>Bitte pruefen, ob die drei Dateien <b>kalk-data.js</b>, <b>kalk-engine.js</b> und <b>terrasuite-kalkulation.js</b> im Repo neben der index.html liegen.</div>';
+      slot.innerHTML='<div style="color:var(--r);font-size:11px;padding:8px;line-height:1.5">Kalkulationsmodul konnte nicht geladen werden.<br>Bitte pruefen, ob die drei Dateien <b>kalk-data.js</b>, <b>kalk-engine.js</b> und <b>klei-app-kalkulation.js</b> im Repo neben der index.html liegen.</div>';
       return;
     }
     slot.innerHTML='';
-    slot.appendChild(document.createElement('terrasuite-kalkulation'));
+    slot.appendChild(document.createElement('klei-app-kalkulation'));
   });
   renderLvKalkPanel(panelId);
 }
 // Angebotskalkulation (LV) unter der Sportplatz-Kalkulation. Alles Weitere steht in lv-kalk-app.js,
-// geladen wird sie erst hier; lv-kalk-engine.js, lv-kalk-demo.js und terrasuite-lv-kalkulation.js
+// geladen wird sie erst hier; lv-kalk-engine.js, lv-kalk-demo.js und klei-app-lv-kalkulation.js
 // folgen erst beim Klick auf "Oeffnen".
 function renderLvKalkPanel(panelId){
+  lvkSpeicherUmzug();
   if(typeof lvkRender==='function'){lvkRender(panelId);return;}
   var s=document.createElement('script');
   s.src='./lv-kalk-app.js';
@@ -9295,7 +9296,29 @@ function renderLvKalkPanel(panelId){
 // Die offene Angebotskalkulation liegt je Nutzer im Browser-Speicher. Beim Abmelden kommt sie vom Geraet,
 // damit auf gemeinsam benutzten Tablets keine Preise liegen bleiben. Steht hier und nicht in lv-kalk-app.js,
 // weil die Datei beim Abmelden oft gar nicht geladen ist.
-function lvkSpeicherKey(){return 'terrasuite-lv-kalk-projekt-'+idSicher(currentUser&&currentUser.id);}
+function lvkSpeicherKey(){return 'klei-app-lv-kalk-projekt-'+idSicher(currentUser&&currentUser.id);}
+// Bis v51 hiess der Speicherplatz anders: Entwurf einmal umziehen, damit er weder verloren geht noch auf dem Geraet liegen bleibt.
+function lvkSpeicherUmzug(){
+  if(!currentUser)return;
+  var alt='terrasuite-lv-kalk-projekt-'+idSicher(currentUser.id);
+  try{
+    var t=localStorage.getItem(alt);
+    if(t===null||localStorage.getItem(lvkSpeicherKey())!==null)return; // vorhandenen neuen Entwurf nie ersetzen, den alten nie still loeschen
+    var neu=t;
+    try{
+      var p=JSON.parse(t),a=p.app;delete p.app;
+      var gleich=a&&a.pruef===lvkPruef(p);
+      p.schema='klei-app-lv-kalk/1';
+      if(gleich)a.pruef=lvkPruef(p); // sonst gilt der unveraenderte Entwurf als geaendert
+      if(a)p.app=a;
+      neu=JSON.stringify(p);
+    }catch(e2){console.error('Angebotskalkulation: alter Entwurf nicht lesbar, wird unveraendert umgezogen',e2);}
+    // Zuerst Platz machen: beide Fassungen zusammen passen bei vollem Speicher nicht
+    localStorage.removeItem(alt);
+    try{localStorage.setItem(lvkSpeicherKey(),neu);}
+    catch(e3){localStorage.setItem(alt,t);throw e3;}
+  }catch(e){console.error('Angebotskalkulation: alter Entwurf nicht umgezogen',e);toast('Alter Entwurf der Angebotskalkulation konnte nicht uebernommen werden: '+e.message,'err');}
+}
 function lvkPruef(p){
   var t=JSON.stringify(p),h=5381;
   for(var i=0;i<t.length;i++)h=((h*33)^t.charCodeAt(i))>>>0;
@@ -9304,7 +9327,18 @@ function lvkPruef(p){
 // null = nichts auf dem Geraet, sonst {name, offen}; offen = weicht vom Stand in der App ab
 function lvkGeraetStand(){
   if(!currentUser)return null;
-  document.querySelectorAll('terrasuite-lv-kalkulation').forEach(function(el){if(el.sichernJetzt)el.sichernJetzt();});
+  lvkSpeicherUmzug();
+  var nurOffen=null;
+  document.querySelectorAll('klei-app-lv-kalkulation').forEach(function(el){
+    if(!el.sichernJetzt)return;
+    el.sichernJetzt();
+    // Browser-Speicher voll oder von einem anderen Tab belegt: der Stand liegt nur in der offenen Kalkulation
+    if(el.ungesichert&&el.ungesichert()){
+      var o=el.getProjekt(),v=o.app;delete o.app;
+      nurOffen={name:String((o.meta&&o.meta.name)||'ohne Namen'),offen:!v||v.pruef!==lvkPruef(o),nurOffen:true};
+    }
+  });
+  if(nurOffen&&nurOffen.offen)return nurOffen;
   var t=null;
   try{t=localStorage.getItem(lvkSpeicherKey());}
   catch(e){console.error('Angebotskalkulation: Browser-Speicher nicht lesbar',e);return null;}
@@ -9316,9 +9350,10 @@ function lvkGeraetStand(){
 }
 function lvkGeraetLeeren(auchOffen){
   var k=lvkGeraetStand();
+  if(k&&k.nurOffen&&!auchOffen)toast('Angebotskalkulation "'+k.name+'": Die letzten Aenderungen konnten im Browser nicht gesichert werden und sind verloren','err');
   if(k&&(auchOffen||!k.offen)){
-    document.querySelectorAll('terrasuite-lv-kalkulation').forEach(function(el){if(el.verwerfen)el.verwerfen();});
-    try{localStorage.removeItem(lvkSpeicherKey());}
+    document.querySelectorAll('klei-app-lv-kalkulation').forEach(function(el){if(el.verwerfen)el.verwerfen();});
+    try{localStorage.removeItem(lvkSpeicherKey());localStorage.removeItem('terrasuite-lv-kalk-projekt-'+idSicher(currentUser&&currentUser.id));}
     catch(e){console.error('Angebotskalkulation: nicht vom Geraet geloescht',e);toast('Angebotskalkulation konnte nicht vom Geraet geloescht werden: '+e.message,'err');}
   }
   document.querySelectorAll('.a-sec[id$="-lvkalk"]').forEach(function(el){el.remove();});

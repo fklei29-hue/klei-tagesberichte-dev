@@ -13,7 +13,7 @@ Fehlt `klei-notizen` in der Sitzung: sagen und Florian bitten, es hinzuzufügen.
 
 ## 2. Aufbau
 - `index.html` im Hauptordner = Vorlage für live. `test/index.html` = Entwicklungsstand. **Nie verwechseln.**
-- Eine große HTML-Datei, Vanilla JS, kein Framework, kein Build. Ausnahme: Kalkulationsmodul (`kalk-data.js`, `kalk-engine.js`, `terrasuite-kalkulation.js`).
+- Eine große HTML-Datei, Vanilla JS, kein Framework, kein Build. Ausnahme: Kalkulationsmodul (`kalk-data.js`, `kalk-engine.js`, `klei-app-kalkulation.js`; im Hauptordner bis zum naechsten Live-Gang noch `terrasuite-kalkulation.js`).
 - Ein Push nach `main` aktualisiert die Vorschau (github.io, nur Musterdaten). Live geht nur über `klei-deploy`, und das macht **nur Florian**.
 
 ## 3. Arbeitsablauf
