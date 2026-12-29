@@ -9133,13 +9133,15 @@ function eintVorschlag(zeilen,ichId,projekte){
     // Geraete stehen in jeder Zeile der Baustelle gleich: einmal reicht
     // Dasselbe Fahrzeug (Kennzeichen) nur einmal, auch wenn es in zwei Gruppen desselben Projekts steht
     eintGerKopie(e.geraete).forEach(function(g){
-      var kfz=eintKfzNorm(g.kfz);
-      if(kfz&&st.geraete.some(function(y){return eintKfzNorm(y.kfz)===kfz;}))return;
+      var key=eintFzKey(g);
+      if(key&&st.geraete.some(function(y){return eintFzKey(y)===key;}))return;
       st.geraete.push(g);
     });
   });
   return erg;
 }
+// Kennung eines bestimmten Fahrzeugs; leer, wenn nur die Geraeteart bekannt ist (dann koennen es zwei verschiedene sein)
+function eintFzKey(g){var k=eintKfzNorm(g.kfz);return k?'k'+k:(g.fzId?'f'+g.fzId:'');}
 function eintMaName(id){var m=MALISTE.find(function(x){return x.id===id;});return m?m.name:'';}
 // Kurzer Text je Baustelle: Projekt, Kollegen, Geraete (fuer Assistent und Formular)
 function eintStationHTML(st){
@@ -9183,7 +9185,8 @@ async function basEintHolen(){
   catch(e){console.error('Einteilung: Laden abgebrochen',e);r={ok:false,daten:[]};}
   if(lauf!==_basEintLauf||_bas!==st||st.datum!==datum)return; // anderes Datum oder anderer Bericht
   st.eint={datum:datum,an:false,rest:rest,fehler:!r.ok,v:eintVorschlag(r.daten,currentUser.id,PROJEKTE)};
-  if(basEintUnberuehrt(st)&&st.eint.v.stationen.length){basEintEintragen();return;}
+  // Einsaetze ohne waehlbares Projekt: nur anbieten, sonst landet leicht der ganze Tag auf einer Baustelle
+  if(basEintUnberuehrt(st)&&st.eint.v.stationen.length&&!st.eint.v.ohne.length){basEintEintragen();return;}
   basSichern();
   var el=document.getElementById('bas-eint');if(el)el.innerHTML=basEintKarte();
 }
@@ -9208,9 +9211,9 @@ function basEintEintragen(){
       var da=GERAETE.some(function(y){return y.nr===x.nr;});
       var g={geraetNr:da?x.nr:'',fahrzeugnr:x.kfz||'',netto:'',pIdx:i,auto:false,eint:true,anteil:''};
       // Fahrzeit-Vorschlag je Fahrzeug nur einmal am Tag, auch wenn es auf zwei Baustellen steht
-      var key=x.nr+'|'+x.kfz;
-      if(!fzDa[key])basGeraetVorschlag(g);
-      fzDa[key]=true;
+      var key=eintFzKey(x);
+      if(!key||!fzDa[key])basGeraetVorschlag(g);
+      if(key)fzDa[key]=true;
       _bas.geraete.push(g);
     });
   });
@@ -9292,7 +9295,7 @@ async function einteilungVorbelegen(){
   _eintForm.v=eintVorschlag(r.daten,ich,PROJEKTE);
   // Mit Assistent bleibt das Formular leer, sonst wuerde er nicht von selbst starten
   var assistent=va&&BERICHT_ASSISTENT_AKTIV&&currentUser.ohne_assistent!==true;
-  if(!assistent&&_eintForm.v.stationen.length===1&&eintFormLeer())eintInsFormular();
+  if(!assistent&&_eintForm.v.stationen.length===1&&!_eintForm.v.ohne.length&&eintFormLeer())eintInsFormular();
   else renderEintBanner();
 }
 function eintFormLeeren(){
@@ -9309,20 +9312,24 @@ function eintFormLeeren(){
 function eintFormProjektwechsel(neu){
   var f=_eintForm;
   if(!f||!f.an||!f.pid||!neu||neu===f.pid)return;
-  var alt=f.pid,zr=getZeitRows(),mr=getMachRows(),fzAlt=getProjektFahrzeit(alt),fzNeu=getProjektFahrzeit(neu);
-  var tb=document.getElementById('zeit-body'),mb=document.getElementById('mach-body');
+  var alt=f.pid,fzAlt=getProjektFahrzeit(alt),fzNeu=getProjektFahrzeit(neu),kat=getProjektKat(neu);
   var ja=confirm('Personen und Geraete aus der Einteilung auch fuer das neue Projekt uebernehmen?\n\nOK = uebernehmen\nAbbrechen = entfernen und selbst eintragen');
   f.an=false;f.pid='';
-  var neuZ=zr.filter(function(z){return ja||z.projektId!==alt;}).map(function(z){return z.projektId===alt?Object.assign({},z,{projektId:neu,fahrzeitMin:String(fzNeu)}):z;});
-  var neuM=mr.filter(function(m){return ja||m.projektId!==alt;}).map(function(m){
-    if(m.projektId!==alt)return m;
-    var vAlt=basFahrzeitVorschlag({geraetNr:m.geraetNr,netto:'',auto:false},FAHRZEUG_GERAETE,fzAlt).netto;
-    var n=Object.assign({},m,{projektId:neu});
-    if(vAlt&&m.netto===vAlt)n.netto=basFahrzeitVorschlag({geraetNr:m.geraetNr,netto:'',auto:false},FAHRZEUG_GERAETE,fzNeu).netto;
-    return n;
+  // Nur Zeilen aus der Einteilung (data-eint), selbst ergaenzte bleiben unberuehrt. Ein leeres Projekt kommt vom
+  // Wechsel Bau/Pflege; ein anderes Projekt hat jemand bewusst gewaehlt.
+  document.querySelectorAll('#zeit-body tr[data-eint],#mach-body tr[data-eint]').forEach(function(tr){
+    var sel=tr.querySelector('.row-pr');
+    if(!sel||(sel.value&&sel.value!==alt))return;
+    if(!ja){tr.remove();return;}
+    sel.innerHTML=rowProjektOpts(kat,neu);sel.setAttribute('data-kat',kat);sel.value=neu;
+    // Fahrzeit und Fahrzeugstunden nur ersetzen, wenn noch der Vorschlag des alten Projekts drinsteht
+    var fz=tr.querySelector('.zeit-fahrzeit');
+    if(fz){if((parseInt(fz.value)||0)===(fzAlt||0))fz.value=String(fzNeu||0);calcZR(fz);return;}
+    var std=tr.querySelector('.mach-std'),nr=(tr.querySelector('.geraet-sel')||{}).value||'';
+    var vor=function(min){return basFahrzeitVorschlag({geraetNr:nr,netto:'',auto:false},FAHRZEUG_GERAETE,min).netto;};
+    if(std&&vor(fzAlt)&&std.value===vor(fzAlt))std.value=vor(fzNeu);
   });
-  if(tb){tb.innerHTML='';neuZ.forEach(function(z){addZeitRow(z);});if(!neuZ.length)addZeitRow();}
-  if(mb){mb.innerHTML='';neuM.forEach(function(m){addMachRow(m);});}
+  if(!document.querySelector('#zeit-body tr'))addZeitRow();
   updZeitTotal();setTimeout(refreshStepMAs,100);
   renderEintBanner();
 }
@@ -9348,13 +9355,13 @@ function eintInsFormular(){
   if(va){
     var ma=basMaMap(),tb=document.getElementById('zeit-body'),mb=document.getElementById('mach-body');
     var ids=st.personen.filter(function(id){return ma[id];});
-    if(tb&&ids.length){tb.innerHTML='';var fahrer=ids.indexOf(currentUser.id)>=0?currentUser.id:ids[0];ids.forEach(function(id){addZeitRow({name:ma[id].name,qual:ma[id].qual,fahrt:id===fahrer?'fahrer':'beifahrer',projektId:st.projektId});});}
+    if(tb&&ids.length){tb.innerHTML='';var fahrer=ids.indexOf(currentUser.id)>=0?currentUser.id:ids[0];ids.forEach(function(id){addZeitRow({name:ma[id].name,qual:ma[id].qual,fahrt:id===fahrer?'fahrer':'beifahrer',projektId:st.projektId});tb.lastElementChild.setAttribute('data-eint','1');});}
     if(mb&&st.geraete.length){
       mb.innerHTML='';
       st.geraete.forEach(function(x){
         if(!GERAETE.some(function(y){return y.nr===x.nr;})){toast((x.kfz||x.bez||'Ein Geraet')+' hat keine Geraete-Nr. - bitte selbst eintragen','info');return;}
         var g=basFahrzeitVorschlag({geraetNr:x.nr,netto:'',auto:false},FAHRZEUG_GERAETE,getProjektFahrzeit(st.projektId));
-        addMachRow({geraetNr:x.nr,fahrzeugnr:x.kfz,netto:g.netto,projektId:st.projektId});
+        addMachRow({geraetNr:x.nr,fahrzeugnr:x.kfz,netto:g.netto,projektId:st.projektId});mb.lastElementChild.setAttribute('data-eint','1');
       });
     }
     onVAProjektChange();
@@ -9402,10 +9409,10 @@ const KALK_ICONS={
   lv:'<svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8.5 8h7M8.5 12h7M8.5 16h3"/><path d="M14 16.5h2.5"/></svg>'
 };
 function kalkKachelHTML(panelId,ansicht,farbe,name,sub){
-  return '<div class="mk" '+tsAttr('kalkAnsicht(\''+panelId+'\',\''+ansicht+'\')')+'>'+
+  return '<button type="button" class="mk" style="width:100%;font:inherit;color:inherit;text-align:left" '+tsAttr('kalkAnsicht(\''+panelId+'\',\''+ansicht+'\')')+'>'+
     '<div class="mk-ic f-'+farbe+'">'+KALK_ICONS[ansicht]+'</div>'+
     '<div class="mk-tx"><div class="mk-name">'+name+'</div><div class="mk-sub">'+sub+'</div></div>'+
-    '<div class="mk-chev">&#8250;</div></div>';
+    '<div class="mk-chev">&#8250;</div></button>';
 }
 function kalkAnsicht(panelId,ansicht){
   ['start','sport','lv'].forEach(function(a){
@@ -11575,6 +11582,17 @@ async function generatePDF(report){
 async function sendPDFMail(report,statusElId){
   const statusEl=document.getElementById(statusElId);
   if(statusEl){statusEl.className='send-status show sending';statusEl.textContent='PDF wird erstellt...';}
+  // Korrektur oder erneuter Versand: Unterschrift des Auftraggebers aus der Datenbank, sie steht nicht im Formular
+  if(report.id&&(_sendeKorrektur||report.ag_am!==undefined)){
+    const ag=await sb.from(tblBerichte()).select('ag_sig,ag_name,ag_am').eq('id',report.id).maybeSingle();
+    if(ag.error||!ag.data){
+      const grund='Unterschrift des Auftraggebers nicht pruefbar: '+(ag.error?ag.error.message:'Bericht nicht gefunden');
+      console.error('PDF-Versand:',grund);
+      if(statusEl){statusEl.className='send-status show err';statusEl.textContent=grund+' - nichts gesendet';}
+      return {ok:false,fehler:grund};
+    }
+    Object.assign(report,{ag_sig:ag.data.ag_sig,ag_name:ag.data.ag_name,ag_am:ag.data.ag_am});
+  }
   try{
     const doc=await generatePDF(report);
     const pdfBase64=doc.output('datauristring').split(',')[1];
@@ -11704,11 +11722,29 @@ let _agBearbeitenOk=null;
 // Zaehlt jeden neuen Vorgang im Formular (Bericht geoeffnet, neuer Bericht, Entwurf, Vorlage). Eine spaete Antwort
 // zu einem frueheren Vorgang wird daran erkannt und verworfen.
 let _vorgang=0;
-function vorgangNeu(){_vorgang++;eintFormWeg();}
+function vorgangNeu(){_vorgang++;berichtLadenSperre(false);eintFormWeg();}
+// Waehrend ein Bericht geladen wird, ist das Formular gesperrt: Eingaben wuerden sonst gleich ueberschrieben
+function berichtLadenSperre(an){
+  let el=document.getElementById('bericht-laden');
+  if(!an){if(el)el.remove();return;}
+  if(el)return;
+  el=document.createElement('div');el.id='bericht-laden';el.className='modal-overlay';
+  el.style.cssText='position:fixed;inset:0;z-index:9000;display:flex;align-items:center;justify-content:center;background:transparent';
+  el.innerHTML='<div style="visibility:hidden;background:var(--s2);color:var(--t);border:1px solid var(--b);border-radius:12px;padding:18px;text-align:center"><div style="margin-bottom:12px">Bericht wird geladen ...</div><button class="btn" '+tsAttr('berichtLadenAbbrechen()')+'>Abbrechen</button></div>';
+  document.body.appendChild(el);
+  if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
+  // Hinweis erst nach kurzer Zeit zeigen, damit es bei schnellem Netz nicht flackert
+  setTimeout(function(){if(!el.isConnected)return;el.style.background='rgba(0,0,0,.45)';el.firstChild.style.visibility='visible';el.querySelector('button').focus();},300);
+}
+function berichtLadenAbbrechen(){_vorgang++;berichtLadenSperre(false);}
 async function agBearbeitenPruefen(id){
   const lauf=++_vorgang;
-  const q=await sb.from(tblBerichte()).select('*').eq('id',id).maybeSingle();
-  if(lauf!==_vorgang)return false; // inzwischen etwas anderes geoeffnet oder begonnen
+  berichtLadenSperre(true);
+  let q;
+  try{q=await sb.from(tblBerichte()).select('*').eq('id',id).maybeSingle();}
+  catch(e){console.error('Bericht laden abgebrochen',e);q={error:{message:e.message||String(e)}};}
+  if(lauf!==_vorgang)return false; // abgebrochen oder inzwischen etwas anderes geoeffnet oder begonnen
+  berichtLadenSperre(false);
   if(q.error){toast('Bericht nicht ladbar: '+q.error.message,'err');return false;}
   if(!q.data){toast('Bericht nicht mehr vorhanden','err');return false;}
   const b=q.data,i=reports.findIndex(function(x){return x.id===id;});
