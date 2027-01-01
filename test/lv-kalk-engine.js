@@ -368,7 +368,7 @@ function feldInAnfuehrung(s, i, sep) {
   }
   return null;
 }
-function felderLesen(text) {
+export function felderLesen(text) {
   const s = String(text || ''), zeilen = [];
   let i = 0;
   while (i < s.length) {
@@ -398,7 +398,7 @@ function felderLesen(text) {
 
 // Menge in deutscher oder technischer Schreibweise; NaN, wenn der Text keine eindeutige Zahl ist.
 // Tausenderpunkte nur in vollen Dreiergruppen. Ein einzelner Punkt ist wie bisher ein Dezimalpunkt.
-function mengeLesen(text) {
+export function mengeLesen(text) {
   let m = text.replace(/\s/g, '');
   if (/^[+-]?\d{1,3}(\.\d{3})+,\d+$/.test(m) || /^[+-]?\d{1,3}(\.\d{3}){2,}$/.test(m)) m = m.replace(/\./g, '');
   m = m.replace(',', '.');
