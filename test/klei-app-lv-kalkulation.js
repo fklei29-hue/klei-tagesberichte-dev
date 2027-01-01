@@ -399,7 +399,7 @@ class KleiAppLvKalkulation extends HTMLElement {
     else if (a === 'ekcsv') { this._download('\ufeff' + anfrageCSV(A), 'Preisanfrage_' + ((A.lieferant || '').replace(/[^\wäöüÄÖÜß-]+/g, '_') || A.id) + '.csv', 'text/csv'); return false; }
     else if (a === 'ektext') { this._kopieren(anfrageText(A)); return false; }
     else if (a === 'eklesen') {
-      if (this._antwort(A, this.antwort)) { this.antwort = ''; this._leseNr = (this._leseNr || 0) + 1; this._liest = false; } // eine noch laufende Datei zählt nicht mehr
+      if (this._antwort(A, this.antwort)) { this.antwort = ''; this._leseNr = (this._leseNr || 0) + 1; this._liest = this.inert = false; } // eine noch laufende Datei zählt nicht mehr
       return true;
     }
     else if (a === 'ekalle') { A.artikel.forEach(x => { if (x.preis != null && !x.pruef) x.wahl = 1; }); this._sichern(); }
@@ -439,13 +439,13 @@ class KleiAppLvKalkulation extends HTMLElement {
     const rd = new FileReader(), stand = this.stand, vorher = JSON.stringify(A.artikel);
     // Nur die zuletzt gewählte Datei zählt, egal welche zuerst fertig gelesen ist
     const nr = this._leseNr = (this._leseNr || 0) + 1;
-    this._liest = true;
-    rd.onerror = () => { if (nr !== this._leseNr) return; this._liest = false; this.msg = 'Datei konnte nicht gelesen werden.'; this.render(); };
+    this._liest = this.inert = true; // solange gelesen wird, ist keine Eingabe möglich, die verloren gehen könnte
+    rd.onerror = () => { if (nr !== this._leseNr) return; this._liest = this.inert = false; this.msg = 'Datei konnte nicht gelesen werden.'; this.render(); };
     rd.onload = () => {
       if (nr !== this._leseNr) return;
-      this._liest = false;
+      this._liest = this.inert = false;
       if (stand !== this.stand || this._anfrage() !== A) return; // inzwischen anderes Projekt oder andere Anfrage offen
-      if (vorher !== JSON.stringify(A.artikel)) { this.msg = 'Datei nicht eingelesen, weil die Preise inzwischen geändert wurden. Bitte die Datei noch einmal laden.'; this.render(); return; }
+      if (vorher !== JSON.stringify(A.artikel)) { this.msg = 'Datei nicht eingelesen, weil die Anfrage inzwischen geändert wurde. Bitte die Datei noch einmal laden.'; this.render(); return; }
       // Excel speichert CSV je nach Auswahl als UTF-8 oder als Windows-1252
       let t; try { t = new TextDecoder('utf-8', { fatal: true }).decode(rd.result); } catch (e) { t = new TextDecoder('windows-1252').decode(rd.result); }
       this._antwort(A, t); this._calc(); this.render();
