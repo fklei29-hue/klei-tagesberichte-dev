@@ -22,16 +22,19 @@
 //   el.sichernJetzt() / el.verwerfen()      Browser-Speicher sofort schreiben / leeren (Abmelden)
 //   el.uebernehmen()                        noch nicht bestätigte Eingabe im aktiven Feld übernehmen
 //   el.ungesichert()                        true = Stand liegt nur im Arbeitsspeicher (Speicher voll oder anderer Tab)
+//   el.offeneAntwort()                      true = eingefügte Lieferantenantwort ist noch nicht eingelesen
+//   el.antwortStand()                       Vergleichswert dazu: ändert sich mit Text und laufendem Dateilesen
 //   el.stand                                Zähler, steigt mit jedem Austausch des ganzen Projekts
 //   Event 'lv-kalkulation-change'           detail = Ergebnisobjekt
 // =============================================================================
 
-import { calculate, erklaerePosition, toCSV, importLV, leeresProjekt, exprNames, ozCompare, SCHEMA } from './lv-kalk-engine.js';
+import { calculate, erklaerePosition, toCSV, importLV, mehrdeutig, zahlText, leeresProjekt, exprNames, ozCompare, SCHEMA } from './lv-kalk-engine.js';
+import { BETON, bedarf, anfragen, neueAnfrage, anfrageCSV, anfrageText, preisLesen, antwortEinlesen, bestesAnderes, preiseUebernehmen } from './lv-kalk-einkauf.js';
 import { DEMO_PROJEKT } from './lv-kalk-demo.js';
 
 const KEY = 'klei-app-lv-kalk-projekt';
 const SEITE = 400; // so viele Positionen zeigt die Liste auf einmal
-const TABS = [['ueb', 'Übersicht'], ['pos', 'Positionen'], ['preise', 'Preise'], ['ann', 'Annahmen'], ['kol', 'Kolonnen'], ['bgk', 'BGK'], ['kap', 'Kapazität'], ['hilfe', 'So wird gerechnet']];
+const TABS = [['ueb', 'Übersicht'], ['pos', 'Positionen'], ['preise', 'Preise'], ['eink', 'Einkauf'], ['ann', 'Annahmen'], ['kol', 'Kolonnen'], ['bgk', 'BGK'], ['kap', 'Kapazität'], ['hilfe', 'So wird gerechnet']];
 const BASIS = { fix: 'feste Menge', monate: 'Monate Bauzeit', wochen: 'Wochen Bauzeit', lohnstunden: 'Lohnstunden', ekt: 'Einzelkosten (EKT)', nu: 'Fremdleistungen' };
 const GUETE = { hoch: '#57c274', mittel: '#e0a33e', niedrig: '#e05a5a' };
 
@@ -40,7 +43,9 @@ const n = (x, d) => (+x || 0).toLocaleString('de-DE', { minimumFractionDigits: d
 const eur = x => n(x, 2) + ' €';
 const eur0 = x => n(x, 0) + ' €';
 const pct = (x, d) => n((+x || 0) * 100, d == null ? 1 : d) + ' %';
-const parse = s => { const v = parseFloat(String(s).trim().replace(/\s/g, '').replace(',', '.')); return isFinite(v) ? v : 0; };
+const heute = () => { const d = new Date(), z = x => (x < 10 ? '0' : '') + x; return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()); };
+const datum = d => String(d || '').split('-').reverse().join('.');
+const reineZahl = s => /^[+-]?[\d.,\s]*\d[\d.,\s]*(€|EUR)?$/i.test(String(s).trim());
 
 const STYLE = `
   :host{--bg:#0f1512;--surface:#182420;--surface2:#1f2f28;--line:#2b3f36;--text:#e8f0ea;--muted:#93a89b;
@@ -97,6 +102,8 @@ const STYLE = `
   .row .v{text-align:right;white-space:nowrap;font-size:12.5px}
   .rp{grid-template-columns:minmax(0,1fr) 96px 58px}
   .rg{grid-template-columns:minmax(0,1fr) 70px 90px}
+  .re{grid-template-columns:22px minmax(0,1fr) 96px 100px}
+  .ra{grid-template-columns:22px minmax(0,1fr) 104px 104px}
   .rt{grid-template-columns:22px minmax(0,1fr) 78px 96px}
   .rb{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) 78px 86px 96px 26px}
   .x{background:none;border:none;color:var(--muted);cursor:pointer;font-size:15px;padding:0}
@@ -106,6 +113,7 @@ const STYLE = `
     :host{padding:6px}.card{padding:11px}
     .prow{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.1fr);grid-template-areas:"kt kt kt" "m ep gp";row-gap:3px}
     .prow .oz{display:none}.prow .kt{grid-area:kt}.prow .m{grid-area:m;text-align:left}.prow .ep{grid-area:ep}.prow .gp{grid-area:gp}
+    .re,.ra{grid-template-columns:22px minmax(0,1fr) minmax(0,1fr)}.re>.nm,.ra>.nm{grid-column:2/-1}.re>:nth-child(3),.ra>:nth-child(3){grid-column:2;text-align:left}
     .rb{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) 26px;grid-template-areas:"nm nm nm x" "ba fa sa sa" "be be be be"}
     .rb>:nth-child(1){grid-area:nm}.rb>:nth-child(2){grid-area:ba}.rb>:nth-child(3){grid-area:fa}.rb>:nth-child(4){grid-area:sa}.rb>:nth-child(5){grid-area:be}.rb>:nth-child(6){grid-area:x}
   }
@@ -117,14 +125,18 @@ class KleiAppLvKalkulation extends HTMLElement {
     this.attachShadow({ mode: 'open' });
     this.tab = 'ueb'; this.q = ''; this.ff = ''; this.nurLeer = false; this.offen = {}; this.sel = null; this.basis = null; this.msg = '';
     this.max = SEITE; this.stand = 0; this._zuletzt = null; this._warnung = ''; this.lvText = '';
+    this.anf = null; this.wahl = {}; this.nurOffen = true; this.antwort = '';
     this.p = null;
   }
   connectedCallback() {
     if (!this.p) this.p = this._laden() || JSON.parse(JSON.stringify(DEMO_PROJEKT));
     const sr = this.shadowRoot;
     sr.addEventListener('click', e => this._click(e));
+    sr.addEventListener('pointerdown', e => { this._druck = !!(e.target.closest && e.target.closest('[data-act]')); });
+    this._onLos = () => { this._druck = false; if (this._nzOffen) setTimeout(() => { if (this._nzOffen && !this._druck) this._neuZeichnen(); }, 80); };
+    window.addEventListener('pointerup', this._onLos); window.addEventListener('pointercancel', this._onLos);
     sr.addEventListener('change', e => this._change(e));
-    sr.addEventListener('input', e => { const t = e.target; if (t.dataset && t.dataset.lvtext != null) this.lvText = t.value; if (t.dataset && t.dataset.such != null) { this.q = t.value; this.max = SEITE; this._body(); } });
+    sr.addEventListener('input', e => { const t = e.target; if (t.dataset && t.dataset.lvtext != null) this.lvText = t.value; if (t.dataset && t.dataset.antwort != null) this.antwort = t.value; if (t.dataset && t.dataset.such != null) { this.q = t.value; this.max = SEITE; this._body(); } });
     this._onHide = () => { this._flush(); if (document.visibilityState !== 'hidden') this._abgleich(); };
     this._onStorage = e => { if (e.key === this._key()) this._abgleich(); };
     window.addEventListener('storage', this._onStorage);
@@ -134,6 +146,7 @@ class KleiAppLvKalkulation extends HTMLElement {
   }
   disconnectedCallback() {
     this._flush();
+    window.removeEventListener('pointerup', this._onLos); window.removeEventListener('pointercancel', this._onLos);
     window.removeEventListener('pagehide', this._onHide);
     window.removeEventListener('storage', this._onStorage);
     document.removeEventListener('visibilitychange', this._onHide);
@@ -141,7 +154,8 @@ class KleiAppLvKalkulation extends HTMLElement {
 
   // ---- öffentliche API
   getProjekt() { return JSON.parse(JSON.stringify(this.p)); }
-  setProjekt(obj) { this.p = this._norm(obj); this.stand++; this.sel = null; this.basis = null; this.max = SEITE; this._calc(); this._sichern(); this.render(); }
+  setProjekt(obj) { this.p = this._norm(obj); this.stand++; this.sel = null; this._einkaufLeeren(); this.basis = null; this.max = SEITE; this._calc(); this._sichern(); this.render(); }
+  _einkaufLeeren() { this.anf = null; this.wahl = {}; this.antwort = ''; }
   getResult() { return this.r; }
   addPositionen(liste, titelNamen) {
     const p = this.p, hat = {}; let c = 0;
@@ -155,6 +169,8 @@ class KleiAppLvKalkulation extends HTMLElement {
   }
   setAppStand(obj) { if (!this.isConnected) return; if (obj) this.p.app = obj; else delete this.p.app; this._sichern(); }
   sichernJetzt() { this.uebernehmen(); this._flush(); }
+  offeneAntwort() { return !!this._liest || !!String(this.antwort || '').trim(); }
+  antwortStand() { return (this._liest ? '1' : '0') + '|' + (this._leseNr || 0) + '|' + this.antwort; }
   ungesichert() { return !!this._dirty; }
   uebernehmen() {
     const t = this.shadowRoot.activeElement;
@@ -176,6 +192,8 @@ class KleiAppLvKalkulation extends HTMLElement {
     for (const k of ['firmen', 'titel', 'kolonnen', 'preise', 'bgk', 'positionen']) if (!Array.isArray(p[k])) p[k] = l[k];
     if (!p.firmen.length) p.firmen = l.firmen;
     if (!p.annahmen.variablen) p.annahmen.variablen = [];
+    // Anfragen aus fremden Dateien: nur brauchbare Einträge behalten. Fehlen sie, bleibt das Feld weg (Prüfsumme gespeicherter Stände).
+    if (p.anfragen !== undefined) p.anfragen = anfragen(p).map(a => Object.assign(a, { artikel: a.artikel.filter(x => x && typeof x.key === 'string') }));
     const hat = {}; p.titel.forEach(t => { hat[t.oz] = 1; });
     p.positionen.forEach(q => { if (!q.titel) q.titel = String(q.oz).split('.').slice(0, -1).join('.') || String(q.oz); if (!hat[q.titel]) { hat[q.titel] = 1; p.titel.push({ oz: q.titel, name: '', an: 1, firma: p.firmen[0].id }); } });
     p.titel.sort((a, b) => ozCompare(a.oz, b.oz));
@@ -205,7 +223,7 @@ class KleiAppLvKalkulation extends HTMLElement {
     if (da === null || da === this._zuletzt) return;
     const t = this.shadowRoot.activeElement;
     const tippt = t && t.dataset && t.dataset.path && t.tagName === 'INPUT' && t.type !== 'checkbox' && t.value !== t.defaultValue;
-    if (this._dirty || tippt) { this._dirty = true; this._warnen('tab'); return; }
+    if (this._dirty || tippt || this.offeneAntwort()) { this._dirty = true; this._warnen('tab'); return; }
     this._fremdLaden(da);
   }
   _fremdLaden(da) {
@@ -214,7 +232,7 @@ class KleiAppLvKalkulation extends HTMLElement {
     clearTimeout(this._t); this._dirty = false; this._zuletzt = da; this._warnung = '';
     const app = x => (x.app && x.app.id) || '';
     if (app(o) !== app(this.p) || o.meta.name !== this.p.meta.name) this.basis = null; // anderes Projekt: Vergleichssumme passt nicht mehr
-    this.p = o; this.stand++;
+    this.p = o; this.stand++; this._einkaufLeeren();
     if (this.sel && !o.positionen.some(q => q.oz === this.sel)) this.sel = null;
     this.msg = 'Stand aus dem anderen Tab übernommen.';
     this._calc(); this.render();
@@ -244,6 +262,9 @@ class KleiAppLvKalkulation extends HTMLElement {
     if (d.datei != null) { this._datei(t); return; }
     if (d.ff != null) { this.ff = t.value; this.max = SEITE; this._body(); return; }
     if (d.leer != null) { this.nurLeer = t.checked; this.max = SEITE; this._body(); return; }
+    if (d.antwortdatei != null) { this._antwortDatei(t); return; }
+    if (d.wahl != null) { this.wahl[d.wahl] = t.checked; const z = this.shadowRoot.getElementById('wahlzahl'); if (z) z.textContent = this._wahlText(); return; }
+    if (d.offen != null) { this.nurOffen = t.checked; this._body(); return; }
     if (!d.path) return;
     if (t._uebernommen !== t.value || t.type === 'checkbox') this._eingabe(t);
     this._neuZeichnen();
@@ -253,16 +274,46 @@ class KleiAppLvKalkulation extends HTMLElement {
     const d = t.dataset;
     let v = t.value;
     t._uebernommen = v;
-    if (d.typ === 'num') v = parse(v);
-    else if (d.typ === 'pct') v = parse(v) / 100;
+    // 1.250 kann 1250 oder 1,25 heißen: in allen Zahlenfeldern gleich behandeln, nicht raten
+    const kern = zahlText(String(v).trim().replace(/^'?\s*=/, '')).replace('%', '');
+    if (d.typ !== 'txt' && d.typ !== 'chk' && mehrdeutig(kern)) { this.msg = this._punktText(kern.replace(/^[+-]/, '')); return; }
+    if (d.typ === 'num' || d.typ === 'pct') {
+      const l = String(v).trim() === '' ? { preis: 0 } : preisLesen(d.typ === 'pct' ? String(v).replace('%', '') : v);
+      if (!l) { this.msg = '"' + v + '" ist keine Zahl. Der bisherige Wert bleibt.'; return; }
+      v = d.typ === 'pct' ? l.preis / 100 : l.preis;
+    }
+    else if (d.typ === 'preis') {
+      const x = this._get(d.path.replace(/\.preis$/, '')), l = String(v).trim() === '' ? { preis: null, pruef: '' } : preisLesen(v);
+      if (!l) { this.msg = '"' + v + '" ist kein Preis. Der bisherige Wert bleibt.'; return; }
+      x.pruef = l.pruef; x.wahl = l.pruef ? 0 : 1; v = l.preis;
+    }
     else if (d.typ === 'chk') v = t.checked ? 1 : 0;
-    else if (d.typ === 'expr') { const s = String(v).trim().replace(/^=/, ''); v = s === '' ? 0 : (/^-?\d+([.,]\d+)?$/.test(s) ? parse(s) : '=' + s); }
+    else if (d.typ === 'expr') { const s = String(v).trim().replace(/^=/, ''); const l = reineZahl(s) ? preisLesen(s) : null;
+      const u = l ? null : /(?:^|[^\w.,])([1-9]\d{0,2}\.\d{3})(?![\d.,])/.exec(s);
+      if (u) { this.msg = this._punktText(u[1]); return; }
+      v = s === '' ? 0 : (l ? l.preis : '=' + s);
+    }
+    this._herkunft(d.path, v);
     this._set(d.path, v);
     this._calc(); this._sichern();
+  }
+  _punktText(z) { return '"' + z + '" ist nicht eindeutig. Bitte ohne Punkt (' + z.replace('.', '') + ') oder mit Komma (' + z.replace('.', ',') + ') schreiben. Der bisherige Wert bleibt.'; }
+  // Von Hand geänderte Preise nicht mehr dem alten Angebot zuschreiben
+  _herkunft(pfad, v) {
+    const m = /^preise\.(\d+)\.preis$/.exec(pfad), vorher = q => 'von Hand eingetragen' + (q ? ', vorher ' + String(q).replace(/^von Hand eingetragen(, vorher )?/, '') : '').replace(/, vorher $/, '');
+    if (m) {
+      const p = this.p.preise[+m[1]];
+      if (p && +p.preis !== v) { p.quelle = vorher(p.quelle); p.stand = heute().slice(0, 7); p.gueltigBis = ''; if (p.guete === 'hoch') p.guete = 'mittel'; }
+    } else if (pfad === 'annahmen.beton') {
+      const a = this.p.annahmen;
+      if (a.betonQuelle && +a.beton !== v) { a.betonQuelle = vorher(a.betonQuelle); a.betonGueltigBis = ''; a.betonGuete = 'mittel'; }
+    }
   }
   _neuZeichnen() {
     clearTimeout(this._nz);
     this._nz = setTimeout(() => {
+      // Ein Knopf ist gerade gedrückt: erst nach dem Loslassen zeichnen, sonst verschwindet er vor dem Klick
+      if (this._druck) { this._nzOffen = true; return; }
       const a = this.shadowRoot.activeElement, fp = a && a.dataset ? a.dataset.path : null;
       this.render();
       if (fp) { const el = this.shadowRoot.querySelector('[data-path="' + fp + '"]'); if (el) { el.focus(); if (el.select && el.type !== 'checkbox') el.select(); } }
@@ -283,7 +334,7 @@ class KleiAppLvKalkulation extends HTMLElement {
       if (da !== null) this._fremdLaden(da); else { this.msg = 'Der andere Tab hat seinen Stand inzwischen gelöscht. Der Stand hier bleibt.'; this._flush(); this.render(); }
       return;
     }
-    if (a === 'tab') { this.tab = v; this.sel = null; this.max = SEITE; }
+    if (a === 'tab') { this.tab = v; this.sel = null; this.anf = null; this.antwort = ''; this.max = SEITE; }
     else if (a === 'mehr') this.max += SEITE;
     else if (a === 'titel') this.offen[v] = !this.offen[v];
     else if (a === 'pos') { this.sel = v; this.tab = 'pos'; }
@@ -296,7 +347,12 @@ class KleiAppLvKalkulation extends HTMLElement {
     else if (a === 'demo') { if (!confirm('Beispielprojekt laden? Das aktuelle Projekt im Browser wird ersetzt - vorher als Datei sichern.')) return; this.setProjekt(JSON.parse(JSON.stringify(DEMO_PROJEKT))); this.verwerfen(); return; }
     else if (a === 'neu') { if (!confirm('Leeres Projekt anlegen? Das aktuelle Projekt im Browser wird ersetzt - vorher als Datei sichern.')) return; this.setProjekt(leeresProjekt()); return; }
     else if (a === 'lv') {
-      const neu = importLV(this.shadowRoot.querySelector('[data-lvtext]').value);
+      const lvt = this.shadowRoot.querySelector('[data-lvtext]').value;
+      let neu = importLV(lvt);
+      if (neu.punkt.length) {
+        if (!confirm(neu.punkt.length + ' Menge(n) sind nicht eindeutig, weil 1.250 auch 1,25 heißen kann: ' + neu.punkt.slice(0, 8).join(', ') + (neu.punkt.length > 8 ? ' ...' : '') + '\n\nOK = Tausenderpunkt, also 1250\nAbbrechen = nichts übernehmen und die Mengen zuerst mit Komma schreiben')) { this.msg = 'Nichts übernommen. Der eingefügte Text steht noch da.'; this.render(); return; }
+        neu = importLV(lvt, true);
+      }
       if (!neu.length) { this.msg = 'Keine LV-Zeilen erkannt. Erwartet wird je Zeile: OZ; Kurztext; Menge; Einheit.'; }
       else { this.lvText = ''; const c = this.addPositionen(neu); this.msg = c + ' Position(en) übernommen, ' + (neu.length - c) + ' waren schon vorhanden.'; }
       if (neu.pruefen.length) this.msg += ' Bitte prüfen: Im Text von ' + neu.pruefen.slice(0, 10).join(', ') + ' steht eine Zeile, die wie eine eigene Position aussieht. Fehlt dort ein Anführungszeichen?';
@@ -311,6 +367,7 @@ class KleiAppLvKalkulation extends HTMLElement {
       else if (v === 'firma') { const k = (prompt('Kürzel der Firma (ein Buchstabe, z. B. B):') || '').trim().toUpperCase(); if (!k || p.firmen.some(x => x.id === k)) return; const f = leeresProjekt().firmen[0]; f.id = k; f.name = 'Partnerfirma ' + k; p.firmen.push(f); }
     }
     else if (a === 'del') { const arr = this._get(v); const i = +t.dataset.i; if (Array.isArray(arr) && confirm('Eintrag löschen?')) arr.splice(i, 1); else return; }
+    else if (a.indexOf('ek') === 0) { if (this._einkaufAktion(a, v) === false) return; }
     else if (a === 'posdel') {
       const i = this.idx[this.sel], q = p.positionen[i], x = this.r.positionen[i];
       if (!q || !confirm('Position ' + q.oz + ' "' + (q.kurz || '') + '" (' + eur(x.gp) + ') endgültig aus dieser Kalkulation löschen?')) return;
@@ -319,6 +376,130 @@ class KleiAppLvKalkulation extends HTMLElement {
     this._calc();
     if (a === 'lv' || a === 'add' || a === 'del' || a === 'posdel') this._sichern(); // Blättern allein ist keine Änderung
     this.render();
+  }
+
+  // ---- Einkauf: Anfragen an Lieferanten und deren Preise
+  _anfrage() { return anfragen(this.p).find(a => a.id === this.anf) || null; }
+  _wahlText() { const c = Object.keys(this.wahl).filter(k => this.wahl[k]).length; return c === 1 ? '1 Artikel ausgewählt' : c + ' Artikel ausgewählt'; }
+  // false = nichts neu zeichnen
+  _einkaufAktion(a, v) {
+    const p = this.p, A = this._anfrage();
+    if (a === 'ekgruppe') {
+      const l = this._bedarfListe().filter(b => b.gruppe === v), alle = l.every(b => this.wahl[b.key]);
+      l.forEach(b => { this.wahl[b.key] = !alle; });
+    }
+    else if (a === 'ekneu') {
+      const l = bedarf(p, this.r).filter(b => this.wahl[b.key]);
+      if (!l.length) { this.msg = 'Bitte zuerst Artikel ankreuzen.'; return true; }
+      this.anf = neueAnfrage(p, l, heute()).id; this.wahl = {}; this.antwort = ''; this._sichern(); window.scrollTo(0, 0);
+    }
+    else if (a === 'ekauf') { this.anf = +v; this.antwort = ''; }
+    else if (a === 'ekzu') { this.anf = null; this.antwort = ''; }
+    else if (!A) return true;
+    else if (a === 'ekcsv') { this._download('\ufeff' + anfrageCSV(A), 'Preisanfrage_' + ((A.lieferant || '').replace(/[^\wäöüÄÖÜß-]+/g, '_') || A.id) + '.csv', 'text/csv'); return false; }
+    else if (a === 'ektext') { this._kopieren(anfrageText(A)); return false; }
+    else if (a === 'eklesen') {
+      if (this._antwort(A, this.antwort)) { this.antwort = ''; this._leseNr = (this._leseNr || 0) + 1; this._liest = this.inert = false; } // eine noch laufende Datei zählt nicht mehr
+      return true;
+    }
+    else if (a === 'ekalle') { A.artikel.forEach(x => { if (x.preis != null && !x.pruef) x.wahl = 1; }); this._sichern(); }
+    else if (a === 'ekdatei') { this.shadowRoot.querySelector('[data-antwortdatei]').click(); return false; }
+    else if (a === 'ekdel') {
+      if (!confirm('Anfrage "' + (A.lieferant || 'ohne Lieferant') + '" mit den eingetragenen Angebotspreisen löschen? Schon übernommene Preise bleiben.')) return false;
+      p.anfragen = anfragen(p).filter(x => x !== A); this.anf = null; this._sichern();
+    }
+    else if (a === 'ekueb') {
+      const l = A.artikel.filter(x => x.wahl && x.preis != null);
+      if (!l.length) { this.msg = 'Kein Angebotspreis angekreuzt.'; return true; }
+      if (!String(A.lieferant || '').trim()) { this.msg = 'Bitte zuerst den Lieferanten eintragen, damit die Herkunft der Preise nachvollziehbar bleibt.'; return true; }
+      const neu = this._probe(A).schluss.summeGP, alt = this.r.schluss.summeGP;
+      if (!confirm(l.length + ' Preis(e) von "' + A.lieferant + '" übernehmen? Die bisherigen Preise werden ersetzt.\n\nAngebotssumme netto: ' + eur(alt) + ' -> ' + eur(neu))) return false;
+      const c = preiseUebernehmen(p, A, heute()); this._sichern();
+      this.msg = c + ' Preis(e) übernommen. Angebotssumme netto vorher ' + eur(alt) + ', jetzt ' + eur(neu) + '.' + (c < l.length ? ' ' + (l.length - c) + ' Artikel gibt es in der Preisliste nicht mehr.' : '');
+    }
+    return true;
+  }
+  _bisher() { const B = {}; this.p.preise.forEach(x => { B[x.key] = +x.preis || 0; }); B[BETON] = +this.r.annahmen.beton || 0; return B; }
+  _probe(A) { const q = JSON.parse(JSON.stringify(this.p)); preiseUebernehmen(q, A, heute()); return calculate(q); }
+  _antwort(A, t) {
+    if (!String(t || '').trim()) { this.msg = 'Bitte zuerst die Antwort einfügen.'; return false; }
+    const e = antwortEinlesen(A, t, this._bisher());
+    if (e.kopfFehlt) { this.msg = 'Nichts eingelesen. Die erste Zeile muss die Überschriften der Anfragedatei enthalten: "Kürzel", "Einheit" und "Preis netto je Einheit", jede genau einmal. Bitte die Kopfzeile mitkopieren oder die Preise unten eintippen.'; return false; }
+    const teil = (l, s) => l.length ? ' ' + s + l.slice(0, 6).join(', ') + (l.length > 6 ? ' ...' : '') + '.' : '';
+    this.msg = e.gelesen + ' Preis(e) eingelesen, noch nicht übernommen. Bitte prüfen und ankreuzen.' + (e.ohnePreis ? ' ' + e.ohnePreis + ' Zeile(n) ohne Preis.' : '') +
+      teil(e.ungueltig, 'Preis nicht lesbar bei: ') + teil(e.abgewaehlt, 'Früherer Preis nicht bestätigt, Haken entfernt: ') + teil(e.doppelt, 'Doppelte Zeile, die erste gilt: ') + teil(e.unbekannt, 'Nicht in dieser Anfrage: ') +
+      '';
+    this._sichern();
+    return e.gelesen > 0;
+  }
+  _antwortDatei(inp) {
+    const f = inp.files && inp.files[0], A = this._anfrage(); if (!f || !A) return;
+    inp.value = '';
+    if (/\.(xlsx?|ods|pdf)$/i.test(f.name)) { this.msg = 'Diese Datei kann hier nicht gelesen werden. Excel: Tabelle mit Kopfzeile markieren, kopieren und einfügen. PDF: Preise von Hand eintragen.'; this.render(); return; }
+    const rd = new FileReader(), stand = this.stand, vorher = JSON.stringify(A.artikel);
+    // Nur die zuletzt gewählte Datei zählt, egal welche zuerst fertig gelesen ist
+    const nr = this._leseNr = (this._leseNr || 0) + 1;
+    this._liest = this.inert = true; // solange gelesen wird, ist keine Eingabe möglich, die verloren gehen könnte
+    rd.onerror = () => { if (nr !== this._leseNr) return; this._liest = this.inert = false; this.msg = 'Datei konnte nicht gelesen werden.'; this.render(); };
+    rd.onload = () => {
+      if (nr !== this._leseNr) return;
+      this._liest = this.inert = false;
+      if (stand !== this.stand || this._anfrage() !== A) return; // inzwischen anderes Projekt oder andere Anfrage offen
+      if (vorher !== JSON.stringify(A.artikel)) { this.msg = 'Datei nicht eingelesen, weil die Anfrage inzwischen geändert wurde. Bitte die Datei noch einmal laden.'; this.render(); return; }
+      // Excel speichert CSV je nach Auswahl als UTF-8 oder als Windows-1252
+      let t; try { t = new TextDecoder('utf-8', { fatal: true }).decode(rd.result); } catch (e) { t = new TextDecoder('windows-1252').decode(rd.result); }
+      this._antwort(A, t); this._calc(); this.render();
+    };
+    rd.readAsArrayBuffer(f);
+  }
+  _kopieren(t) {
+    const fertig = ok => { this.msg = ok ? 'Anfragetext kopiert. Jetzt in die E-Mail einfügen.' : 'Kopieren nicht möglich. Bitte den Text unten unter "Anfragetext ansehen" markieren.'; this.render(); };
+    if (!navigator.clipboard) { fertig(false); return; }
+    navigator.clipboard.writeText(t).then(() => fertig(true), e => { console.error('Anfragetext nicht kopiert', e); fertig(false); });
+  }
+  _bedarfListe() { return bedarf(this.p, this.r).filter(b => !this.nurOffen || b.guete !== 'hoch' || this._alt(b.gueltigBis)); }
+  _alt(d) { return !!d && d < heute(); }
+  _gueltig(d) { return d ? ' · <span' + (this._alt(d) ? ' style="color:var(--warn)"' : '') + '>' + (this._alt(d) ? 'abgelaufen am ' : 'gültig bis ') + esc(datum(d)) + '</span>' : ''; }
+  _eink() {
+    const A = this._anfrage(); if (A) return this._anfBlatt(A);
+    const l = this._bedarfListe(), gr = [], by = {};
+    l.forEach(b => { if (!by[b.gruppe]) { by[b.gruppe] = []; gr.push(b.gruppe); } by[b.gruppe].push(b); });
+    const an = anfragen(this.p);
+    return (an.length ? '<div class="card"><h3>Anfragen</h3>' + an.map(a => {
+      const c = a.artikel.filter(x => x.preis != null).length;
+      return '<div class="thead" data-act="ekauf" data-v="' + esc(+a.id) + '"><span class="tn">' + esc(a.lieferant || 'Lieferant noch offen') + '<br><span class="psub">vom ' + esc(datum(a.datum)) + this._gueltig(a.gueltigBis) + '</span></span><span class="ts">' + c + ' von ' + a.artikel.length + ' Preisen</span></div>';
+    }).join('') + '</div>' : '') +
+      '<div class="card"><h3>Bedarf aus der Kalkulation</h3><div class="note" style="padding:0 0 6px">Artikel ankreuzen und eine Anfrage anlegen. Für einen Preisvergleich dieselben Artikel bei mehreren Lieferanten anfragen. Mengen mit Verschnitt, teuerste Gruppe zuerst.</div>' +
+      '<label style="display:flex;gap:8px;align-items:center;text-transform:none;font-size:12px"><input type="checkbox" data-offen' + (this.nurOffen ? ' checked' : '') + '> nur Preise ohne gültiges Angebot</label>' +
+      (gr.map(g => '<h4>' + esc(g) + '</h4><div class="btns" style="margin:0 0 4px"><button class="btn ghost" data-act="ekgruppe" data-v="' + esc(g) + '">Gruppe ankreuzen</button></div>' + by[g].map(b =>
+        '<div class="row re"><input type="checkbox" data-wahl="' + esc(b.key) + '"' + (this.wahl[b.key] ? ' checked' : '') + '><div class="nm">' + esc(b.name) + '<small>' + (b.guete ? '<b style="color:' + (GUETE[b.guete] || 'inherit') + '">' + esc(b.guete) + '</b> · ' : '') + 'in ' + b.oz.length + ' Pos. · ' + n(b.preis) + ' €' + (b.einheit ? '/' + esc(b.einheit) : '') + this._gueltig(b.gueltigBis) + '</small></div>' +
+        '<div class="v">' + (b.unklar ? 'Menge prüfen' : n(b.menge, Math.abs(b.menge) >= 100 ? 0 : 2) + ' ' + esc(b.einheit)) + '</div><div class="v"><b>' + (b.unklar ? '–' : eur0(b.kosten)) + '</b></div></div>').join('')).join('') || '<div class="note">Keine offenen Preise. Haken oben entfernen, um alle zu sehen.</div>') +
+      '<div class="btns"><button class="btn" data-act="ekneu">Anfrage anlegen</button></div><div class="note" id="wahlzahl">' + this._wahlText() + '</div></div>';
+  }
+  _anfBlatt(A) {
+    const i = this.p.anfragen.indexOf(A), P = 'anfragen.' + i + '.', B = this._bisher();
+    const neu = A.artikel.some(x => x.wahl && x.preis != null) ? this._probe(A).schluss.summeGP : null, alt = this.r.schluss.summeGP;
+    return '<div class="btns" style="margin:0 0 10px"><button class="btn ghost" data-act="ekzu">← Einkauf</button></div>' +
+      '<div class="card"><h3>1. Anfrage verschicken</h3><div class="f2">' + this._f('Lieferant', P + 'lieferant', 'txt') + this._f('Lieferort (steht in der Anfrage)', P + 'ort', 'txt') + this._f('Angebot erbeten bis', P + 'frist', 'txt', 'type="date"') + '</div>' +
+      '<div class="btns"><button class="btn" data-act="ektext">Text für E-Mail kopieren</button><button class="btn ghost" data-act="ekcsv">Datei für Excel</button></div>' +
+      '<div class="note">Text und Datei enthalten keine eigenen Preise und nicht den Projektnamen. Die App verschickt nichts.</div>' +
+      '<details style="margin-top:8px"><summary>Anfragetext ansehen</summary><div class="lang">' + esc(anfrageText(A)) + '</div></details></div>' +
+      '<div class="card"><h3>2. Antwort eintragen</h3><div class="note" style="padding:0 0 6px">Preise unten eintippen, die ausgefüllte CSV-Datei laden oder die Tabelle mit der Kopfzeile aus Excel kopieren und hier einfügen.</div>' +
+      '<textarea data-antwort placeholder="Ausgefüllte Anfragedatei mit Kopfzeile" style="min-height:70px">' + esc(this.antwort) + '</textarea>' +
+      '<div class="btns"><button class="btn ghost" data-act="eklesen">Eingefügte Preise lesen</button><button class="btn ghost" data-act="ekdatei">CSV-Datei laden</button></div>' +
+      '<div class="f2">' + this._f('Angebot gültig bis', P + 'gueltigBis', 'txt', 'type="date"') + '</div></div>' +
+      '<div class="card"><h3>3. Prüfen und übernehmen</h3>' + A.artikel.map((x, j) => {
+        const Q = P + 'artikel.' + j + '.', da = Object.prototype.hasOwnProperty.call(B, x.key), b = bestesAnderes(this.p, A, x.key, heute()), d = da && x.preis != null && B[x.key] ? x.preis / B[x.key] - 1 : 0;
+        const info = ['ca. ' + n(x.menge, Math.abs(x.menge) >= 100 ? 0 : 2) + ' ' + esc(x.einheit)];
+        if (b) info.push('<span' + (x.preis != null && b.preis < x.preis ? ' style="color:var(--warn)"' : '') + '>anderes Angebot ' + n(b.preis) + ' € (' + esc(b.lieferant) + ')</span>');
+        if (x.bem) info.push(esc(x.bem));
+        if (!da) info.push('<b style="color:var(--warn)">steht nicht mehr in der Preisliste</b>');
+        if (x.pruef) info.push('<b style="color:var(--warn)">Bitte prüfen: ' + esc(x.pruef) + '</b>');
+        else if (Math.abs(d) > 0.3) info.push('<b style="color:var(--warn)">weicht ' + (d > 0 ? '+' : '') + pct(d, 0) + ' ab, Einheit prüfen</b>');
+        return '<div class="row ra">' + this._chk(Q + 'wahl', x.wahl) + '<div class="nm">' + esc(x.name) + '<small>' + info.join(' · ') + '</small></div><div class="v">' + (da ? n(B[x.key]) + ' €' : '–') + '<br><span class="psub">bisher' + (d ? ', ' + (d > 0 ? '+' : '') + pct(d) : '') + '</span></div>' + this._in(Q + 'preis', 'preis', 'placeholder="€/' + esc(x.einheit) + '" title="Angebotspreis netto"') + '</div>';
+      }).join('') +
+      (neu == null ? '' : '<div class="kv s" style="margin-top:8px"><span>Angebotssumme netto mit den angekreuzten Preisen<small>bisher ' + eur(alt) + '</small></span><b>' + eur(neu) + ' (' + (neu - alt >= 0 ? '+' : '') + eur0(neu - alt) + ')</b></div>') +
+      '<div class="btns"><button class="btn ghost" data-act="ekalle">Alle Preise ohne Hinweis ankreuzen</button><button class="btn" data-act="ekueb">Angekreuzte Preise übernehmen</button><button class="btn warn" data-act="ekdel">Anfrage löschen</button></div></div>';
   }
   _datei(inp) {
     const f = inp.files && inp.files[0]; if (!f) return;
@@ -336,6 +517,7 @@ class KleiAppLvKalkulation extends HTMLElement {
     let v = this._get(path);
     if (typ === 'pct') v = n((+v || 0) * 100, 2).replace(/,?0+$/, '');
     else if (typ === 'num') v = String(+v || 0).replace('.', ',');
+    else if (typ === 'preis') v = v == null ? '' : String(v).replace('.', ',');
     else if (typ === 'expr') v = typeof v === 'number' ? String(v).replace('.', ',') : (v || '');
     return '<input ' + (typ === 'txt' || typ === 'expr' ? '' : 'class="r" inputmode="decimal" ') + 'data-path="' + path + '" data-typ="' + typ + '" value="' + esc(v == null ? '' : v) + '" ' + (extra || '') + '>';
   }
@@ -345,7 +527,7 @@ class KleiAppLvKalkulation extends HTMLElement {
 
   // ---- Rendern
   render() {
-    clearTimeout(this._nz);
+    clearTimeout(this._nz); this._nzOffen = false;
     const sr = this.shadowRoot, r = this.r, p = this.p, y = window.scrollY;
     sr.innerHTML = '<style>' + STYLE + '</style>' +
       '<div class="head"><div><div class="pname">' + esc(p.meta.name) + '</div><div class="psub">' + esc([p.meta.auftraggeber, p.meta.vergabeNr, p.meta.abgabe ? 'Abgabe ' + p.meta.abgabe.split('-').reverse().join('.') : ''].filter(Boolean).join(' · ')) + '</div></div>' +
@@ -354,7 +536,7 @@ class KleiAppLvKalkulation extends HTMLElement {
       '<div id="speicher">' + this._warnHtml() + '</div>' +
       (this.msg ? '<div class="warnbox">' + esc(this.msg) + '</div>' : '') +
       (r.hinweise.length ? '<div class="warnbox">' + r.hinweise.map(esc).join('<br>') + '</div>' : '') +
-      '<div id="body"></div><input type="file" accept=".json,application/json" data-datei hidden>';
+      '<div id="body"></div><input type="file" accept=".json,application/json" data-datei hidden><input type="file" accept=".csv,.txt,text/csv,text/plain" data-antwortdatei hidden>';
     this.msg = '';
     this._body();
     window.scrollTo(0, y);
@@ -436,7 +618,7 @@ class KleiAppLvKalkulation extends HTMLElement {
     let html = '', g = null;
     p.preise.forEach((x, i) => {
       if (x.gruppe !== g) { g = x.gruppe; html += '<h4>' + esc(g || 'Preise') + '</h4>'; }
-      html += '<div class="row rp"><div class="nm"><code>' + esc(x.key) + '</code> ' + esc(x.name) + '<small>' + (x.guete ? '<b style="color:' + (GUETE[x.guete] || 'inherit') + '">' + esc(x.guete) + '</b> · ' : '') + esc([x.stand, x.quelle].filter(Boolean).join(' · ')) + (use[x.key] ? ' · in ' + use[x.key] + ' Pos.' : ' · nicht verwendet') + '</small></div>' + this._in('preise.' + i + '.preis', 'num') + '<div class="v">' + esc(x.einheit) + '</div></div>';
+      html += '<div class="row rp"><div class="nm"><code>' + esc(x.key) + '</code> ' + esc(x.name) + '<small>' + (x.guete ? '<b style="color:' + (GUETE[x.guete] || 'inherit') + '">' + esc(x.guete) + '</b> · ' : '') + esc([x.stand, x.quelle].filter(Boolean).join(' · ')) + this._gueltig(x.gueltigBis) + (use[x.key] ? ' · in ' + use[x.key] + ' Pos.' : ' · nicht verwendet') + '</small></div>' + this._in('preise.' + i + '.preis', 'num') + '<div class="v">' + esc(x.einheit) + '</div></div>';
     });
     return '<div class="card"><h3>Preisbasis</h3><div class="note" style="padding:0 0 6px">Ein Preis wirkt auf alle Positionen, in deren Formel sein Kürzel steht. Nach Eingang eines Lieferantenangebots hier überschreiben - die Einheitspreise rechnen sofort neu.</div>' + (html || '<div class="note">Noch keine Preise angelegt.</div>') + '<div class="btns"><button class="btn ghost" data-act="add" data-v="preis">+ Preis</button></div></div>';
   }
