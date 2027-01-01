@@ -43,7 +43,7 @@ const eur0 = x => n(x, 0) + ' €';
 const pct = (x, d) => n((+x || 0) * 100, d == null ? 1 : d) + ' %';
 const heute = () => { const d = new Date(), z = x => (x < 10 ? '0' : '') + x; return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()); };
 const datum = d => String(d || '').split('-').reverse().join('.');
-const parse = s => { const v = parseFloat(String(s).trim().replace(/\s/g, '').replace(',', '.')); return isFinite(v) ? v : 0; };
+const reineZahl = s => /^[+-]?[\d.,\s]*\d[\d.,\s]*(€|EUR)?$/i.test(String(s).trim());
 
 const STYLE = `
   :host{--bg:#0f1512;--surface:#182420;--surface2:#1f2f28;--line:#2b3f36;--text:#e8f0ea;--muted:#93a89b;
@@ -266,15 +266,22 @@ class KleiAppLvKalkulation extends HTMLElement {
     const d = t.dataset;
     let v = t.value;
     t._uebernommen = v;
-    if (d.typ === 'num') v = parse(v);
-    else if (d.typ === 'pct') v = parse(v) / 100;
+    if (d.typ === 'num' || d.typ === 'pct') {
+      const l = String(v).trim() === '' ? { preis: 0 } : preisLesen(d.typ === 'pct' ? String(v).replace('%', '') : v);
+      if (!l) { this.msg = '"' + v + '" ist keine Zahl. Der bisherige Wert bleibt.'; return; }
+      if (/Tausenderpunkt/.test(l.pruef || '')) this.msg = '"' + String(v).trim() + '" wurde als ' + n(l.preis, 0) + ' gelesen. Für Nachkommastellen bitte ein Komma verwenden.';
+      v = d.typ === 'pct' ? l.preis / 100 : l.preis;
+    }
     else if (d.typ === 'preis') {
       const x = this._get(d.path.replace(/\.preis$/, '')), l = String(v).trim() === '' ? { preis: null, pruef: '' } : preisLesen(v);
       if (!l) { this.msg = '"' + v + '" ist kein Preis. Der bisherige Wert bleibt.'; return; }
       x.pruef = l.pruef; x.wahl = l.pruef ? 0 : 1; v = l.preis;
     }
     else if (d.typ === 'chk') v = t.checked ? 1 : 0;
-    else if (d.typ === 'expr') { const s = String(v).trim().replace(/^=/, ''); v = s === '' ? 0 : (/^-?\d+([.,]\d+)?$/.test(s) ? parse(s) : '=' + s); }
+    else if (d.typ === 'expr') { const s = String(v).trim().replace(/^=/, ''); const l = reineZahl(s) ? preisLesen(s) : null;
+      if (l && /Tausenderpunkt/.test(l.pruef)) this.msg = '"' + s + '" wurde als ' + n(l.preis, 0) + ' gelesen. Für Nachkommastellen bitte ein Komma verwenden.';
+      v = s === '' ? 0 : (l ? l.preis : '=' + s);
+    }
     this._set(d.path, v);
     this._calc(); this._sichern();
   }
