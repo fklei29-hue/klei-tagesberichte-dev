@@ -43,6 +43,9 @@ export function evalExpr(v, vars) {
     if (c === '-') { i++; return -prim(); }
     if (c === '+') { i++; return prim(); }
     const rest = s.slice(i);
+    // Deutsche Schreibweise mit Tausenderpunkten: nur, wenn sie eindeutig ist
+    const t = /^\d{1,3}(?:(?:\.\d{3})+,\d+|(?:\.\d{3}){2,})(?![\d.,])/.exec(rest);
+    if (t) { i += t[0].length; return parseFloat(t[0].replace(/\./g, '').replace(',', '.')); }
     const m = /^(\d+(?:[.,]\d+)?|[.,]\d+)/.exec(rest);
     if (m) { i += m[0].length; return parseFloat(m[0].replace(',', '.')); }
     const id = /^[A-Za-z_][A-Za-z0-9_]*/.exec(rest);
@@ -407,9 +410,10 @@ export function mengeLesen(text) {
 
 // LV aus Text einlesen: je Zeile OZ; Kurztext; Menge; Einheit (Semikolon oder Tabulator, z. B. aus Excel kopiert).
 // Zeilen, deren Menge keine Zahl ist, werden nicht übernommen; ihre OZ stehen in der Eigenschaft "verworfen".
+// "punkt" nennt OZ mit Mengen wie 1.250, die als 1,25 gelesen wurden und 1250 heißen könnten.
 // "pruefen" nennt OZ, deren mehrzeiliger Text eine weitere Position enthalten könnte.
 export function importLV(text) {
-  const out = [], verworfen = [], pruefen = [];
+  const out = [], verworfen = [], pruefen = [], punkt = [];
   for (const c of felderLesen(text)) {
     if (c.length < 3 || !/^\d+(\.\d+)*\.?$/.test(c[0])) continue;
     const oz = c[0].replace(/\.$/, '');
@@ -417,9 +421,10 @@ export function importLV(text) {
     if (c.pruefen) pruefen.push(oz);
     const menge = mengeLesen(c[2]);
     if (!isFinite(menge)) { verworfen.push(oz); continue; }
+    if (/^[1-9]\d{0,2}\.\d{3}$/.test(c[2].trim())) punkt.push(oz);
     out.push({ oz, kurz: c[1], menge, einheit: c[3] || '', titel: titelVon({ oz }), kol: '', tl: 0, haupt: 0, verl: 0, bet: 0, sonst: 0, nu: 0, aktiv: 1, bem: '' });
   }
-  out.verworfen = verworfen; out.pruefen = pruefen;
+  out.verworfen = verworfen; out.pruefen = pruefen; out.punkt = punkt;
   return out;
 }
 

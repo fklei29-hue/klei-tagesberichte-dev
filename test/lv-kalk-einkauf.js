@@ -19,20 +19,26 @@ export function einheitKurz(e) { return text(e).replace(/^(EUR|€)\s*\/\s*/i, '
 export function mengeJeEinheit(formel, key, vars) {
   const v = Object.assign(Object.create(null), vars), f = x => { v[key] = x; return evalExpr(formel, v); };
   try {
-    const a = f(1), b = f(2), c = f(3), q = b - a;
-    return Math.abs(c - b - q) > 1e-9 * (1 + Math.abs(a) + Math.abs(c)) ? null : q;
+    // Steigung über einen großen Abstand, damit ein großer Festbetrag sie nicht verdeckt; überall muss sie gleich sein
+    const W = 1e6, a = f(1), b = f(2), c = f(W), d = f(2 * W), q = (d - c) / W;
+    const genau = x => 1e-9 * Math.abs(q) + 1e-14 * x;
+    if (Math.abs(b - a - q) > genau(Math.abs(a) + Math.abs(b)) || Math.abs(c - a - q * (W - 1)) > W * genau((Math.abs(a) + Math.abs(c)) / W)) return null;
+    return Math.round(q * 1e9) / 1e9;
   } catch (e) { return null; } // Formelfehler zeigt die Kalkulation schon an der Position
 }
 
 // Bedarf je Preis über alle angebotenen Positionen, Verschnitt eingerechnet, teuerste zuerst.
 export function bedarf(projekt, res) {
   const B = {}, liste = [];
+  // Eine Rechenvariable mit demselben Kürzel geht in der Kalkulation vor: dann ist es dort kein Einkaufspreis
+  const variable = { H: 1 };
+  for (const v of res.annahmen.variablen || []) if (v.key) variable[v.key] = 1;
   const neu = (key, name, gruppe, einheit, preis, guete, quelle, gueltigBis) => {
     if (has(B, key)) return;
     B[key] = { key, name, gruppe, einheit, preis, guete, quelle, gueltigBis: gueltigBis || '', menge: 0, kosten: 0, oz: [], unklar: false };
     liste.push(B[key]);
   };
-  for (const p of projekt.preise || []) if (p.key) neu(p.key, p.name || p.key, p.gruppe || 'Preise', einheitKurz(p.einheit), +p.preis || 0, p.guete || '', p.quelle || '', p.gueltigBis);
+  for (const p of projekt.preise || []) if (p.key && !has(variable, p.key)) neu(p.key, p.name || p.key, p.gruppe || 'Preise', einheitKurz(p.einheit), +p.preis || 0, p.guete || '', p.quelle || '', p.gueltigBis);
   const an = res.annahmen;
   neu(BETON, 'Beton frei Baustelle', 'Beton (aus den Annahmen)', 'm3', +an.beton || 0, an.betonGuete || '', an.betonQuelle || '', an.betonGueltigBis);
   (projekt.positionen || []).forEach((q, i) => {
@@ -100,25 +106,46 @@ export function preisLesen(s) {
 }
 
 const norm = e => text(e).toLowerCase().replace(/²/g, '2').replace(/³/g, '3').replace(/\.$/, '');
+// Spalte mit dem Preis je Einheit. Gesamt- und Bruttopreise zählen nicht; -1, wenn es nicht eindeutig ist.
+function preisSpalte(kopf) {
+  const l = kopf.map((t, i) => ({ t, i })).filter(x => /preis|^ep$/i.test(x.t) && !/gesamt|summe|total|brutto|^gp/i.test(x.t));
+  const je = l.filter(x => /einheit|^ep$|(je|pro)\s/i.test(x.t)), w = je.length ? je : l;
+  return w.length === 1 ? w[0].i : -1;
+}
 // Antwort des Lieferanten (ausgefüllte Datei oder aus Excel kopiert) in die Anfrage eintragen.
 export function antwortEinlesen(a, inhalt) {
-  const erg = { gelesen: 0, ohnePreis: 0, unbekannt: [], ungueltig: [], doppelt: [] };
+  const erg = { gelesen: 0, ohnePreis: 0, unbekannt: [], ungueltig: [], doppelt: [], abgewaehlt: [], spalteUnklar: false };
   let s = { key: 0, einheit: 3, preis: 4, bem: 5 };
-  const A = {}, hatte = {};
-  a.artikel.forEach(x => { A[x.key.toLowerCase()] = x; });
+  const hatte = new Map();
+  // Genau gleiches Kürzel zuerst; andere Schreibweise nur, wenn sie eindeutig ist ("sand" und "Sand" sind zwei Preise)
+  const finde = k => {
+    const g = a.artikel.find(x => x.key === k); if (g) return g;
+    const l = a.artikel.filter(x => x.key.toLowerCase() === k.toLowerCase()); return l.length === 1 ? l[0] : null;
+  };
+  // Ein früher eingelesener Preis, den diese Antwort nicht bestätigt, darf nicht angekreuzt bleiben
+  const zweifel = (x, grund) => { if (x.preis != null) { x.wahl = 0; erg.abgewaehlt.push(x.name); } x.pruef = grund; };
   for (const c of felderLesen(String(inhalt || '').replace(/^\ufeff/, ''))) {
     if (!c.some(Boolean)) continue;
-    const k = c.findIndex(x => /^k(ü|ue)rzel$/i.test(x)), p = c.findIndex(x => /preis/i.test(x));
-    if (k >= 0 && p >= 0) { s = { key: k, preis: p, einheit: c.findIndex(x => /^(einheit|einh\.?|me)$/i.test(x)), bem: c.findIndex(x => /^bemerkung/i.test(x)) }; continue; }
-    const key = text(c[s.key]).replace(/^'/, '').toLowerCase();
+    const k = c.findIndex(x => /^k(ü|ue)rzel$/i.test(x)), kopf = c.some(x => /preis|^ep$/i.test(x));
+    if (k >= 0 && kopf) {
+      const p = preisSpalte(c);
+      if (p < 0) { erg.spalteUnklar = true; return erg; }
+      s = { key: k, preis: p, einheit: c.findIndex(x => /^(einheit|einh\.?|me)$/i.test(x)), bem: c.findIndex(x => /^bemerkung/i.test(x)) };
+      continue;
+    }
+    const key = text(c[s.key]).replace(/^'/, '');
     if (!key) continue;
-    if (!has(A, key)) { erg.unbekannt.push(text(c[s.key])); continue; }
-    const x = A[key], roh = text(c[s.preis]);
-    if (!roh) { erg.ohnePreis++; continue; }
-    const r = preisLesen(roh);
-    if (!r) { erg.ungueltig.push(x.name); continue; }
-    if (has(hatte, key)) { erg.doppelt.push(x.name); continue; } // die erste Zeile gilt
-    hatte[key] = 1;
+    const x = finde(key);
+    if (!x) { erg.unbekannt.push(text(c[s.key])); continue; }
+    const roh = text(c[s.preis]), r = roh ? preisLesen(roh) : null;
+    if (hatte.has(x)) { // die erste Zeile gilt, bei abweichendem Inhalt nur nach Prüfung
+      erg.doppelt.push(x.name);
+      if (hatte.get(x) !== roh) zweifel(x, 'mehrere Zeilen mit verschiedenen Preisen');
+      continue;
+    }
+    hatte.set(x, roh);
+    if (!roh) { erg.ohnePreis++; if (x.preis != null) zweifel(x, 'in der letzten Antwort ohne Preis'); continue; }
+    if (!r) { erg.ungueltig.push(x.name); zweifel(x, 'Preis in der letzten Antwort nicht lesbar'); continue; }
     const einh = s.einheit >= 0 ? text(c[s.einheit]) : '';
     x.preis = r.preis; x.pruef = r.pruef;
     if (einh && norm(einh) !== norm(x.einheit)) x.pruef = 'Einheit geändert: ' + einh + ' statt ' + (x.einheit || 'ohne Einheit');
@@ -129,12 +156,12 @@ export function antwortEinlesen(a, inhalt) {
   return erg;
 }
 
-// Günstigstes Angebot anderer Lieferanten für denselben Artikel
-export function bestesAnderes(projekt, a, key) {
+// Günstigstes gültiges Angebot anderer Lieferanten für denselben Artikel, ohne abgewählte Zweifelsfälle
+export function bestesAnderes(projekt, a, key, heute) {
   let best = null;
   for (const b of anfragen(projekt)) {
-    if (b.id === a.id) continue;
-    for (const x of b.artikel) if (x.key === key && x.preis != null && (!best || x.preis < best.preis)) best = { preis: x.preis, lieferant: b.lieferant || 'Anfrage ' + b.id };
+    if (b === a || (b.gueltigBis && b.gueltigBis < heute)) continue;
+    for (const x of b.artikel) if (x.key === key && x.preis != null && !(x.pruef && !x.wahl) && (!best || x.preis < best.preis)) best = { preis: x.preis, lieferant: b.lieferant || 'Anfrage ' + b.id };
   }
   return best;
 }

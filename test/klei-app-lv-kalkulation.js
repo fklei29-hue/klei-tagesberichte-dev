@@ -22,6 +22,7 @@
 //   el.sichernJetzt() / el.verwerfen()      Browser-Speicher sofort schreiben / leeren (Abmelden)
 //   el.uebernehmen()                        noch nicht bestätigte Eingabe im aktiven Feld übernehmen
 //   el.ungesichert()                        true = Stand liegt nur im Arbeitsspeicher (Speicher voll oder anderer Tab)
+//   el.offeneAntwort()                      true = eingefügte Lieferantenantwort ist noch nicht eingelesen
 //   el.stand                                Zähler, steigt mit jedem Austausch des ganzen Projekts
 //   Event 'lv-kalkulation-change'           detail = Ergebnisobjekt
 // =============================================================================
@@ -130,6 +131,9 @@ class KleiAppLvKalkulation extends HTMLElement {
     if (!this.p) this.p = this._laden() || JSON.parse(JSON.stringify(DEMO_PROJEKT));
     const sr = this.shadowRoot;
     sr.addEventListener('click', e => this._click(e));
+    sr.addEventListener('pointerdown', e => { this._druck = !!(e.target.closest && e.target.closest('[data-act]')); });
+    this._onLos = () => { this._druck = false; if (this._nzOffen) setTimeout(() => { if (this._nzOffen && !this._druck) this._neuZeichnen(); }, 80); };
+    window.addEventListener('pointerup', this._onLos); window.addEventListener('pointercancel', this._onLos);
     sr.addEventListener('change', e => this._change(e));
     sr.addEventListener('input', e => { const t = e.target; if (t.dataset && t.dataset.lvtext != null) this.lvText = t.value; if (t.dataset && t.dataset.antwort != null) this.antwort = t.value; if (t.dataset && t.dataset.such != null) { this.q = t.value; this.max = SEITE; this._body(); } });
     this._onHide = () => { this._flush(); if (document.visibilityState !== 'hidden') this._abgleich(); };
@@ -141,6 +145,7 @@ class KleiAppLvKalkulation extends HTMLElement {
   }
   disconnectedCallback() {
     this._flush();
+    window.removeEventListener('pointerup', this._onLos); window.removeEventListener('pointercancel', this._onLos);
     window.removeEventListener('pagehide', this._onHide);
     window.removeEventListener('storage', this._onStorage);
     document.removeEventListener('visibilitychange', this._onHide);
@@ -163,6 +168,7 @@ class KleiAppLvKalkulation extends HTMLElement {
   }
   setAppStand(obj) { if (!this.isConnected) return; if (obj) this.p.app = obj; else delete this.p.app; this._sichern(); }
   sichernJetzt() { this.uebernehmen(); this._flush(); }
+  offeneAntwort() { return !!String(this.antwort || '').trim(); }
   ungesichert() { return !!this._dirty; }
   uebernehmen() {
     const t = this.shadowRoot.activeElement;
@@ -215,7 +221,7 @@ class KleiAppLvKalkulation extends HTMLElement {
     if (da === null || da === this._zuletzt) return;
     const t = this.shadowRoot.activeElement;
     const tippt = t && t.dataset && t.dataset.path && t.tagName === 'INPUT' && t.type !== 'checkbox' && t.value !== t.defaultValue;
-    if (this._dirty || tippt) { this._dirty = true; this._warnen('tab'); return; }
+    if (this._dirty || tippt || this.offeneAntwort()) { this._dirty = true; this._warnen('tab'); return; }
     this._fremdLaden(da);
   }
   _fremdLaden(da) {
@@ -280,14 +286,31 @@ class KleiAppLvKalkulation extends HTMLElement {
     else if (d.typ === 'chk') v = t.checked ? 1 : 0;
     else if (d.typ === 'expr') { const s = String(v).trim().replace(/^=/, ''); const l = reineZahl(s) ? preisLesen(s) : null;
       if (l && /Tausenderpunkt/.test(l.pruef)) this.msg = '"' + s + '" wurde als ' + n(l.preis, 0) + ' gelesen. Für Nachkommastellen bitte ein Komma verwenden.';
+      // In einer Formel gilt 1.250 als 1,25. Gemeint ist oft 1250, deshalb nicht raten.
+      const u = l ? null : /(?:^|[^\w.,])([1-9]\d{0,2}\.\d{3})(?![\d.,])/.exec(s);
+      if (u) { this.msg = '"' + u[1] + '" ist in einer Formel nicht eindeutig. Bitte ohne Punkt (' + u[1].replace('.', '') + ') oder mit Komma (' + u[1].replace('.', ',') + ') schreiben. Der bisherige Wert bleibt.'; return; }
       v = s === '' ? 0 : (l ? l.preis : '=' + s);
     }
+    this._herkunft(d.path, v);
     this._set(d.path, v);
     this._calc(); this._sichern();
+  }
+  // Von Hand geänderte Preise nicht mehr dem alten Angebot zuschreiben
+  _herkunft(pfad, v) {
+    const m = /^preise\.(\d+)\.preis$/.exec(pfad), vorher = q => 'von Hand eingetragen' + (q ? ', vorher ' + String(q).replace(/^von Hand eingetragen(, vorher )?/, '') : '').replace(/, vorher $/, '');
+    if (m) {
+      const p = this.p.preise[+m[1]];
+      if (p && +p.preis !== v) { p.quelle = vorher(p.quelle); p.stand = heute().slice(0, 7); p.gueltigBis = ''; if (p.guete === 'hoch') p.guete = 'mittel'; }
+    } else if (pfad === 'annahmen.beton') {
+      const a = this.p.annahmen;
+      if (a.betonQuelle && +a.beton !== v) { a.betonQuelle = vorher(a.betonQuelle); a.betonGueltigBis = ''; a.betonGuete = 'mittel'; }
+    }
   }
   _neuZeichnen() {
     clearTimeout(this._nz);
     this._nz = setTimeout(() => {
+      // Ein Knopf ist gerade gedrückt: erst nach dem Loslassen zeichnen, sonst verschwindet er vor dem Klick
+      if (this._druck) { this._nzOffen = true; return; }
       const a = this.shadowRoot.activeElement, fp = a && a.dataset ? a.dataset.path : null;
       this.render();
       if (fp) { const el = this.shadowRoot.querySelector('[data-path="' + fp + '"]'); if (el) { el.focus(); if (el.select && el.type !== 'checkbox') el.select(); } }
@@ -325,6 +348,7 @@ class KleiAppLvKalkulation extends HTMLElement {
       if (!neu.length) { this.msg = 'Keine LV-Zeilen erkannt. Erwartet wird je Zeile: OZ; Kurztext; Menge; Einheit.'; }
       else { this.lvText = ''; const c = this.addPositionen(neu); this.msg = c + ' Position(en) übernommen, ' + (neu.length - c) + ' waren schon vorhanden.'; }
       if (neu.pruefen.length) this.msg += ' Bitte prüfen: Im Text von ' + neu.pruefen.slice(0, 10).join(', ') + ' steht eine Zeile, die wie eine eigene Position aussieht. Fehlt dort ein Anführungszeichen?';
+      if (neu.punkt.length) this.msg += ' Bitte Mengen prüfen, der Punkt wurde als Komma gelesen (1.250 = 1,25): ' + neu.punkt.slice(0, 10).join(', ') + (neu.punkt.length > 10 ? ' ...' : '') + '.';
       if (neu.verworfen.length) this.msg += ' ' + neu.verworfen.length + ' Zeile(n) nicht übernommen, weil die Menge keine Zahl ist: ' + neu.verworfen.slice(0, 10).join(', ') + (neu.verworfen.length > 10 ? ' ...' : '');
     }
     else if (a === 'add') {
@@ -387,11 +411,14 @@ class KleiAppLvKalkulation extends HTMLElement {
   _probe(A) { const q = JSON.parse(JSON.stringify(this.p)); preiseUebernehmen(q, A, heute()); return calculate(q); }
   _antwort(A, t) {
     if (!String(t || '').trim()) { this.msg = 'Bitte zuerst die Antwort einfügen.'; return; }
-    const e = antwortEinlesen(A, t), teil = (l, s) => l.length ? ' ' + s + l.slice(0, 6).join(', ') + (l.length > 6 ? ' ...' : '') + '.' : '';
+    const e = antwortEinlesen(A, t);
+    if (e.spalteUnklar) { this.msg = 'Nichts eingelesen: Die Spalte mit dem Nettopreis je Einheit ist nicht eindeutig. Bitte nur eine Preisspalte "Preis netto je Einheit" stehen lassen.'; return; }
+    const teil = (l, s) => l.length ? ' ' + s + l.slice(0, 6).join(', ') + (l.length > 6 ? ' ...' : '') + '.' : '';
     this.msg = e.gelesen + ' Preis(e) eingelesen, noch nicht übernommen.' + (e.ohnePreis ? ' ' + e.ohnePreis + ' Zeile(n) ohne Preis.' : '') +
-      teil(e.ungueltig, 'Preis nicht lesbar bei: ') + teil(e.doppelt, 'Doppelte Zeile, die erste gilt: ') + teil(e.unbekannt, 'Nicht in dieser Anfrage: ') +
+      teil(e.ungueltig, 'Preis nicht lesbar bei: ') + teil(e.abgewaehlt, 'Früherer Preis nicht bestätigt, Haken entfernt: ') + teil(e.doppelt, 'Doppelte Zeile, die erste gilt: ') + teil(e.unbekannt, 'Nicht in dieser Anfrage: ') +
       (e.gelesen ? '' : ' Erwartet werden die Spalten der Anfragedatei, das Kürzel steht in der ersten Spalte.');
-    if (e.gelesen) { this.antwort = ''; this._sichern(); }
+    if (e.gelesen) this.antwort = '';
+    this._sichern();
   }
   _antwortDatei(inp) {
     const f = inp.files && inp.files[0], A = this._anfrage(); if (!f || !A) return;
@@ -445,7 +472,7 @@ class KleiAppLvKalkulation extends HTMLElement {
       '<div class="btns"><button class="btn ghost" data-act="eklesen">Eingefügte Preise lesen</button><button class="btn ghost" data-act="ekdatei">CSV-Datei laden</button></div>' +
       '<div class="f2">' + this._f('Angebot gültig bis', P + 'gueltigBis', 'txt', 'type="date"') + '</div></div>' +
       '<div class="card"><h3>3. Prüfen und übernehmen</h3>' + A.artikel.map((x, j) => {
-        const Q = P + 'artikel.' + j + '.', da = Object.prototype.hasOwnProperty.call(B, x.key), b = bestesAnderes(this.p, A, x.key), d = da && x.preis != null && B[x.key] ? x.preis / B[x.key] - 1 : 0;
+        const Q = P + 'artikel.' + j + '.', da = Object.prototype.hasOwnProperty.call(B, x.key), b = bestesAnderes(this.p, A, x.key, heute()), d = da && x.preis != null && B[x.key] ? x.preis / B[x.key] - 1 : 0;
         const info = ['ca. ' + n(x.menge, Math.abs(x.menge) >= 100 ? 0 : 2) + ' ' + esc(x.einheit)];
         if (b) info.push('<span' + (x.preis != null && b.preis < x.preis ? ' style="color:var(--warn)"' : '') + '>anderes Angebot ' + n(b.preis) + ' € (' + esc(b.lieferant) + ')</span>');
         if (x.bem) info.push(esc(x.bem));
@@ -483,7 +510,7 @@ class KleiAppLvKalkulation extends HTMLElement {
 
   // ---- Rendern
   render() {
-    clearTimeout(this._nz);
+    clearTimeout(this._nz); this._nzOffen = false;
     const sr = this.shadowRoot, r = this.r, p = this.p, y = window.scrollY;
     sr.innerHTML = '<style>' + STYLE + '</style>' +
       '<div class="head"><div><div class="pname">' + esc(p.meta.name) + '</div><div class="psub">' + esc([p.meta.auftraggeber, p.meta.vergabeNr, p.meta.abgabe ? 'Abgabe ' + p.meta.abgabe.split('-').reverse().join('.') : ''].filter(Boolean).join(' · ')) + '</div></div>' +
