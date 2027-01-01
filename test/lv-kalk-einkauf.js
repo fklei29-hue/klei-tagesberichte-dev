@@ -6,7 +6,7 @@
 //   artikel: [{ key, name, einheit, menge, preis, bem, wahl, pruef }] }]
 // preis ist null, solange kein Angebot eingetragen ist. Was an den Lieferanten geht (Datei und Text),
 // enthält nie eigene Preise, Zuschläge oder den Namen des Projekts.
-import { exprNames, faktorVon, felderLesen, mehrdeutig, mengeLesen } from './lv-kalk-engine.js';
+import { exprNames, faktorVon, felderLesen, mehrdeutig, mengeLesen, zahlText } from './lv-kalk-engine.js';
 
 export const BETON = '#beton'; // Betonpreis steht in den Annahmen, nicht in der Preisliste
 const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
@@ -66,7 +66,7 @@ export function neueAnfrage(projekt, zeilen, heute) {
   projekt.anfragen = da.concat([a]);
   return a;
 }
-export function mengeRunden(m) { const f = Math.abs(m) >= 100 ? 1 : 100; return Math.round(m * f) / f; }
+export function mengeRunden(m) { const b = Math.abs(m); return b >= 100 ? Math.round(m) : b >= 1 ? Math.round(m * 100) / 100 : +m.toPrecision(3); }
 
 const zahl = (x, max) => (+x || 0).toLocaleString('de-DE', { maximumFractionDigits: max == null ? 2 : max, useGrouping: false });
 // Excel führt Text als Formel aus, der mit = + - @ beginnt; ein Hochkomma davor verhindert das.
@@ -75,13 +75,13 @@ const zelle = s => { let t = text(s); if (/^[=+\-@]/.test(t)) t = "'" + t; retur
 // Datei für den Lieferanten: ohne eigene Preise, die Preisspalte ist leer.
 export function anfrageCSV(a) {
   const z = [['Kürzel', 'Bezeichnung', 'Menge', 'Einheit', 'Preis netto je Einheit', 'Bemerkung'].map(zelle).join(';')];
-  for (const x of a.artikel) z.push([zelle(x.key), zelle(x.name), x.menge ? zahl(x.menge) : '', zelle(x.einheit), '', ''].join(';'));
+  for (const x of a.artikel) z.push([zelle(x.key), zelle(x.name), x.menge ? zahl(x.menge, 9) : '', zelle(x.einheit), '', ''].join(';'));
   return z.join('\r\n');
 }
 const tag = d => /^\d{4}-\d{2}-\d{2}$/.test(d || '') ? d.split('-').reverse().join('.') : '';
 export function anfrageText(a) {
   const z = ['Guten Tag,', '', 'bitte bieten Sie uns folgende Artikel und Leistungen an' + (text(a.ort) ? ', Lieferort ' + text(a.ort) : '') + ':', ''];
-  a.artikel.forEach((x, i) => z.push((i + 1) + '. ' + text(x.name) + (x.menge ? ': ca. ' + zahl(x.menge) + ' ' + x.einheit : (x.einheit ? ' (Preis je ' + x.einheit + ')' : ''))));
+  a.artikel.forEach((x, i) => z.push((i + 1) + '. ' + text(x.name) + (x.menge ? ': ca. ' + zahl(x.menge, 9) + ' ' + x.einheit : (x.einheit ? ' (Preis je ' + x.einheit + ')' : ''))));
   z.push('', 'Bitte nennen Sie den Nettopreis je Einheit, ob die Lieferung enthalten ist, und wie lange der Preis gilt.');
   if (tag(a.frist)) z.push('Wir brauchen Ihr Angebot bis zum ' + tag(a.frist) + '.');
   z.push('', 'Mit freundlichen Grüßen');
@@ -91,7 +91,7 @@ export function anfrageText(a) {
 // Preis aus einem Eingabefeld oder einer Datei: { preis, pruef } oder null, wenn es keine Zahl ist.
 // "1.250" kann 1250 oder 1,25 heißen: wird als 1250 gelesen und zum Prüfen markiert.
 export function preisLesen(s) {
-  let t = text(s).replace(/^'/, '').replace(/(€|EUR)/gi, '').replace(/\s/g, '');
+  let t = zahlText(s);
   let pruef = '';
   if (mehrdeutig(t)) { pruef = 'Punkt als Tausenderpunkt gelesen'; t = t.replace('.', ''); }
   const p = mengeLesen(t);
@@ -100,59 +100,57 @@ export function preisLesen(s) {
 }
 
 const norm = e => text(e).toLowerCase().replace(/²/g, '2').replace(/³/g, '3').replace(/\.$/, '');
-// Spalte mit dem Preis je Einheit. Gesamt- und Bruttopreise zählen nicht; -1, wenn es nicht eindeutig ist.
-function preisSpalte(kopf) {
-  const eigene = kopf.findIndex(t => /^preis netto je einheit$/i.test(t)); if (eigene >= 0) return eigene;
-  const l = kopf.map((t, i) => ({ t, i })).filter(x => /preis|^(ep|e-preis)\b/i.test(x.t) && !/gesamt|summe|total|brutto|betrag|position|zeile|^gp|liste|rabatt|alt/i.test(x.t));
-  return l.length === 1 ? l[0].i : -1;
-}
-// Antwort des Lieferanten (ausgefüllte Datei oder aus Excel kopiert) in die Anfrage eintragen.
+// Antwort des Lieferanten (ausgefüllte Datei oder mit Kopfzeile aus Excel kopiert) in die Anfrage eintragen.
+// Es wird nichts geraten: Die Spalten "Kürzel", "Einheit" und "Preis netto je Einheit" müssen je genau einmal
+// in der Kopfzeile stehen, sonst bleibt die Anfrage unverändert (kopfFehlt). Eingelesene Preise sind nie
+// angekreuzt. Preise, die eine neue Antwort nicht bestätigt, verlieren den Haken.
 // bisher: { Kürzel: bisheriger Preis }, um Gesamtpreise und falsche Einheiten zu erkennen.
-// Ist die Preisspalte unklar, bleibt die Anfrage unverändert.
+const KOPF = { key: /^(kürzel|kuerzel)$/i, einheit: /^einheit$/i, preis: /^preis netto je einheit$/i };
+function kopfzeile(c) {
+  const s = {};
+  for (const k in KOPF) {
+    const l = c.map((t, i) => (KOPF[k].test(text(t)) ? i : -1)).filter(i => i >= 0);
+    if (l.length !== 1) return null;
+    s[k] = l[0];
+  }
+  s.bem = c.findIndex(t => /^bemerkung$/i.test(text(t)));
+  return s;
+}
 export function antwortEinlesen(a, inhalt, bisher) {
-  const erg = { gelesen: 0, ohnePreis: 0, unbekannt: [], ungueltig: [], doppelt: [], abgewaehlt: [], spalteUnklar: false };
+  const erg = { gelesen: 0, ohnePreis: 0, unbekannt: [], ungueltig: [], doppelt: [], abgewaehlt: [], kopfFehlt: false };
+  const zeilen = felderLesen(String(inhalt || '').replace(/^\ufeff/, '')).filter(c => c.some(Boolean));
+  const s = zeilen.length ? kopfzeile(zeilen[0]) : null;
+  // Eine zweite Kopfzeile heißt: mehrere Tabellen, deren Spalten abweichen können
+  if (!s || zeilen.slice(1).some(c => c.some(t => KOPF.key.test(text(t)) || KOPF.preis.test(text(t))))) { erg.kopfFehlt = true; return erg; }
   const artikel = a.artikel.map(x => Object.assign({}, x)), hatte = new Map();
-  let s = { key: 0, einheit: 3, preis: 4, bem: 5 }, mitKopf = false;
   // Genau gleiches Kürzel zuerst; andere Schreibweise nur, wenn sie eindeutig ist ("sand" und "Sand" sind zwei Preise)
   const finde = k => {
     const g = artikel.find(x => x.key === k); if (g) return g;
     const l = artikel.filter(x => x.key.toLowerCase() === k.toLowerCase()); return l.length === 1 ? l[0] : null;
   };
-  // Ein früher eingetragener Preis, den diese Antwort nicht bestätigt, darf nicht angekreuzt bleiben
-  const zweifel = (x, grund) => { if (x.preis != null) { x.wahl = 0; erg.abgewaehlt.push(x.name); } x.pruef = grund; };
-  const unklar = () => { erg.gelesen = 0; erg.spalteUnklar = true; return erg; };
-  for (const c of felderLesen(String(inhalt || '').replace(/^\ufeff/, ''))) {
-    if (!c.some(Boolean)) continue;
-    const key = text(c[s.key]).replace(/^'/, ''), x = key ? finde(key) : null;
-    const k = c.findIndex(t => /^k(ü|ue)rzel$/i.test(t));
-    if (k >= 0 || (!x && c.some(t => /preis|^(ep|gp)\b/i.test(t)) && !c.some(t => /\d/.test(t)))) { // Kopfzeile
-      const p = k >= 0 ? preisSpalte(c) : -1;
-      if (p < 0) return unklar();
-      s = { key: k, preis: p, einheit: c.findIndex(t => /^(einheit|einh\.?|me)$/i.test(t)), bem: c.findIndex(t => /^bemerkung/i.test(t)) };
-      mitKopf = true; continue;
-    }
+  const zweifel = (x, grund) => { if (x.preis != null && x.wahl) erg.abgewaehlt.push(x.name); x.wahl = 0; x.pruef = grund; };
+  for (const c of zeilen.slice(1)) {
+    const key = text(c[s.key]).replace(/^'/, '');
     if (!key) continue;
+    const x = finde(key);
     if (!x) { erg.unbekannt.push(key); continue; }
-    if (!mitKopf && c.slice(6).some(Boolean)) return unklar(); // zusätzliche Spalten, aber keine Kopfzeile
-    const roh = text(c[s.preis]), r = roh ? preisLesen(roh) : null;
-    if (hatte.has(x)) { // die erste Zeile gilt, bei abweichendem Inhalt nur nach Prüfung
+    const roh = text(c[s.preis]), einh = text(c[s.einheit]), inh = roh + '|' + norm(einh), r = roh ? preisLesen(roh) : null;
+    if (hatte.has(x)) { // die erste Zeile gilt, bei abweichendem Inhalt mit Hinweis
       erg.doppelt.push(x.name);
-      if (hatte.get(x) !== roh) zweifel(x, 'mehrere Zeilen mit verschiedenen Preisen');
+      if (hatte.get(x) !== inh) zweifel(x, 'mehrere Zeilen mit verschiedenen Angaben');
       continue;
     }
-    hatte.set(x, roh);
+    hatte.set(x, inh);
     if (!roh) { erg.ohnePreis++; if (x.preis != null) zweifel(x, 'in der letzten Antwort ohne Preis'); continue; }
     if (!r) { erg.ungueltig.push(x.name); zweifel(x, 'Preis in der letzten Antwort nicht lesbar'); continue; }
-    const einh = s.einheit >= 0 ? text(c[s.einheit]) : '', alt = bisher && has(bisher, x.key) ? +bisher[x.key] : 0;
-    x.preis = r.preis; x.pruef = r.pruef;
-    if (einh && norm(einh) !== norm(x.einheit)) x.pruef = 'Einheit geändert: ' + einh + ' statt ' + (x.einheit || 'ohne Einheit');
-    else if (!x.pruef && !mitKopf && !einh && x.einheit) x.pruef = 'Zeile ohne Kopfzeile und ohne Einheit';
+    const alt = bisher && has(bisher, x.key) ? +bisher[x.key] : 0;
+    x.preis = r.preis; x.pruef = r.pruef; x.wahl = 0;
+    if (norm(einh) !== norm(x.einheit)) x.pruef = einh ? 'Einheit geändert: ' + einh + ' statt ' + (x.einheit || 'ohne Einheit') : 'Einheit fehlt in der Antwort';
     else if (!x.pruef && alt > 0 && (r.preis > 3 * alt || r.preis < alt / 3)) x.pruef = 'weicht stark vom bisherigen Preis ab, Gesamtpreis oder andere Einheit?';
     if (s.bem >= 0 && c[s.bem]) x.bem = text(c[s.bem]);
-    x.wahl = x.pruef ? 0 : 1; // Zweifelhaftes nie von selbst übernehmen
     erg.gelesen++;
   }
-  if (hatte.size) artikel.forEach(x => { if (!hatte.has(x) && x.preis != null && x.wahl) zweifel(x, 'in der letzten Antwort nicht enthalten'); });
+  artikel.forEach(x => { if (!hatte.has(x) && x.preis != null) zweifel(x, 'in der letzten Antwort nicht enthalten'); });
   a.artikel = artikel;
   return erg;
 }

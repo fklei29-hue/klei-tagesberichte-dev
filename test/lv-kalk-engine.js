@@ -38,7 +38,7 @@ function formel(v, name, op) {
   function prim() {
     const c = peek();
     if (c === '(') { i++; const x = expr(); if (peek() !== ')') throw new Error('Klammer nicht geschlossen'); i++; return x; }
-    if (c === '-') { i++; return op.mal(op.zahl(-1), prim()); }
+    if (c === '-') { i++; return op.minus(op.zahl(0), prim()); }
     if (c === '+') { i++; return prim(); }
     const rest = s.slice(i);
     // Deutsche Schreibweise mit Tausenderpunkten: nur, wenn sie eindeutig ist
@@ -67,7 +67,7 @@ function formel(v, name, op) {
     for (;;) {
       const c = peek();
       if (c === '+') { i++; x = op.plus(x, term()); }
-      else if (c === '-') { i++; x = op.plus(x, op.mal(op.zahl(-1), term())); }
+      else if (c === '-') { i++; x = op.minus(x, term()); }
       else return x;
     }
   }
@@ -77,7 +77,7 @@ function formel(v, name, op) {
 }
 const NULLTEILER = 'Division durch null';
 const RECHNEN = {
-  zahl: x => x, plus: (a, b) => a + b, mal: (a, b) => a * b,
+  zahl: x => x, plus: (a, b) => a + b, minus: (a, b) => a - b, mal: (a, b) => a * b,
   durch: (a, b) => { if (b === 0) throw new Error(NULLTEILER); return a / b; },
 };
 const wert = (vars, id) => { if (!vars || !has(vars, id)) throw new Error('Unbekannter Name: ' + id); return vars[id]; };
@@ -91,7 +91,7 @@ export function evalExpr(v, vars) {
 // Faktor, mit dem ein Name in die Formel eingeht: "2,2*(schotter+fracht)" -> 2,2 für schotter.
 // Gerechnet wird mit Paaren (fester Teil f, Faktor k). Fehler, wenn der Name nicht geradlinig eingeht.
 const LINEAR = {
-  zahl: x => ({ f: x, k: 0 }), plus: (a, b) => ({ f: a.f + b.f, k: a.k + b.k }),
+  zahl: x => ({ f: x, k: 0 }), plus: (a, b) => ({ f: a.f + b.f, k: a.k + b.k }), minus: (a, b) => ({ f: a.f - b.f, k: a.k - b.k }),
   mal: (a, b) => { if (a.k && b.k) throw new Error('nicht geradlinig'); return { f: a.f * b.f, k: a.f * b.k + a.k * b.f }; },
   durch: (a, b) => { if (b.k) throw new Error('nicht geradlinig'); if (b.f === 0) throw new Error(NULLTEILER); return { f: a.f / b.f, k: a.k / b.f }; },
 };
@@ -436,7 +436,9 @@ export function mengeLesen(text) {
 // Zeilen, deren Menge keine Zahl ist, werden nicht übernommen; ihre OZ stehen in der Eigenschaft "verworfen".
 // "punkt" nennt OZ mit Mengen wie 1.250: gelesen als 1,25, mit tausender = true als 1250.
 // "pruefen" nennt OZ, deren mehrzeiliger Text eine weitere Position enthalten könnte.
-export const mehrdeutig = s => /^[+-]?[1-9]\d{0,2}\.\d{3}$/.test(String(s).trim()); // 1.250: Tausenderpunkt oder Komma?
+// Zahl ohne Beiwerk: Leerzeichen, Hochkomma aus Excel, Währung und Prozentzeichen
+export const zahlText = s => String(s == null ? '' : s).replace(/\s|€|EUR|%/gi, '').replace(/^'/, '');
+export const mehrdeutig = s => /^[+-]?[1-9]\d{0,2}\.\d{3}$/.test(zahlText(s)); // 1.250: Tausenderpunkt oder Komma?
 export function importLV(text, tausender) {
   const out = [], verworfen = [], pruefen = [], punkt = [];
   for (const c of felderLesen(text)) {
@@ -444,7 +446,7 @@ export function importLV(text, tausender) {
     const oz = c[0].replace(/\.$/, '');
     if (!c[2]) continue; // Titelzeile ohne Menge
     if (c.pruefen) pruefen.push(oz);
-    const unklar = mehrdeutig(c[2]), menge = mengeLesen(unklar && tausender ? c[2].replace('.', '') : c[2]);
+    const unklar = mehrdeutig(c[2]), menge = mengeLesen(unklar && tausender ? zahlText(c[2]).replace('.', '') : c[2]);
     if (!isFinite(menge)) { verworfen.push(oz); continue; }
     if (unklar) punkt.push(oz);
     out.push({ oz, kurz: c[1], menge, einheit: c[3] || '', titel: titelVon({ oz }), kol: '', tl: 0, haupt: 0, verl: 0, bet: 0, sonst: 0, nu: 0, aktiv: 1, bem: '' });

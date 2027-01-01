@@ -28,7 +28,7 @@
 //   Event 'lv-kalkulation-change'           detail = Ergebnisobjekt
 // =============================================================================
 
-import { calculate, erklaerePosition, toCSV, importLV, mehrdeutig, leeresProjekt, exprNames, ozCompare, SCHEMA } from './lv-kalk-engine.js';
+import { calculate, erklaerePosition, toCSV, importLV, mehrdeutig, zahlText, leeresProjekt, exprNames, ozCompare, SCHEMA } from './lv-kalk-engine.js';
 import { BETON, bedarf, anfragen, neueAnfrage, anfrageCSV, anfrageText, preisLesen, antwortEinlesen, bestesAnderes, preiseUebernehmen } from './lv-kalk-einkauf.js';
 import { DEMO_PROJEKT } from './lv-kalk-demo.js';
 
@@ -170,7 +170,7 @@ class KleiAppLvKalkulation extends HTMLElement {
   setAppStand(obj) { if (!this.isConnected) return; if (obj) this.p.app = obj; else delete this.p.app; this._sichern(); }
   sichernJetzt() { this.uebernehmen(); this._flush(); }
   offeneAntwort() { return !!this._liest || !!String(this.antwort || '').trim(); }
-  antwortStand() { return (this._liest ? '1' : '0') + this.antwort; }
+  antwortStand() { return (this._liest ? '1' : '0') + '|' + (this._leseNr || 0) + '|' + this.antwort; }
   ungesichert() { return !!this._dirty; }
   uebernehmen() {
     const t = this.shadowRoot.activeElement;
@@ -275,10 +275,10 @@ class KleiAppLvKalkulation extends HTMLElement {
     let v = t.value;
     t._uebernommen = v;
     // 1.250 kann 1250 oder 1,25 heißen: in allen Zahlenfeldern gleich behandeln, nicht raten
-    const kern = String(v).replace(/^=/, '').replace(/[%€\s]|EUR/gi, '');
+    const kern = zahlText(String(v).trim().replace(/^'?\s*=/, ''));
     if (d.typ !== 'txt' && d.typ !== 'chk' && mehrdeutig(kern)) { this.msg = this._punktText(kern.replace(/^[+-]/, '')); return; }
     if (d.typ === 'num' || d.typ === 'pct') {
-      const l = String(v).trim() === '' ? { preis: 0 } : preisLesen(d.typ === 'pct' ? String(v).replace('%', '') : v);
+      const l = String(v).trim() === '' ? { preis: 0 } : preisLesen(v);
       if (!l) { this.msg = '"' + v + '" ist keine Zahl. Der bisherige Wert bleibt.'; return; }
       v = d.typ === 'pct' ? l.preis / 100 : l.preis;
     }
@@ -398,7 +398,8 @@ class KleiAppLvKalkulation extends HTMLElement {
     else if (!A) return true;
     else if (a === 'ekcsv') { this._download('\ufeff' + anfrageCSV(A), 'Preisanfrage_' + ((A.lieferant || '').replace(/[^\wäöüÄÖÜß-]+/g, '_') || A.id) + '.csv', 'text/csv'); return false; }
     else if (a === 'ektext') { this._kopieren(anfrageText(A)); return false; }
-    else if (a === 'eklesen') { this._antwort(A, this.antwort); return true; }
+    else if (a === 'eklesen') { if (this._antwort(A, this.antwort)) this.antwort = ''; return true; }
+    else if (a === 'ekalle') { A.artikel.forEach(x => { if (x.preis != null && !x.pruef) x.wahl = 1; }); this._sichern(); }
     else if (a === 'ekdatei') { this.shadowRoot.querySelector('[data-antwortdatei]').click(); return false; }
     else if (a === 'ekdel') {
       if (!confirm('Anfrage "' + (A.lieferant || 'ohne Lieferant') + '" mit den eingetragenen Angebotspreisen löschen? Schon übernommene Preise bleiben.')) return false;
@@ -418,24 +419,27 @@ class KleiAppLvKalkulation extends HTMLElement {
   _bisher() { const B = {}; this.p.preise.forEach(x => { B[x.key] = +x.preis || 0; }); B[BETON] = +this.r.annahmen.beton || 0; return B; }
   _probe(A) { const q = JSON.parse(JSON.stringify(this.p)); preiseUebernehmen(q, A, heute()); return calculate(q); }
   _antwort(A, t) {
-    if (!String(t || '').trim()) { this.msg = 'Bitte zuerst die Antwort einfügen.'; return; }
+    if (!String(t || '').trim()) { this.msg = 'Bitte zuerst die Antwort einfügen.'; return false; }
     const e = antwortEinlesen(A, t, this._bisher());
-    if (e.spalteUnklar) { this.msg = 'Nichts eingelesen: Die Spalte mit dem Nettopreis je Einheit ist nicht eindeutig. Bitte nur eine Preisspalte "Preis netto je Einheit" stehen lassen.'; return; }
+    if (e.kopfFehlt) { this.msg = 'Nichts eingelesen. Die erste Zeile muss die Überschriften der Anfragedatei enthalten: "Kürzel", "Einheit" und "Preis netto je Einheit", jede genau einmal. Bitte die Kopfzeile mitkopieren oder die Preise unten eintippen.'; return false; }
     const teil = (l, s) => l.length ? ' ' + s + l.slice(0, 6).join(', ') + (l.length > 6 ? ' ...' : '') + '.' : '';
-    this.msg = e.gelesen + ' Preis(e) eingelesen, noch nicht übernommen.' + (e.ohnePreis ? ' ' + e.ohnePreis + ' Zeile(n) ohne Preis.' : '') +
+    this.msg = e.gelesen + ' Preis(e) eingelesen, noch nicht übernommen. Bitte prüfen und ankreuzen.' + (e.ohnePreis ? ' ' + e.ohnePreis + ' Zeile(n) ohne Preis.' : '') +
       teil(e.ungueltig, 'Preis nicht lesbar bei: ') + teil(e.abgewaehlt, 'Früherer Preis nicht bestätigt, Haken entfernt: ') + teil(e.doppelt, 'Doppelte Zeile, die erste gilt: ') + teil(e.unbekannt, 'Nicht in dieser Anfrage: ') +
-      (e.gelesen ? '' : ' Erwartet werden die Spalten der Anfragedatei, das Kürzel steht in der ersten Spalte.');
-    if (e.gelesen) this.antwort = '';
+      '';
     this._sichern();
+    return e.gelesen > 0;
   }
   _antwortDatei(inp) {
     const f = inp.files && inp.files[0], A = this._anfrage(); if (!f || !A) return;
     inp.value = '';
-    if (/\.(xlsx?|ods|pdf)$/i.test(f.name)) { this.msg = 'Diese Datei kann hier nicht gelesen werden. Excel: Zeilen markieren, kopieren und unten einfügen. PDF: Preise von Hand eintragen.'; this.render(); return; }
+    if (/\.(xlsx?|ods|pdf)$/i.test(f.name)) { this.msg = 'Diese Datei kann hier nicht gelesen werden. Excel: Tabelle mit Kopfzeile markieren, kopieren und einfügen. PDF: Preise von Hand eintragen.'; this.render(); return; }
     const rd = new FileReader(), stand = this.stand;
+    // Nur die zuletzt gewählte Datei zählt, egal welche zuerst fertig gelesen ist
+    const nr = this._leseNr = (this._leseNr || 0) + 1;
     this._liest = true;
-    rd.onerror = () => { this._liest = false; this.msg = 'Datei konnte nicht gelesen werden.'; this.render(); };
+    rd.onerror = () => { if (nr !== this._leseNr) return; this._liest = false; this.msg = 'Datei konnte nicht gelesen werden.'; this.render(); };
     rd.onload = () => {
+      if (nr !== this._leseNr) return;
       this._liest = false;
       if (stand !== this.stand || this._anfrage() !== A) return; // inzwischen anderes Projekt oder andere Anfrage offen
       // Excel speichert CSV je nach Auswahl als UTF-8 oder als Windows-1252
@@ -476,8 +480,8 @@ class KleiAppLvKalkulation extends HTMLElement {
       '<div class="btns"><button class="btn" data-act="ektext">Text für E-Mail kopieren</button><button class="btn ghost" data-act="ekcsv">Datei für Excel</button></div>' +
       '<div class="note">Text und Datei enthalten keine eigenen Preise und nicht den Projektnamen. Die App verschickt nichts.</div>' +
       '<details style="margin-top:8px"><summary>Anfragetext ansehen</summary><div class="lang">' + esc(anfrageText(A)) + '</div></details></div>' +
-      '<div class="card"><h3>2. Antwort eintragen</h3><div class="note" style="padding:0 0 6px">Preise unten eintippen, die ausgefüllte CSV-Datei laden oder die Zeilen aus Excel kopieren und hier einfügen.</div>' +
-      '<textarea data-antwort placeholder="Zeilen aus der ausgefüllten Anfragedatei" style="min-height:70px">' + esc(this.antwort) + '</textarea>' +
+      '<div class="card"><h3>2. Antwort eintragen</h3><div class="note" style="padding:0 0 6px">Preise unten eintippen, die ausgefüllte CSV-Datei laden oder die Tabelle mit der Kopfzeile aus Excel kopieren und hier einfügen.</div>' +
+      '<textarea data-antwort placeholder="Ausgefüllte Anfragedatei mit Kopfzeile" style="min-height:70px">' + esc(this.antwort) + '</textarea>' +
       '<div class="btns"><button class="btn ghost" data-act="eklesen">Eingefügte Preise lesen</button><button class="btn ghost" data-act="ekdatei">CSV-Datei laden</button></div>' +
       '<div class="f2">' + this._f('Angebot gültig bis', P + 'gueltigBis', 'txt', 'type="date"') + '</div></div>' +
       '<div class="card"><h3>3. Prüfen und übernehmen</h3>' + A.artikel.map((x, j) => {
@@ -491,7 +495,7 @@ class KleiAppLvKalkulation extends HTMLElement {
         return '<div class="row ra">' + this._chk(Q + 'wahl', x.wahl) + '<div class="nm">' + esc(x.name) + '<small>' + info.join(' · ') + '</small></div><div class="v">' + (da ? n(B[x.key]) + ' €' : '–') + '<br><span class="psub">bisher' + (d ? ', ' + (d > 0 ? '+' : '') + pct(d) : '') + '</span></div>' + this._in(Q + 'preis', 'preis', 'placeholder="€/' + esc(x.einheit) + '" title="Angebotspreis netto"') + '</div>';
       }).join('') +
       (neu == null ? '' : '<div class="kv s" style="margin-top:8px"><span>Angebotssumme netto mit den angekreuzten Preisen<small>bisher ' + eur(alt) + '</small></span><b>' + eur(neu) + ' (' + (neu - alt >= 0 ? '+' : '') + eur0(neu - alt) + ')</b></div>') +
-      '<div class="btns"><button class="btn" data-act="ekueb">Angekreuzte Preise übernehmen</button><button class="btn warn" data-act="ekdel">Anfrage löschen</button></div></div>';
+      '<div class="btns"><button class="btn ghost" data-act="ekalle">Alle Preise ohne Hinweis ankreuzen</button><button class="btn" data-act="ekueb">Angekreuzte Preise übernehmen</button><button class="btn warn" data-act="ekdel">Anfrage löschen</button></div></div>';
   }
   _datei(inp) {
     const f = inp.files && inp.files[0]; if (!f) return;
