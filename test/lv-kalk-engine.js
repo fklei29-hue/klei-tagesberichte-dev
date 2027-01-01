@@ -436,8 +436,8 @@ export function mengeLesen(text) {
 // Zeilen, deren Menge keine Zahl ist, werden nicht übernommen; ihre OZ stehen in der Eigenschaft "verworfen".
 // "punkt" nennt OZ mit Mengen wie 1.250: gelesen als 1,25, mit tausender = true als 1250.
 // "pruefen" nennt OZ, deren mehrzeiliger Text eine weitere Position enthalten könnte.
-// Zahl ohne Beiwerk: Leerzeichen, Hochkomma aus Excel, Währung und Prozentzeichen
-export const zahlText = s => String(s == null ? '' : s).replace(/\s|€|EUR|%/gi, '').replace(/^'/, '');
+// Zahl ohne Beiwerk: Leerzeichen, Hochkomma aus Excel, Währung. Ein Prozentzeichen bleibt stehen, 15% ist kein Preis
+export const zahlText = s => String(s == null ? '' : s).replace(/\s|€|EUR/gi, '').replace(/^'/, '');
 export const mehrdeutig = s => /^[+-]?[1-9]\d{0,2}\.\d{3}$/.test(zahlText(s)); // 1.250: Tausenderpunkt oder Komma?
 export function importLV(text, tausender) {
   const out = [], verworfen = [], pruefen = [], punkt = [];
@@ -446,7 +446,7 @@ export function importLV(text, tausender) {
     const oz = c[0].replace(/\.$/, '');
     if (!c[2]) continue; // Titelzeile ohne Menge
     if (c.pruefen) pruefen.push(oz);
-    const unklar = mehrdeutig(c[2]), menge = mengeLesen(unklar && tausender ? zahlText(c[2]).replace('.', '') : c[2]);
+    const unklar = mehrdeutig(c[2]), menge = mengeLesen(unklar && tausender ? zahlText(c[2]).replace('.', '') : c[2].trim().replace(/^'/, ''));
     if (!isFinite(menge)) { verworfen.push(oz); continue; }
     if (unklar) punkt.push(oz);
     out.push({ oz, kurz: c[1], menge, einheit: c[3] || '', titel: titelVon({ oz }), kol: '', tl: 0, haupt: 0, verl: 0, bet: 0, sonst: 0, nu: 0, aktiv: 1, bem: '' });

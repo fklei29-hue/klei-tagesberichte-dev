@@ -275,10 +275,10 @@ class KleiAppLvKalkulation extends HTMLElement {
     let v = t.value;
     t._uebernommen = v;
     // 1.250 kann 1250 oder 1,25 heißen: in allen Zahlenfeldern gleich behandeln, nicht raten
-    const kern = zahlText(String(v).trim().replace(/^'?\s*=/, ''));
+    const kern = zahlText(String(v).trim().replace(/^'?\s*=/, '')).replace('%', '');
     if (d.typ !== 'txt' && d.typ !== 'chk' && mehrdeutig(kern)) { this.msg = this._punktText(kern.replace(/^[+-]/, '')); return; }
     if (d.typ === 'num' || d.typ === 'pct') {
-      const l = String(v).trim() === '' ? { preis: 0 } : preisLesen(v);
+      const l = String(v).trim() === '' ? { preis: 0 } : preisLesen(d.typ === 'pct' ? String(v).replace('%', '') : v);
       if (!l) { this.msg = '"' + v + '" ist keine Zahl. Der bisherige Wert bleibt.'; return; }
       v = d.typ === 'pct' ? l.preis / 100 : l.preis;
     }
@@ -398,7 +398,10 @@ class KleiAppLvKalkulation extends HTMLElement {
     else if (!A) return true;
     else if (a === 'ekcsv') { this._download('\ufeff' + anfrageCSV(A), 'Preisanfrage_' + ((A.lieferant || '').replace(/[^\wäöüÄÖÜß-]+/g, '_') || A.id) + '.csv', 'text/csv'); return false; }
     else if (a === 'ektext') { this._kopieren(anfrageText(A)); return false; }
-    else if (a === 'eklesen') { if (this._antwort(A, this.antwort)) this.antwort = ''; return true; }
+    else if (a === 'eklesen') {
+      if (this._antwort(A, this.antwort)) { this.antwort = ''; this._leseNr = (this._leseNr || 0) + 1; this._liest = false; } // eine noch laufende Datei zählt nicht mehr
+      return true;
+    }
     else if (a === 'ekalle') { A.artikel.forEach(x => { if (x.preis != null && !x.pruef) x.wahl = 1; }); this._sichern(); }
     else if (a === 'ekdatei') { this.shadowRoot.querySelector('[data-antwortdatei]').click(); return false; }
     else if (a === 'ekdel') {
@@ -433,7 +436,7 @@ class KleiAppLvKalkulation extends HTMLElement {
     const f = inp.files && inp.files[0], A = this._anfrage(); if (!f || !A) return;
     inp.value = '';
     if (/\.(xlsx?|ods|pdf)$/i.test(f.name)) { this.msg = 'Diese Datei kann hier nicht gelesen werden. Excel: Tabelle mit Kopfzeile markieren, kopieren und einfügen. PDF: Preise von Hand eintragen.'; this.render(); return; }
-    const rd = new FileReader(), stand = this.stand;
+    const rd = new FileReader(), stand = this.stand, vorher = JSON.stringify(A.artikel);
     // Nur die zuletzt gewählte Datei zählt, egal welche zuerst fertig gelesen ist
     const nr = this._leseNr = (this._leseNr || 0) + 1;
     this._liest = true;
@@ -442,6 +445,7 @@ class KleiAppLvKalkulation extends HTMLElement {
       if (nr !== this._leseNr) return;
       this._liest = false;
       if (stand !== this.stand || this._anfrage() !== A) return; // inzwischen anderes Projekt oder andere Anfrage offen
+      if (vorher !== JSON.stringify(A.artikel)) { this.msg = 'Datei nicht eingelesen, weil die Preise inzwischen geändert wurden. Bitte die Datei noch einmal laden.'; this.render(); return; }
       // Excel speichert CSV je nach Auswahl als UTF-8 oder als Windows-1252
       let t; try { t = new TextDecoder('utf-8', { fatal: true }).decode(rd.result); } catch (e) { t = new TextDecoder('windows-1252').decode(rd.result); }
       this._antwort(A, t); this._calc(); this.render();
