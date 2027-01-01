@@ -169,14 +169,14 @@ function lvkLaden(panelId){
     var id=idSicher(s.value);
     if(!id){toast('Bitte zuerst eine gespeicherte Kalkulation waehlen','err');return;}
     if((lvkUngespeichert(el)||el.offeneAntwort())&&!confirm('Die geoeffnete Kalkulation "'+el.getProjekt().meta.name+'" hat Aenderungen, die nicht in der App gespeichert sind. Trotzdem ersetzen?'))return;
-    var vorher=lvkPruef(lvkInhalt(el)),stand=el.stand,antwort=el.antwort;
+    var vorher=lvkPruef(lvkInhalt(el)),stand=el.stand,antwort=el.antwortStand();
     var r=await sb.from('br_kalkulationen').select('id,name,parameter,updated_at').eq('id',id).maybeSingle();
     if(r.error)throw r.error;
     if(!r.data||!r.data.parameter||!Array.isArray(r.data.parameter.positionen))throw new Error('Kalkulation nicht gefunden oder leer');
     if(!el.isConnected)return;
     el.uebernehmen();
     // Waehrend des Ladens weitergearbeitet: nicht ersetzen, die Rueckfrage galt dem Stand davor
-    if(el.stand!==stand||el.antwort!==antwort||lvkPruef(lvkInhalt(el))!==vorher){toast('Nicht geoeffnet: Die Kalkulation wurde waehrend des Ladens geaendert. Bitte noch einmal oeffnen.','err');return;}
+    if(el.stand!==stand||el.antwortStand()!==antwort||lvkPruef(lvkInhalt(el))!==vorher){toast('Nicht geoeffnet: Die Kalkulation wurde waehrend des Ladens geaendert. Bitte noch einmal oeffnen.','err');return;}
     el.setProjekt(r.data.parameter);
     el.setAppStand({id:r.data.id,stand:r.data.updated_at,pruef:lvkPruef(lvkInhalt(el))});
     lvkStatus(panelId);

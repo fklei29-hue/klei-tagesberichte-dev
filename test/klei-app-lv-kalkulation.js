@@ -23,11 +23,12 @@
 //   el.uebernehmen()                        noch nicht bestätigte Eingabe im aktiven Feld übernehmen
 //   el.ungesichert()                        true = Stand liegt nur im Arbeitsspeicher (Speicher voll oder anderer Tab)
 //   el.offeneAntwort()                      true = eingefügte Lieferantenantwort ist noch nicht eingelesen
+//   el.antwortStand()                       Vergleichswert dazu: ändert sich mit Text und laufendem Dateilesen
 //   el.stand                                Zähler, steigt mit jedem Austausch des ganzen Projekts
 //   Event 'lv-kalkulation-change'           detail = Ergebnisobjekt
 // =============================================================================
 
-import { calculate, erklaerePosition, toCSV, importLV, leeresProjekt, exprNames, ozCompare, SCHEMA } from './lv-kalk-engine.js';
+import { calculate, erklaerePosition, toCSV, importLV, mehrdeutig, leeresProjekt, exprNames, ozCompare, SCHEMA } from './lv-kalk-engine.js';
 import { BETON, bedarf, anfragen, neueAnfrage, anfrageCSV, anfrageText, preisLesen, antwortEinlesen, bestesAnderes, preiseUebernehmen } from './lv-kalk-einkauf.js';
 import { DEMO_PROJEKT } from './lv-kalk-demo.js';
 
@@ -168,7 +169,8 @@ class KleiAppLvKalkulation extends HTMLElement {
   }
   setAppStand(obj) { if (!this.isConnected) return; if (obj) this.p.app = obj; else delete this.p.app; this._sichern(); }
   sichernJetzt() { this.uebernehmen(); this._flush(); }
-  offeneAntwort() { return !!String(this.antwort || '').trim(); }
+  offeneAntwort() { return !!this._liest || !!String(this.antwort || '').trim(); }
+  antwortStand() { return (this._liest ? '1' : '0') + this.antwort; }
   ungesichert() { return !!this._dirty; }
   uebernehmen() {
     const t = this.shadowRoot.activeElement;
@@ -272,10 +274,12 @@ class KleiAppLvKalkulation extends HTMLElement {
     const d = t.dataset;
     let v = t.value;
     t._uebernommen = v;
+    // 1.250 kann 1250 oder 1,25 heißen: in allen Zahlenfeldern gleich behandeln, nicht raten
+    const kern = String(v).replace(/^=/, '').replace(/[%€\s]|EUR/gi, '');
+    if (d.typ !== 'txt' && d.typ !== 'chk' && mehrdeutig(kern)) { this.msg = this._punktText(kern.replace(/^[+-]/, '')); return; }
     if (d.typ === 'num' || d.typ === 'pct') {
       const l = String(v).trim() === '' ? { preis: 0 } : preisLesen(d.typ === 'pct' ? String(v).replace('%', '') : v);
       if (!l) { this.msg = '"' + v + '" ist keine Zahl. Der bisherige Wert bleibt.'; return; }
-      if (/Tausenderpunkt/.test(l.pruef || '')) this.msg = '"' + String(v).trim() + '" wurde als ' + n(l.preis, 0) + ' gelesen. Für Nachkommastellen bitte ein Komma verwenden.';
       v = d.typ === 'pct' ? l.preis / 100 : l.preis;
     }
     else if (d.typ === 'preis') {
@@ -285,16 +289,15 @@ class KleiAppLvKalkulation extends HTMLElement {
     }
     else if (d.typ === 'chk') v = t.checked ? 1 : 0;
     else if (d.typ === 'expr') { const s = String(v).trim().replace(/^=/, ''); const l = reineZahl(s) ? preisLesen(s) : null;
-      if (l && /Tausenderpunkt/.test(l.pruef)) this.msg = '"' + s + '" wurde als ' + n(l.preis, 0) + ' gelesen. Für Nachkommastellen bitte ein Komma verwenden.';
-      // In einer Formel gilt 1.250 als 1,25. Gemeint ist oft 1250, deshalb nicht raten.
       const u = l ? null : /(?:^|[^\w.,])([1-9]\d{0,2}\.\d{3})(?![\d.,])/.exec(s);
-      if (u) { this.msg = '"' + u[1] + '" ist in einer Formel nicht eindeutig. Bitte ohne Punkt (' + u[1].replace('.', '') + ') oder mit Komma (' + u[1].replace('.', ',') + ') schreiben. Der bisherige Wert bleibt.'; return; }
+      if (u) { this.msg = this._punktText(u[1]); return; }
       v = s === '' ? 0 : (l ? l.preis : '=' + s);
     }
     this._herkunft(d.path, v);
     this._set(d.path, v);
     this._calc(); this._sichern();
   }
+  _punktText(z) { return '"' + z + '" ist nicht eindeutig. Bitte ohne Punkt (' + z.replace('.', '') + ') oder mit Komma (' + z.replace('.', ',') + ') schreiben. Der bisherige Wert bleibt.'; }
   // Von Hand geänderte Preise nicht mehr dem alten Angebot zuschreiben
   _herkunft(pfad, v) {
     const m = /^preise\.(\d+)\.preis$/.exec(pfad), vorher = q => 'von Hand eingetragen' + (q ? ', vorher ' + String(q).replace(/^von Hand eingetragen(, vorher )?/, '') : '').replace(/, vorher $/, '');
@@ -344,11 +347,15 @@ class KleiAppLvKalkulation extends HTMLElement {
     else if (a === 'demo') { if (!confirm('Beispielprojekt laden? Das aktuelle Projekt im Browser wird ersetzt - vorher als Datei sichern.')) return; this.setProjekt(JSON.parse(JSON.stringify(DEMO_PROJEKT))); this.verwerfen(); return; }
     else if (a === 'neu') { if (!confirm('Leeres Projekt anlegen? Das aktuelle Projekt im Browser wird ersetzt - vorher als Datei sichern.')) return; this.setProjekt(leeresProjekt()); return; }
     else if (a === 'lv') {
-      const neu = importLV(this.shadowRoot.querySelector('[data-lvtext]').value);
+      const lvt = this.shadowRoot.querySelector('[data-lvtext]').value;
+      let neu = importLV(lvt);
+      if (neu.punkt.length) {
+        if (!confirm(neu.punkt.length + ' Menge(n) sind nicht eindeutig, weil 1.250 auch 1,25 heißen kann: ' + neu.punkt.slice(0, 8).join(', ') + (neu.punkt.length > 8 ? ' ...' : '') + '\n\nOK = Tausenderpunkt, also 1250\nAbbrechen = nichts übernehmen und die Mengen zuerst mit Komma schreiben')) { this.msg = 'Nichts übernommen. Der eingefügte Text steht noch da.'; this.render(); return; }
+        neu = importLV(lvt, true);
+      }
       if (!neu.length) { this.msg = 'Keine LV-Zeilen erkannt. Erwartet wird je Zeile: OZ; Kurztext; Menge; Einheit.'; }
       else { this.lvText = ''; const c = this.addPositionen(neu); this.msg = c + ' Position(en) übernommen, ' + (neu.length - c) + ' waren schon vorhanden.'; }
       if (neu.pruefen.length) this.msg += ' Bitte prüfen: Im Text von ' + neu.pruefen.slice(0, 10).join(', ') + ' steht eine Zeile, die wie eine eigene Position aussieht. Fehlt dort ein Anführungszeichen?';
-      if (neu.punkt.length) this.msg += ' Bitte Mengen prüfen, der Punkt wurde als Komma gelesen (1.250 = 1,25): ' + neu.punkt.slice(0, 10).join(', ') + (neu.punkt.length > 10 ? ' ...' : '') + '.';
       if (neu.verworfen.length) this.msg += ' ' + neu.verworfen.length + ' Zeile(n) nicht übernommen, weil die Menge keine Zahl ist: ' + neu.verworfen.slice(0, 10).join(', ') + (neu.verworfen.length > 10 ? ' ...' : '');
     }
     else if (a === 'add') {
@@ -408,10 +415,11 @@ class KleiAppLvKalkulation extends HTMLElement {
     }
     return true;
   }
+  _bisher() { const B = {}; this.p.preise.forEach(x => { B[x.key] = +x.preis || 0; }); B[BETON] = +this.r.annahmen.beton || 0; return B; }
   _probe(A) { const q = JSON.parse(JSON.stringify(this.p)); preiseUebernehmen(q, A, heute()); return calculate(q); }
   _antwort(A, t) {
     if (!String(t || '').trim()) { this.msg = 'Bitte zuerst die Antwort einfügen.'; return; }
-    const e = antwortEinlesen(A, t);
+    const e = antwortEinlesen(A, t, this._bisher());
     if (e.spalteUnklar) { this.msg = 'Nichts eingelesen: Die Spalte mit dem Nettopreis je Einheit ist nicht eindeutig. Bitte nur eine Preisspalte "Preis netto je Einheit" stehen lassen.'; return; }
     const teil = (l, s) => l.length ? ' ' + s + l.slice(0, 6).join(', ') + (l.length > 6 ? ' ...' : '') + '.' : '';
     this.msg = e.gelesen + ' Preis(e) eingelesen, noch nicht übernommen.' + (e.ohnePreis ? ' ' + e.ohnePreis + ' Zeile(n) ohne Preis.' : '') +
@@ -425,8 +433,10 @@ class KleiAppLvKalkulation extends HTMLElement {
     inp.value = '';
     if (/\.(xlsx?|ods|pdf)$/i.test(f.name)) { this.msg = 'Diese Datei kann hier nicht gelesen werden. Excel: Zeilen markieren, kopieren und unten einfügen. PDF: Preise von Hand eintragen.'; this.render(); return; }
     const rd = new FileReader(), stand = this.stand;
-    rd.onerror = () => { this.msg = 'Datei konnte nicht gelesen werden.'; this.render(); };
+    this._liest = true;
+    rd.onerror = () => { this._liest = false; this.msg = 'Datei konnte nicht gelesen werden.'; this.render(); };
     rd.onload = () => {
+      this._liest = false;
       if (stand !== this.stand || this._anfrage() !== A) return; // inzwischen anderes Projekt oder andere Anfrage offen
       // Excel speichert CSV je nach Auswahl als UTF-8 oder als Windows-1252
       let t; try { t = new TextDecoder('utf-8', { fatal: true }).decode(rd.result); } catch (e) { t = new TextDecoder('windows-1252').decode(rd.result); }
@@ -459,8 +469,7 @@ class KleiAppLvKalkulation extends HTMLElement {
       '<div class="btns"><button class="btn" data-act="ekneu">Anfrage anlegen</button></div><div class="note" id="wahlzahl">' + this._wahlText() + '</div></div>';
   }
   _anfBlatt(A) {
-    const i = this.p.anfragen.indexOf(A), P = 'anfragen.' + i + '.', B = {};
-    this.p.preise.forEach(x => { B[x.key] = +x.preis || 0; }); B[BETON] = +this.r.annahmen.beton || 0;
+    const i = this.p.anfragen.indexOf(A), P = 'anfragen.' + i + '.', B = this._bisher();
     const neu = A.artikel.some(x => x.wahl && x.preis != null) ? this._probe(A).schluss.summeGP : null, alt = this.r.schluss.summeGP;
     return '<div class="btns" style="margin:0 0 10px"><button class="btn ghost" data-act="ekzu">← Einkauf</button></div>' +
       '<div class="card"><h3>1. Anfrage verschicken</h3><div class="f2">' + this._f('Lieferant', P + 'lieferant', 'txt') + this._f('Lieferort (steht in der Anfrage)', P + 'ort', 'txt') + this._f('Angebot erbeten bis', P + 'frist', 'txt', 'type="date"') + '</div>' +

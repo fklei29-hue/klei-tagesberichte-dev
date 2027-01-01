@@ -6,7 +6,7 @@
 //   artikel: [{ key, name, einheit, menge, preis, bem, wahl, pruef }] }]
 // preis ist null, solange kein Angebot eingetragen ist. Was an den Lieferanten geht (Datei und Text),
 // enthält nie eigene Preise, Zuschläge oder den Namen des Projekts.
-import { evalExpr, exprNames, felderLesen, mengeLesen } from './lv-kalk-engine.js';
+import { exprNames, faktorVon, felderLesen, mehrdeutig, mengeLesen } from './lv-kalk-engine.js';
 
 export const BETON = '#beton'; // Betonpreis steht in den Annahmen, nicht in der Preisliste
 const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
@@ -17,14 +17,8 @@ export function einheitKurz(e) { return text(e).replace(/^(EUR|€)\s*\/\s*/i, '
 // Wie viel von einem Preis steckt in einer Formel? "2,2*(schotter+fracht)" -> 2,2 für schotter.
 // null, wenn die Formel nicht geradlinig vom Preis abhängt: dann lässt sich keine Menge ableiten.
 export function mengeJeEinheit(formel, key, vars) {
-  const v = Object.assign(Object.create(null), vars), f = x => { v[key] = x; return evalExpr(formel, v); };
-  try {
-    // Steigung über einen großen Abstand, damit ein großer Festbetrag sie nicht verdeckt; überall muss sie gleich sein
-    const W = 1e6, a = f(1), b = f(2), c = f(W), d = f(2 * W), q = (d - c) / W;
-    const genau = x => 1e-9 * Math.abs(q) + 1e-14 * x;
-    if (Math.abs(b - a - q) > genau(Math.abs(a) + Math.abs(b)) || Math.abs(c - a - q * (W - 1)) > W * genau((Math.abs(a) + Math.abs(c)) / W)) return null;
-    return Math.round(q * 1e9) / 1e9;
-  } catch (e) { return null; } // Formelfehler zeigt die Kalkulation schon an der Position
+  try { return faktorVon(formel, key, vars); }
+  catch (e) { return null; } // Formelfehler zeigt die Kalkulation schon an der Position
 }
 
 // Bedarf je Preis über alle angebotenen Positionen, Verschnitt eingerechnet, teuerste zuerst.
@@ -99,7 +93,7 @@ export function anfrageText(a) {
 export function preisLesen(s) {
   let t = text(s).replace(/^'/, '').replace(/(€|EUR)/gi, '').replace(/\s/g, '');
   let pruef = '';
-  if (/^[+-]?[1-9]\d{0,2}\.\d{3}$/.test(t)) { pruef = 'Punkt als Tausenderpunkt gelesen'; t = t.replace('.', ''); }
+  if (mehrdeutig(t)) { pruef = 'Punkt als Tausenderpunkt gelesen'; t = t.replace('.', ''); }
   const p = mengeLesen(t);
   if (!isFinite(p)) return null;
   return { preis: p, pruef: p <= 0 ? 'Preis ist null oder negativ' : pruef };
@@ -108,35 +102,38 @@ export function preisLesen(s) {
 const norm = e => text(e).toLowerCase().replace(/²/g, '2').replace(/³/g, '3').replace(/\.$/, '');
 // Spalte mit dem Preis je Einheit. Gesamt- und Bruttopreise zählen nicht; -1, wenn es nicht eindeutig ist.
 function preisSpalte(kopf) {
-  const l = kopf.map((t, i) => ({ t, i })).filter(x => /preis|^ep$/i.test(x.t) && !/gesamt|summe|total|brutto|^gp/i.test(x.t));
-  const je = l.filter(x => /einheit|^ep$|(je|pro)\s/i.test(x.t)), w = je.length ? je : l;
-  return w.length === 1 ? w[0].i : -1;
+  const eigene = kopf.findIndex(t => /^preis netto je einheit$/i.test(t)); if (eigene >= 0) return eigene;
+  const l = kopf.map((t, i) => ({ t, i })).filter(x => /preis|^(ep|e-preis)\b/i.test(x.t) && !/gesamt|summe|total|brutto|betrag|position|zeile|^gp|liste|rabatt|alt/i.test(x.t));
+  return l.length === 1 ? l[0].i : -1;
 }
 // Antwort des Lieferanten (ausgefüllte Datei oder aus Excel kopiert) in die Anfrage eintragen.
-export function antwortEinlesen(a, inhalt) {
+// bisher: { Kürzel: bisheriger Preis }, um Gesamtpreise und falsche Einheiten zu erkennen.
+// Ist die Preisspalte unklar, bleibt die Anfrage unverändert.
+export function antwortEinlesen(a, inhalt, bisher) {
   const erg = { gelesen: 0, ohnePreis: 0, unbekannt: [], ungueltig: [], doppelt: [], abgewaehlt: [], spalteUnklar: false };
-  let s = { key: 0, einheit: 3, preis: 4, bem: 5 };
-  const hatte = new Map();
+  const artikel = a.artikel.map(x => Object.assign({}, x)), hatte = new Map();
+  let s = { key: 0, einheit: 3, preis: 4, bem: 5 }, mitKopf = false;
   // Genau gleiches Kürzel zuerst; andere Schreibweise nur, wenn sie eindeutig ist ("sand" und "Sand" sind zwei Preise)
   const finde = k => {
-    const g = a.artikel.find(x => x.key === k); if (g) return g;
-    const l = a.artikel.filter(x => x.key.toLowerCase() === k.toLowerCase()); return l.length === 1 ? l[0] : null;
+    const g = artikel.find(x => x.key === k); if (g) return g;
+    const l = artikel.filter(x => x.key.toLowerCase() === k.toLowerCase()); return l.length === 1 ? l[0] : null;
   };
-  // Ein früher eingelesener Preis, den diese Antwort nicht bestätigt, darf nicht angekreuzt bleiben
+  // Ein früher eingetragener Preis, den diese Antwort nicht bestätigt, darf nicht angekreuzt bleiben
   const zweifel = (x, grund) => { if (x.preis != null) { x.wahl = 0; erg.abgewaehlt.push(x.name); } x.pruef = grund; };
+  const unklar = () => { erg.gelesen = 0; erg.spalteUnklar = true; return erg; };
   for (const c of felderLesen(String(inhalt || '').replace(/^\ufeff/, ''))) {
     if (!c.some(Boolean)) continue;
-    const k = c.findIndex(x => /^k(ü|ue)rzel$/i.test(x)), kopf = c.some(x => /preis|^ep$/i.test(x));
-    if (k >= 0 && kopf) {
-      const p = preisSpalte(c);
-      if (p < 0) { erg.spalteUnklar = true; return erg; }
-      s = { key: k, preis: p, einheit: c.findIndex(x => /^(einheit|einh\.?|me)$/i.test(x)), bem: c.findIndex(x => /^bemerkung/i.test(x)) };
-      continue;
+    const key = text(c[s.key]).replace(/^'/, ''), x = key ? finde(key) : null;
+    const k = c.findIndex(t => /^k(ü|ue)rzel$/i.test(t));
+    if (k >= 0 || (!x && c.some(t => /preis|^(ep|gp)\b/i.test(t)) && !c.some(t => /\d/.test(t)))) { // Kopfzeile
+      const p = k >= 0 ? preisSpalte(c) : -1;
+      if (p < 0) return unklar();
+      s = { key: k, preis: p, einheit: c.findIndex(t => /^(einheit|einh\.?|me)$/i.test(t)), bem: c.findIndex(t => /^bemerkung/i.test(t)) };
+      mitKopf = true; continue;
     }
-    const key = text(c[s.key]).replace(/^'/, '');
     if (!key) continue;
-    const x = finde(key);
-    if (!x) { erg.unbekannt.push(text(c[s.key])); continue; }
+    if (!x) { erg.unbekannt.push(key); continue; }
+    if (!mitKopf && c.slice(6).some(Boolean)) return unklar(); // zusätzliche Spalten, aber keine Kopfzeile
     const roh = text(c[s.preis]), r = roh ? preisLesen(roh) : null;
     if (hatte.has(x)) { // die erste Zeile gilt, bei abweichendem Inhalt nur nach Prüfung
       erg.doppelt.push(x.name);
@@ -146,13 +143,17 @@ export function antwortEinlesen(a, inhalt) {
     hatte.set(x, roh);
     if (!roh) { erg.ohnePreis++; if (x.preis != null) zweifel(x, 'in der letzten Antwort ohne Preis'); continue; }
     if (!r) { erg.ungueltig.push(x.name); zweifel(x, 'Preis in der letzten Antwort nicht lesbar'); continue; }
-    const einh = s.einheit >= 0 ? text(c[s.einheit]) : '';
+    const einh = s.einheit >= 0 ? text(c[s.einheit]) : '', alt = bisher && has(bisher, x.key) ? +bisher[x.key] : 0;
     x.preis = r.preis; x.pruef = r.pruef;
     if (einh && norm(einh) !== norm(x.einheit)) x.pruef = 'Einheit geändert: ' + einh + ' statt ' + (x.einheit || 'ohne Einheit');
+    else if (!x.pruef && !mitKopf && !einh && x.einheit) x.pruef = 'Zeile ohne Kopfzeile und ohne Einheit';
+    else if (!x.pruef && alt > 0 && (r.preis > 3 * alt || r.preis < alt / 3)) x.pruef = 'weicht stark vom bisherigen Preis ab, Gesamtpreis oder andere Einheit?';
     if (s.bem >= 0 && c[s.bem]) x.bem = text(c[s.bem]);
     x.wahl = x.pruef ? 0 : 1; // Zweifelhaftes nie von selbst übernehmen
     erg.gelesen++;
   }
+  if (hatte.size) artikel.forEach(x => { if (!hatte.has(x) && x.preis != null && x.wahl) zweifel(x, 'in der letzten Antwort nicht enthalten'); });
+  a.artikel = artikel;
   return erg;
 }
 

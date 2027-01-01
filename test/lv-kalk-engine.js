@@ -29,30 +29,27 @@ export function round2(x) {
 
 // Kleiner Formelrechner: Zahlen (Punkt oder Komma), + - * /, Klammern und Namen
 // (Preis-Kürzel, Variablen, H). Kein eval - unbekannte Namen sind ein Fehler.
-export function evalExpr(v, vars) {
-  if (v == null || v === '') return 0;
-  if (typeof v === 'number') return isFinite(v) ? v : 0;
+function formel(v, name, op) {
   let s = String(v).trim();
   if (s[0] === '=') s = s.slice(1);
-  if (!s) return 0;
+  if (!s) return op.zahl(0);
   let i = 0;
   const peek = () => { while (s[i] === ' ') i++; return s[i]; };
   function prim() {
     const c = peek();
     if (c === '(') { i++; const x = expr(); if (peek() !== ')') throw new Error('Klammer nicht geschlossen'); i++; return x; }
-    if (c === '-') { i++; return -prim(); }
+    if (c === '-') { i++; return op.mal(op.zahl(-1), prim()); }
     if (c === '+') { i++; return prim(); }
     const rest = s.slice(i);
     // Deutsche Schreibweise mit Tausenderpunkten: nur, wenn sie eindeutig ist
     const t = /^\d{1,3}(?:(?:\.\d{3})+,\d+|(?:\.\d{3}){2,})(?![\d.,])/.exec(rest);
-    if (t) { i += t[0].length; return parseFloat(t[0].replace(/\./g, '').replace(',', '.')); }
+    if (t) { i += t[0].length; return op.zahl(parseFloat(t[0].replace(/\./g, '').replace(',', '.'))); }
     const m = /^(\d+(?:[.,]\d+)?|[.,]\d+)/.exec(rest);
-    if (m) { i += m[0].length; return parseFloat(m[0].replace(',', '.')); }
+    if (m) { i += m[0].length; return op.zahl(parseFloat(m[0].replace(',', '.'))); }
     const id = /^[A-Za-z_][A-Za-z0-9_]*/.exec(rest);
     if (id) {
       i += id[0].length;
-      if (!vars || !has(vars, id[0])) throw new Error('Unbekannter Name: ' + id[0]);
-      return vars[id[0]];
+      return name(id[0]);
     }
     throw new Error('Formelfehler an Stelle ' + (i + 1));
   }
@@ -60,8 +57,8 @@ export function evalExpr(v, vars) {
     let x = prim();
     for (;;) {
       const c = peek();
-      if (c === '*') { i++; x *= prim(); }
-      else if (c === '/') { i++; const d = prim(); if (d === 0) throw new Error('Division durch null'); x = x / d; }
+      if (c === '*') { i++; x = op.mal(x, prim()); }
+      else if (c === '/') { i++; x = op.durch(x, prim()); }
       else return x;
     }
   }
@@ -69,15 +66,42 @@ export function evalExpr(v, vars) {
     let x = term();
     for (;;) {
       const c = peek();
-      if (c === '+') { i++; x += term(); }
-      else if (c === '-') { i++; x -= term(); }
+      if (c === '+') { i++; x = op.plus(x, term()); }
+      else if (c === '-') { i++; x = op.plus(x, op.mal(op.zahl(-1), term())); }
       else return x;
     }
   }
   const r = expr();
   if (peek() !== undefined) throw new Error('Formelfehler an Stelle ' + (i + 1));
+  return r;
+}
+const NULLTEILER = 'Division durch null';
+const RECHNEN = {
+  zahl: x => x, plus: (a, b) => a + b, mal: (a, b) => a * b,
+  durch: (a, b) => { if (b === 0) throw new Error(NULLTEILER); return a / b; },
+};
+const wert = (vars, id) => { if (!vars || !has(vars, id)) throw new Error('Unbekannter Name: ' + id); return vars[id]; };
+export function evalExpr(v, vars) {
+  if (v == null || v === '') return 0;
+  if (typeof v === 'number') return isFinite(v) ? v : 0;
+  const r = formel(v, id => wert(vars, id), RECHNEN);
   return isFinite(r) ? r : 0;
 }
+
+// Faktor, mit dem ein Name in die Formel eingeht: "2,2*(schotter+fracht)" -> 2,2 für schotter.
+// Gerechnet wird mit Paaren (fester Teil f, Faktor k). Fehler, wenn der Name nicht geradlinig eingeht.
+const LINEAR = {
+  zahl: x => ({ f: x, k: 0 }), plus: (a, b) => ({ f: a.f + b.f, k: a.k + b.k }),
+  mal: (a, b) => { if (a.k && b.k) throw new Error('nicht geradlinig'); return { f: a.f * b.f, k: a.f * b.k + a.k * b.f }; },
+  durch: (a, b) => { if (b.k) throw new Error('nicht geradlinig'); if (b.f === 0) throw new Error(NULLTEILER); return { f: a.f / b.f, k: a.k / b.f }; },
+};
+export function faktorVon(v, name, vars) {
+  if (v == null || typeof v === 'number') return 0;
+  const k = formel(v, id => (id === name ? { f: 0, k: 1 } : { f: wert(vars, id), k: 0 }), LINEAR).k;
+  if (!isFinite(k)) throw new Error('Faktor zu groß');
+  return k;
+}
+
 
 // Namen, die in einer Formel vorkommen (für "wo wird dieser Preis verwendet").
 export function exprNames(v) {
@@ -410,18 +434,19 @@ export function mengeLesen(text) {
 
 // LV aus Text einlesen: je Zeile OZ; Kurztext; Menge; Einheit (Semikolon oder Tabulator, z. B. aus Excel kopiert).
 // Zeilen, deren Menge keine Zahl ist, werden nicht übernommen; ihre OZ stehen in der Eigenschaft "verworfen".
-// "punkt" nennt OZ mit Mengen wie 1.250, die als 1,25 gelesen wurden und 1250 heißen könnten.
+// "punkt" nennt OZ mit Mengen wie 1.250: gelesen als 1,25, mit tausender = true als 1250.
 // "pruefen" nennt OZ, deren mehrzeiliger Text eine weitere Position enthalten könnte.
-export function importLV(text) {
+export const mehrdeutig = s => /^[+-]?[1-9]\d{0,2}\.\d{3}$/.test(String(s).trim()); // 1.250: Tausenderpunkt oder Komma?
+export function importLV(text, tausender) {
   const out = [], verworfen = [], pruefen = [], punkt = [];
   for (const c of felderLesen(text)) {
     if (c.length < 3 || !/^\d+(\.\d+)*\.?$/.test(c[0])) continue;
     const oz = c[0].replace(/\.$/, '');
     if (!c[2]) continue; // Titelzeile ohne Menge
     if (c.pruefen) pruefen.push(oz);
-    const menge = mengeLesen(c[2]);
+    const unklar = mehrdeutig(c[2]), menge = mengeLesen(unklar && tausender ? c[2].replace('.', '') : c[2]);
     if (!isFinite(menge)) { verworfen.push(oz); continue; }
-    if (/^[1-9]\d{0,2}\.\d{3}$/.test(c[2].trim())) punkt.push(oz);
+    if (unklar) punkt.push(oz);
     out.push({ oz, kurz: c[1], menge, einheit: c[3] || '', titel: titelVon({ oz }), kol: '', tl: 0, haupt: 0, verl: 0, bet: 0, sonst: 0, nu: 0, aktiv: 1, bem: '' });
   }
   out.verworfen = verworfen; out.pruefen = pruefen; out.punkt = punkt;
